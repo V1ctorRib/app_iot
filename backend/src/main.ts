@@ -55,8 +55,10 @@ await app.http.listen({ port: config.PORTA, host: config.HOST });
 mqtt.conectar();
 
 // RF13: aviso de botoeira offline por tempo prolongado
+// e sala "aguardando" sem chamado no sistema (o chamado se perdeu no caminho)
 const monitor = setInterval(() => {
   app.botoeiras.avisarOfflineProlongado(config.BOTOEIRA_OFFLINE_MINUTOS).catch((e) => log.error(String(e)));
+  app.botoeiras.avisarAguardandoSemChamado(config.SALA_SEM_CHAMADO_MINUTOS).catch((e) => log.error(String(e)));
 }, 60_000);
 
 async function encerrar(sinal: string) {

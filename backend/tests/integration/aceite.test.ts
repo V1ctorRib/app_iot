@@ -230,14 +230,168 @@ describe('regras adicionais', () => {
     expect(b.find((x: { sala: { codigo: string } }) => x.sala.codigo === 'sala-03').status).toBe('offline');
   });
 
-  it('reconciliacao: estado retido "ocioso" encerra chamado aberto da sala', async () => {
-    const raiz = 'hubgoias7f3a/botoeira';
-    const mqtt = new IntegracaoMqtt({ MQTT_URL: '', MQTT_RAIZ: raiz }, a.app.chamados, a.app.botoeiras, a.app.hub,
-      { info() {}, warn() {}, error() {} });
-    await a.app.chamados.receberChamado(chamado('limpeza'));
-    await mqtt.tratar(`${raiz}/sala-03/estado`, 'ocioso', false);   // nao retido: ignora
+});
+
+// Fase 2: ciclo de vida do chamado (docs/adr/0002-ciclo-de-vida-do-chamado.md).
+// Principio: o sistema nunca encerra um chamado sozinho. Ele marca, avisa e deixa uma pessoa decidir.
+describe('ciclo de vida do chamado', () => {
+  const raiz = 'hubgoias7f3a/botoeira';
+  const novaIntegracao = () => new IntegracaoMqtt({ MQTT_URL: '', MQTT_RAIZ: raiz }, a.app.chamados, a.app.botoeiras, a.app.hub,
+    { info() {}, warn() {}, error() {} });
+  const estado = (m: IntegracaoMqtt, sala: string, valor: string, retido = false) => m.tratar(`${raiz}/${sala}/estado`, valor, retido);
+  const publicar = (m: IntegracaoMqtt, corpo: object) => m.tratar(`${raiz}/chamados`, JSON.stringify(corpo), false);
+  const detalhe = async (u: UsuarioTeste, id: string) =>
+    (await a.app.http.inject({ method: 'GET', url: `/chamados/${id}`, headers: auth(u) })).json() as {
+      status: string; botoeiraDesvinculadaEm: string | null; areas: { codigo: string }[];
+      eventos: { tipo: string; detalhe: Record<string, unknown> | null }[];
+    };
+  /** Escuta o WebSocket como um gestor conectado. */
+  const ouvirGestao = () => {
+    const msgs: { tipo: string; dados: Record<string, unknown> }[] = [];
+    const sair = a.app.hub.registrar(gestor.id, 'gestor', [], { readyState: 1, send: (m) => msgs.push(JSON.parse(m)), close() {} });
+    return { msgs, sair };
+  };
+
+  it.each([false, true])('T15 a botoeira volta "ocioso" (retido: %s): o chamado continua aberto, marcado, e a gestao e avisada', async (retido) => {
+    const m = novaIntegracao();
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado('limpeza'));
+    const ws = ouvirGestao();
+    await estado(m, 'sala-03', 'ocioso', retido);
+    ws.sair();
+
+    const d = await detalhe(limpeza, chamadoId!);
+    expect(d.status).toBe('aguardando');
+    expect(d.botoeiraDesvinculadaEm).not.toBeNull();
+    expect(d.eventos.find((e) => e.tipo === 'botoeira_desvinculada')?.detalhe).toEqual({ motivo: 'reinicio' });
+    expect(ws.msgs.find((x) => x.tipo === 'aviso.botoeira_desvinculada')?.dados).toMatchObject({ chamadoId, motivo: 'reinicio' });
+
+    // Continua na fila e pode ser atendido, mas a botoeira nao recebe resposta sobre ele
     expect(await listar(limpeza, '?status=aguardando')).toHaveLength(1);
-    await mqtt.tratar(`${raiz}/sala-03/estado`, 'ocioso', true);    // retido: reconcilia
-    expect(await listar(limpeza, '?status=aguardando')).toHaveLength(0);
+    const r = await acao(limpeza, chamadoId!, 'a-caminho');
+    expect(r.statusCode).toBe(200);
+    expect(r.json().respostaEnviada).toBe(false);
+    expect(a.mqtt.respostas).toEqual([]);
+  });
+
+  it('T15 emergencia desvinculada avisa por push a area e a gestao, sem repetir aparelho', async () => {
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado('emergencia'));
+    await aguardarPush();
+    a.push.enviados = [];
+    await estado(novaIntegracao(), 'sala-03', 'ocioso');
+    await aguardarPush();
+    expect(a.push.enviados).toHaveLength(1);
+    expect(a.push.enviados[0]!.msg.dados).toMatchObject({ chamadoId });
+    expect(a.push.enviados[0]!.tokens).toEqual([admin.tokenPush, gestor.tokenPush, seguranca.tokenPush, seguranca2.tokenPush].sort());
+  });
+
+  it('T15b a botoeira retoma o chamado (reenvio com o mesmo id): a marcacao sai e ela volta a receber a resposta', async () => {
+    const m = novaIntegracao();
+    const msg = chamado('limpeza', { id: 'sala-03-7-100' });
+    const { chamadoId } = await a.app.chamados.receberChamado(msg);
+    await estado(m, 'sala-03', 'ocioso');
+    expect((await detalhe(limpeza, chamadoId!)).botoeiraDesvinculadaEm).not.toBeNull();
+
+    await a.app.chamados.receberChamado({ ...msg, tentativa: 4 });
+    const d = await detalhe(limpeza, chamadoId!);
+    expect(d.botoeiraDesvinculadaEm).toBeNull();
+    expect(d.eventos.map((e) => e.tipo)).toContain('botoeira_revinculada');
+    expect(await listar(gestor)).toHaveLength(1);   // nao duplicou
+    expect((await acao(limpeza, chamadoId!, 'a-caminho')).json().respostaEnviada).toBe(true);
+  });
+
+  it('T16 sala "aguardando" sem chamado no sistema: a gestao e avisada uma unica vez', async () => {
+    const m = novaIntegracao();
+    await m.tratar(`${raiz}/sala-08/status`, 'online', false);
+    await estado(m, 'sala-08', 'aguardando');
+    const ws = ouvirGestao();
+    expect(await a.app.botoeiras.avisarAguardandoSemChamado(0)).toBe(1);
+    expect(await a.app.botoeiras.avisarAguardandoSemChamado(0)).toBe(0);   // uma vez por episodio
+    ws.sair();
+    expect(ws.msgs.filter((x) => x.tipo === 'aviso.sala_sem_chamado')).toHaveLength(1);
+    await aguardarPush();
+    expect(a.push.destinatarios).toEqual([admin.tokenPush, gestor.tokenPush].sort());
+
+    // novo episodio: saiu de "aguardando" e voltou
+    await estado(m, 'sala-08', 'ocioso');
+    await estado(m, 'sala-08', 'aguardando');
+    expect(await a.app.botoeiras.avisarAguardandoSemChamado(0)).toBe(1);
+  });
+
+  it('T16 nao avisa antes do prazo, nem quando a sala tem o chamado', async () => {
+    const m = novaIntegracao();
+    await estado(m, 'sala-08', 'aguardando');
+    expect(await a.app.botoeiras.avisarAguardandoSemChamado(2)).toBe(0);   // acabou de entrar em "aguardando"
+    await a.db.query(`UPDATE botoeiras SET estado_desde = now() - interval '3 minutes'
+                       WHERE sala_id = (SELECT id FROM salas WHERE codigo = 'sala-08')`);
+    await a.app.chamados.receberChamado(chamado('limpeza', { sala: 'sala-08', id: 'sala-08-1-1' }));
+    expect(await a.app.botoeiras.avisarAguardandoSemChamado(2)).toBe(0);
+  });
+
+  it('T17 pedido novo com outro aberto: os dois valem, o anterior fica marcado e nao recebe resposta', async () => {
+    const anterior = await a.app.chamados.receberChamado(chamado('limpeza', { id: 'sala-03-1-1' }));
+    const novo = await a.app.chamados.receberChamado(chamado('ti', { id: 'sala-03-2-9' }));
+
+    const d = await detalhe(gestor, anterior.chamadoId!);
+    expect(d.status).toBe('aguardando');
+    expect(d.eventos.find((e) => e.tipo === 'botoeira_desvinculada')?.detalhe).toEqual({ motivo: 'pedido_novo' });
+    expect((await detalhe(gestor, novo.chamadoId!)).botoeiraDesvinculadaEm).toBeNull();
+
+    expect((await acao(limpeza, anterior.chamadoId!, 'a-caminho')).json().respostaEnviada).toBe(false);
+    expect((await acao(ti, novo.chamadoId!, 'a-caminho')).json().respostaEnviada).toBe(true);
+    expect(a.mqtt.respostas).toEqual([{ sala: 'sala-03', status: 'a_caminho' }]);
+  });
+
+  it('T18 transferir uma emergencia da Seguranca para a Manutencao mantem a Gestao', async () => {
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado('emergencia'));
+    await aguardarPush();
+    a.push.enviados = [];
+    const r = await a.app.http.inject({
+      method: 'POST', url: `/chamados/${chamadoId}/transferir`, headers: auth(seguranca), payload: { area: 'manutencao' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().areas.map((x: { codigo: string }) => x.codigo).sort()).toEqual(['gestao', 'manutencao']);
+    expect(await listar(seguranca)).toHaveLength(0);
+    expect(await listar(manutencao)).toHaveLength(1);
+    await aguardarPush();
+    expect(a.push.destinatarios).toEqual([manutencao.tokenPush]);   // so o destino recebe o push de novo chamado
+  });
+
+  it('T18 gestor transfere: saem todas as areas, menos a Gestao', async () => {
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado('emergencia'));
+    const r = await a.app.http.inject({
+      method: 'POST', url: `/chamados/${chamadoId}/transferir`, headers: auth(gestor), payload: { area: 'ti' },
+    });
+    expect(r.json().areas.map((x: { codigo: string }) => x.codigo).sort()).toEqual(['gestao', 'ti']);
+    const de = (await detalhe(gestor, chamadoId!)).eventos.find((e) => e.tipo === 'transferido')?.detalhe;
+    expect(de).toMatchObject({ de: ['seguranca'], para: 'ti', mantidas: ['gestao'] });
+  });
+
+  it('ordem: cancelamento seguido de "ocioso" nao marca nada (o chamado ja foi cancelado)', async () => {
+    const m = novaIntegracao();
+    const msg = chamado('limpeza', { id: 'sala-03-3-5' });
+    const { chamadoId } = await a.app.chamados.receberChamado(msg);
+    await Promise.all([
+      publicar(m, { tipo: 'cancelamento', id: msg.id, sala: msg.sala }),
+      estado(m, 'sala-03', 'ocioso'),
+    ]);
+    const d = await detalhe(gestor, chamadoId!);
+    expect(d.status).toBe('cancelado');
+    expect(d.botoeiraDesvinculadaEm).toBeNull();
+  });
+
+  it('ordem: "ocioso" seguido de um chamado novo nao marca o chamado novo', async () => {
+    const m = novaIntegracao();
+    await Promise.all([
+      estado(m, 'sala-03', 'ocioso'),
+      publicar(m, { ...chamado('limpeza', { id: 'sala-03-4-1' }), tipo: 'chamado' }),
+    ]);
+    const [c] = await listar(gestor);
+    expect((await detalhe(gestor, c!.id)).botoeiraDesvinculadaEm).toBeNull();
+  });
+
+  it('contrato: tentativa alta do reenvio sem limite e aceita', async () => {
+    const m = novaIntegracao();
+    await publicar(m, { ...chamado('limpeza', { id: 'sala-03-5-1', tentativa: 500 }), tipo: 'chamado' });
+    expect((await listar(gestor))[0]!.tentativas).toBe(500);
   });
 });

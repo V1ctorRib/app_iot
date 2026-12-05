@@ -83,6 +83,18 @@ export class ServicoPush {
     await this.disparar(rows.map((r) => r.token), msg);
   }
 
+  /** Usuarios ativos das areas e a gestao, sem mandar duas vezes para o mesmo aparelho. */
+  async paraAreasEGestao(areaIds: string[], msg: MensagemPush): Promise<void> {
+    const { rows } = await this.db.query<{ token: string }>(
+      `SELECT DISTINCT d.token FROM dispositivos_push d
+         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo
+        WHERE u.perfil <> 'agente'
+           OR EXISTS (SELECT 1 FROM usuario_areas ua WHERE ua.usuario_id = u.id AND ua.area_id = ANY($1::uuid[]))`,
+      [areaIds],
+    );
+    await this.disparar(rows.map((r) => r.token), msg);
+  }
+
   private async disparar(tokens: string[], msg: MensagemPush): Promise<void> {
     if (tokens.length === 0) return;
     const { tokensInvalidos } = await this.enviador.enviar(tokens, msg);
