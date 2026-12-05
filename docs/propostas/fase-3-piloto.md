@@ -2,7 +2,9 @@
 
 **Objetivo:** fechar o que a especificação exige antes do piloto no Hub.
 **Esforço:** 1 a 2 semanas, em paralelo com a montagem da botoeira física.
-**Depende de:** decisões D7 a D12 e da chegada do hardware para os testes finais.
+**Depende de:** decisões D7, D8, D10, D11 e D12, e da chegada do hardware para os testes finais.
+Os itens 3.5 (E2E) e 3.6 (OpenAPI) ficaram aqui, como o autor sugeriu: são boas práticas, mas não
+bloqueiam as Fases 0 a 2.
 
 ---
 
@@ -72,8 +74,9 @@ As mudanças da Fase 2 (a flash e o reenvio) entram no mesmo ciclo de revisão d
 ## 3.4 Alerta de emergência com o app fechado (RF07)
 
 **Problema:** o RF07 pede tela cheia, som e vibração **contínuos** até alguém reconhecer, inclusive
-com o app fechado. Hoje o push de emergência usa um canal de notificação comum. No Android, o som
-desse canal toca uma vez só, e a tela cheia com o app fechado não é garantida.
+com o app fechado. O push de emergência já usa um canal próprio no Android, com som de alarme e
+vibração longa ([push.ts:61](../../frontend/src/notificacoes/push.ts)). Mesmo assim, com o app
+fechado, o som desse canal toca uma vez só, e a tela cheia não é garantida.
 
 **Proposta:**
 
@@ -144,6 +147,23 @@ Recomendamos a opção A no piloto e a B depois.
 **Decisão D11, com o Hub:** por quanto tempo o histórico de chamados e a auditoria ficam guardados.
 Com o prazo definido, uma rotina mensal anonimiza ou apaga o que passou do prazo.
 
+## 3.10 HTTPS da API
+
+**Problema** (apontado pelo autor na revisão): a Fase 3 tratava TLS só para o broker. A API e o
+WebSocket também precisam de HTTPS no piloto, porque levam a senha no login e os tokens em todas as
+requisições. Além disso, o APK de produção ainda aceita HTTP comum (`usesCleartextTraffic`, ligado
+para o PoC em [app.json:53](../../frontend/app.json)).
+
+**Proposta:**
+
+- um proxy reverso (Caddy ou Nginx) com certificado na frente do backend, servindo a API, o
+  WebSocket (`wss://`) e a versão web;
+- `TRUST_PROXY` com o endereço desse proxy (Fase 1, item 1.3), para o limite de login enxergar o
+  IP de cada pessoa;
+- `CORS_ORIGENS` só com origens `https://`, o que a 1.1 já exige fora do `local`;
+- o `usesCleartextTraffic` desligado no build de produção do APK, mantendo ligado só no perfil de
+  desenvolvimento.
+
 ---
 
 ## Pronto quando
@@ -152,3 +172,4 @@ Com o prazo definido, uma rotina mensal anonimiza ou apaga o que passou do prazo
 - T13 e T13b passam contra o broker privado.
 - O alerta de emergência foi testado em dois aparelhos com o app fechado.
 - A restauração do backup foi testada e registrada.
+- A API responde só em HTTPS, e o APK de produção recusa HTTP comum.

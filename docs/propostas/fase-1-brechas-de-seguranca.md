@@ -1,7 +1,8 @@
 # Fase 1 — Brechas de segurança e operação
 
 **Objetivo:** fechar falhas de segurança e de estabilidade sem mudar o que o sistema faz para quem
-usa. **Esforço:** 2 a 3 dias. **Depende de:** decisão D1 (autocadastro).
+usa. **Esforço:** 2 a 3 dias. **Decisão D1:** o autocadastro fica como está, para a demonstração
+(veja 1.2).
 
 Cada item entra com um teste.
 
@@ -26,8 +27,8 @@ que está errado se:
 |---|---|
 | `JWT_SEGREDO` | igual ao valor do `.env.example` |
 | `ADMIN_SENHA` | igual ao valor do `.env.example` |
-| `CORS_ORIGENS` | `*` |
-| `MQTT_URL` | não começa com `mqtts://` ou aponta para um broker público conhecido |
+| `CORS_ORIGENS` | `*`, ou alguma origem que não comece com `https://` |
+| `MQTT_URL` | vazia, não começa com `mqtts://` ou aponta para um broker público conhecido (`broker.hivemq.com`, `test.mosquitto.org`, `broker.emqx.io`) |
 | Autocadastro | ligado sem `CADASTRO_DOMINIOS` (veja 1.2) |
 
 **Por quê:** o mesmo padrão funciona no smart-soccer-hub. O valor padrão vale quando ninguém
@@ -48,17 +49,14 @@ Isso esvazia o isolamento por área, que é o requisito central. A Gestão receb
 depois que a pessoa já tem acesso. A especificação, além disso, não prevê autocadastro: quem cria
 usuários é o administrador (RF10 e seção 8).
 
-**Opções (decisão D1):**
+**Decisão (D1): o autocadastro fica como está, para a demonstração.**
 
-- **A) Remover o autocadastro.** O administrador cria todas as contas, como na especificação.
-- **B) Manter, com aprovação** (recomendada, se o grupo quiser facilitar a entrada de pessoas).
-  - A pessoa cria a conta e indica a área em que trabalha, mas a conta fica **pendente**: entra no
-    app, mas não vê nenhum chamado.
-  - O administrador aprova na aba Cadastros, e só então a área passa a valer.
-  - O autocadastro fica desligado por padrão e, fora do `local`, só liga com `CADASTRO_DOMINIOS`
-    preenchido.
-
-**Teste:** uma conta criada pelo app não recebe chamado nem push até ser aprovada.
+- No `local`, nada muda: a pessoa cria a conta e escolhe a área no primeiro acesso.
+- Fora do `local`, a 1.1 recusa subir com o autocadastro ligado sem `CADASTRO_DOMINIOS`. Assim, a
+  configuração da demonstração não vai ao piloto por esquecimento.
+- Antes do piloto, o grupo volta a esta decisão. As opções continuam valendo: remover, aprovação do
+  administrador para todos, ou aprovação só para Segurança e Gestão, o meio-termo sugerido pelo
+  autor.
 
 ## 1.3 Limite de tentativas de login
 
@@ -79,18 +77,34 @@ contornado, e a contagem fica na memória do processo
 O bloqueio por usuário (5 erros bloqueiam por 15 minutos) continua funcionando, por isso o risco é
 moderado.
 
-**Proposta:**
+**Proposta**, sem banco e sem plugin:
 
-- comparar a **rota** (`req.routeOptions.url`), e não a URL;
-- `TRUST_PROXY` vira uma variável, desligada por padrão, e só é ligada quando houver proxy de verdade
-  na frente;
-- guardar a contagem **no banco**, numa tabela de tentativas com um único comando que soma e
-  confere o limite ao mesmo tempo, e limpar as linhas antigas. É o padrão da cota do chat do
-  smart-soccer-hub;
-- fazer o incremento de `tentativas_falhas` num comando atômico.
+- comparar a **rota** (`req.routeOptions.url`) e o método, e não a URL. Assim, `/auth/login?x=1`
+  também conta;
+- trocar os `Map`s por uma janela por chave com limpeza periódica das chaves vencidas, que acaba com
+  o crescimento sem limite;
+- continuar contando **só os logins errados**, como hoje;
+- `TRUST_PROXY` vira uma variável, vazia por padrão (o Fastify ignora o `X-Forwarded-For`). Quando
+  houver um proxy reverso na frente, ela recebe **o endereço do proxy** (IP ou faixa), e o Fastify
+  só acredita no cabeçalho quando a requisição vem dele;
+- fazer o incremento de `tentativas_falhas` num comando atômico
+  (`SET tentativas_falhas = tentativas_falhas + 1 … RETURNING`).
 
-**Por quê guardar no banco:** no futuro, com mais de uma instância do backend, a contagem na memória
-seria por instância. No banco, ela é uma só e sobrevive aos reinícios.
+**Por que não guardar no banco:** com uma instância só, como no piloto, a contagem na memória basta.
+O autor tem razão que guardar no banco só faz sentido com mais de uma instância (Fase 4). A contagem
+zera quando o backend reinicia, mas o bloqueio por usuário, que é o que protege cada conta, já fica
+no banco.
+
+**Por que não o `@fastify/rate-limit`:** o plugin conta todas as requisições da rota, e não tem
+opção para contar só as falhas (conferido no README da versão 11.3.0). Com ele, uma sala de
+treinamento cheia, fazendo login ao mesmo tempo atrás do mesmo IP, seria bloqueada mesmo acertando
+a senha. O contador atual já conta só as falhas e precisa apenas das correções acima.
+
+**Por que o endereço do proxy, e não só ligar ou desligar:** a API vai ter HTTPS com proxy reverso
+(3.10). Com o `trustProxy` desligado, todas as requisições chegam com o IP do proxy, e o Hub inteiro
+divide um único limite: 20 erros de qualquer pessoa bloqueiam o login de todos por um minuto. Com
+ele ligado para qualquer origem, o IP volta a poder ser forjado. Informar o endereço do proxy
+resolve os dois casos.
 
 ## 1.4 O processo não pode cair por causa de um aviso
 
@@ -140,4 +154,4 @@ a mesma regra: logs sem segredo e sem dado pessoal.
 
 - Cada item tem o seu teste, e o CI está verde.
 - O backend se recusa a subir fora do `local` com a configuração de exemplo.
-- Uma conta autocadastrada não vê nenhum chamado sem aprovação, ou não existe, conforme a D1.
+- No `local`, o sistema continua igual, com o autocadastro funcionando.

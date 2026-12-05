@@ -3,7 +3,8 @@
 **Objetivo:** poder mexer no código sabendo, a cada mudança, se algo quebrou.
 **Esforço:** 1 a 2 dias. **Muda o comportamento do sistema?** Não.
 
-Hoje o projeto tem bons testes (30 no backend, testes nativos no firmware), mas nada os roda
+Hoje o projeto tem bons testes (36 no backend: 22 de aceite, 8 de unidade e 6 do autocadastro; e
+testes nativos no firmware), mas nada os roda
 automaticamente, e não há como saber se continuam passando. Antes de corrigir qualquer coisa,
 precisamos dessa base, senão cada correção é feita às cegas.
 
@@ -65,22 +66,22 @@ Detalhes que vêm do smart-soccer-hub:
 
 O merge só é feito com o CI verde.
 
-## 0.5 Regras do projeto escritas e versões fixas
+## 0.5 Regras do projeto escritas
 
-**Proposta:**
+**Proposta:** um `CLAUDE.md` na raiz, com os comandos que precisam passar antes de fechar qualquer
+tarefa e as regras que não podem ser quebradas:
 
-- Um `CLAUDE.md` na raiz, com os comandos que precisam passar antes de fechar qualquer tarefa e as
-  regras que não podem ser quebradas:
-  - o isolamento por área é feito só no servidor, em todos os caminhos;
-  - o app nunca fala MQTT;
-  - o contrato MQTT não muda sem o acordo do autor do firmware;
-  - toda correção vem com teste.
-- **Versões exatas no backend:** hoje 16 dependências usam `^`, o que deixa atualizações entrarem
-  sem ninguém pedir. No frontend, os pacotes do Expo continuam com `~`, porque o `expo install`
-  cuida da compatibilidade com o SDK. Os lockfiles continuam versionados.
+- o isolamento por área é feito só no servidor, em todos os caminhos;
+- o app nunca fala MQTT;
+- o contrato MQTT não muda sem o acordo do autor do firmware;
+- toda correção vem com teste;
+- o sistema nunca encerra um chamado sozinho (princípio da Fase 2).
 
 **Por quê:** o projeto vai passar por várias mãos (o grupo e as ferramentas de IA). Regras escritas
 evitam que alguém, sem conhecer o contexto, desfaça uma decisão importante.
+
+**Versões exatas:** ficaram de fora, como o autor sugeriu. O `package-lock.json` versionado e o
+`npm ci` do CI já travam as versões instaladas.
 
 ---
 
