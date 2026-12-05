@@ -16,7 +16,7 @@ import {
   LinhaRelatorioTempos,
   ResultadoAcaoDto,
 } from "./chamados.js";
-import type { Perfil } from "./comum.js";
+import type { Permissao } from "./permissoes.js";
 import {
   AlteracaoArea,
   AlteracaoSala,
@@ -34,10 +34,11 @@ import { AlteracaoUsuario, NovoUsuario, UsuarioDto } from "./usuarios.js";
 export type Metodo = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 /**
- * Quem pode chamar. `publico`: sem token. `autenticado`: qualquer usuário ativo. Lista de perfis:
- * só esses perfis (o servidor responde 403 aos demais).
+ * Quem pode chamar. `publico`: sem token. `autenticado`: qualquer sessão válida, até a de quem
+ * ainda espera aprovação. Uma permissão (ou várias, todas exigidas): sem ela, 403. O escopo por
+ * área (404 fora da área) é conferido depois, no servidor, recurso por recurso.
  */
-export type Acesso = "publico" | "autenticado" | readonly Perfil[];
+export type Acesso = "publico" | "autenticado" | Permissao | readonly Permissao[];
 
 /**
  * Um endpoint da API, descrito uma vez só. O servidor registra a rota a partir dele (validação da
@@ -72,8 +73,6 @@ const definir = <
 ) => e;
 
 const ComId = z.object({ id: z.string() });
-const GESTAO = ["gestor", "administrador"] as const;
-const ADMIN = ["administrador"] as const;
 
 export const endpoints = {
   // ---- Autenticação ----
@@ -125,35 +124,35 @@ export const endpoints = {
   listarChamados: definir({
     metodo: "GET",
     url: "/chamados",
-    acesso: "autenticado",
+    acesso: "chamados.ver",
     consulta: FiltrosChamados,
     resposta: z.array(ChamadoDto),
   }),
   detalharChamado: definir({
     metodo: "GET",
     url: "/chamados/:id",
-    acesso: "autenticado",
+    acesso: "chamados.ver",
     params: ComId,
     resposta: ChamadoDetalheDto,
   }),
   aCaminho: definir({
     metodo: "POST",
     url: "/chamados/:id/a-caminho",
-    acesso: "autenticado",
+    acesso: "chamados.atender",
     params: ComId,
     resposta: ResultadoAcaoDto,
   }),
   concluir: definir({
     metodo: "POST",
     url: "/chamados/:id/concluir",
-    acesso: "autenticado",
+    acesso: "chamados.atender",
     params: ComId,
     resposta: ResultadoAcaoDto,
   }),
   transferir: definir({
     metodo: "POST",
     url: "/chamados/:id/transferir",
-    acesso: "autenticado",
+    acesso: "chamados.atender",
     params: ComId,
     corpo: CorpoTransferir,
     resposta: ChamadoDto,
@@ -161,7 +160,7 @@ export const endpoints = {
   relatorioTempos: definir({
     metodo: "GET",
     url: "/relatorios/tempos",
-    acesso: GESTAO,
+    acesso: "analise.ver",
     consulta: ConsultaRelatorioTempos,
     resposta: z.array(LinhaRelatorioTempos),
   }),
@@ -176,19 +175,19 @@ export const endpoints = {
   listarBotoeiras: definir({
     metodo: "GET",
     url: "/botoeiras",
-    acesso: GESTAO,
+    acesso: "operacao.ver",
     resposta: z.array(BotoeiraDto),
   }),
   adminListarAreas: definir({
     metodo: "GET",
     url: "/admin/areas",
-    acesso: ADMIN,
+    acesso: "areas.gerir",
     resposta: z.array(AreaDto),
   }),
   adminCriarArea: definir({
     metodo: "POST",
     url: "/admin/areas",
-    acesso: ADMIN,
+    acesso: "areas.gerir",
     corpo: NovaArea,
     resposta: AreaDto,
     status: 201,
@@ -196,7 +195,7 @@ export const endpoints = {
   adminAlterarArea: definir({
     metodo: "PATCH",
     url: "/admin/areas/:id",
-    acesso: ADMIN,
+    acesso: "areas.gerir",
     params: ComId,
     corpo: AlteracaoArea,
     resposta: AreaDto,
@@ -204,13 +203,13 @@ export const endpoints = {
   adminListarRotas: definir({
     metodo: "GET",
     url: "/admin/rotas",
-    acesso: ADMIN,
+    acesso: "rotas.gerir",
     resposta: z.array(RotaDto),
   }),
   adminCriarRota: definir({
     metodo: "POST",
     url: "/admin/rotas",
-    acesso: ADMIN,
+    acesso: "rotas.gerir",
     corpo: NovaRota,
     resposta: z.object({ id: z.string() }),
     status: 201,
@@ -218,19 +217,19 @@ export const endpoints = {
   adminExcluirRota: definir({
     metodo: "DELETE",
     url: "/admin/rotas/:id",
-    acesso: ADMIN,
+    acesso: "rotas.gerir",
     params: ComId,
   }),
   adminListarSalas: definir({
     metodo: "GET",
     url: "/admin/salas",
-    acesso: ADMIN,
+    acesso: "salas.gerir",
     resposta: z.array(SalaDto),
   }),
   adminCriarSala: definir({
     metodo: "POST",
     url: "/admin/salas",
-    acesso: ADMIN,
+    acesso: "salas.gerir",
     corpo: NovaSala,
     resposta: SalaDto,
     status: 201,
@@ -238,7 +237,7 @@ export const endpoints = {
   adminAlterarSala: definir({
     metodo: "PATCH",
     url: "/admin/salas/:id",
-    acesso: ADMIN,
+    acesso: "salas.gerir",
     params: ComId,
     corpo: AlteracaoSala,
     resposta: SalaDto,
@@ -248,13 +247,13 @@ export const endpoints = {
   adminListarUsuarios: definir({
     metodo: "GET",
     url: "/admin/usuarios",
-    acesso: ADMIN,
+    acesso: "usuarios.gerir",
     resposta: z.array(UsuarioDto),
   }),
   adminCriarUsuario: definir({
     metodo: "POST",
     url: "/admin/usuarios",
-    acesso: ADMIN,
+    acesso: "usuarios.gerir",
     corpo: NovoUsuario,
     resposta: UsuarioDto,
     status: 201,
@@ -262,7 +261,7 @@ export const endpoints = {
   adminAlterarUsuario: definir({
     metodo: "PATCH",
     url: "/admin/usuarios/:id",
-    acesso: ADMIN,
+    acesso: "usuarios.gerir",
     params: ComId,
     corpo: AlteracaoUsuario,
     resposta: UsuarioDto,

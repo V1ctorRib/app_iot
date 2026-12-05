@@ -1,5 +1,4 @@
-import type { EventoTempoReal } from "@botoeira/contrato";
-import type { Perfil } from "../../compartilhado/tipos.js";
+import type { Escopo, EventoTempoReal, Permissao } from "@botoeira/contrato";
 
 export type { EventoTempoReal } from "@botoeira/contrato";
 
@@ -9,45 +8,47 @@ interface SocketMinimo {
   readyState: number;
 }
 
-interface Conexao {
+/** O que a conexao guarda de quem conectou (permissoes e escopo no momento da conexao). */
+export interface Assinante {
   usuarioId: string;
-  perfil: Perfil;
-  areaIds: Set<string>;
+  permissoes: ReadonlySet<Permissao>;
+  escopo: Escopo;
+}
+
+interface Conexao extends Assinante {
   socket: SocketMinimo;
 }
 
 const ABERTO = 1;
 
+const alcanca = (c: Conexao, areaIds: readonly string[]) =>
+  c.escopo.todas || areaIds.some((a) => (c.escopo as { areaIds: string[] }).areaIds.includes(a));
+
 /**
- * Entrega eventos em tempo real SOMENTE para quem tem a area (secao 8, item 3).
- * Gestor e administrador recebem tudo.
+ * Entrega eventos em tempo real SOMENTE para quem pode ver (regra 1 do projeto). Quem muda de
+ * permissao ou de area e desconectado e reconecta ja com o escopo novo.
  */
 export class HubTempoReal {
   private conexoes = new Set<Conexao>();
 
-  registrar(
-    usuarioId: string,
-    perfil: Perfil,
-    areaIds: string[],
-    socket: SocketMinimo,
-  ): () => void {
-    const c: Conexao = { usuarioId, perfil, areaIds: new Set(areaIds), socket };
+  registrar(a: Assinante, socket: SocketMinimo): () => void {
+    const c: Conexao = { ...a, socket };
     this.conexoes.add(c);
     return () => this.conexoes.delete(c);
   }
 
-  /** Envia para quem tem pelo menos uma das areas (e para gestao). */
+  /** Chamados: para quem ve chamados e tem pelo menos uma das areas no escopo. */
   enviarParaAreas(areaIds: string[], evento: EventoTempoReal): void {
     const msg = JSON.stringify(evento);
-    for (const c of this.conexoes) {
-      if (c.perfil !== "agente" || areaIds.some((a) => c.areaIds.has(a))) this.enviar(c, msg);
-    }
+    for (const c of this.conexoes)
+      if (c.permissoes.has("chamados.ver") && alcanca(c, areaIds)) this.enviar(c, msg);
   }
 
-  /** Envia so para quem tem perfil gestor/administrador. */
+  /** Avisos de toda a operacao: so para quem recebe avisos e ve todas as areas. */
   enviarParaGestao(evento: EventoTempoReal): void {
     const msg = JSON.stringify(evento);
-    for (const c of this.conexoes) if (c.perfil !== "agente") this.enviar(c, msg);
+    for (const c of this.conexoes)
+      if (c.permissoes.has("avisos.receber") && c.escopo.todas) this.enviar(c, msg);
   }
 
   /** Derruba as conexoes do usuario (logout, desativacao, mudanca de areas). */

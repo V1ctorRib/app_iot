@@ -39,7 +39,7 @@ export type Tratador<E extends Endpoint> = (
 
 /**
  * Registra a rota descrita no contrato. A checagem de acesso roda no onRequest, antes da
- * validação: sem token é 401 e sem perfil é 403, qualquer que seja o corpo.
+ * validação: sem token é 401 e sem a permissão é 403, qualquer que seja o corpo.
  */
 export function registrarEndpoint<E extends Endpoint>(
   app: FastifyInstance,
@@ -51,7 +51,7 @@ export function registrarEndpoint<E extends Endpoint>(
       ? []
       : e.acesso === "autenticado"
         ? [app.autenticar]
-        : [app.exigirPerfil(...e.acesso)];
+        : [app.exigirPermissao(...(typeof e.acesso === "string" ? [e.acesso] : e.acesso))];
   const status = e.status ?? (e.resposta ? 200 : 204);
 
   const rota: RouteOptions = {

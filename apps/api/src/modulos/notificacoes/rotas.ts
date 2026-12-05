@@ -16,7 +16,10 @@ export function rotasTempoReal(app: FastifyInstance, db: Db, hub: HubTempoReal) 
     socket.on("close", () => remover?.());
     try {
       const u = await usuarioDoToken(app, db, token);
-      remover = hub.registrar(u.id, u.perfil, u.areaIds, socket);
+      remover = hub.registrar(
+        { usuarioId: u.id, permissoes: u.permissoes, escopo: u.escopo },
+        socket,
+      );
       socket.send(
         JSON.stringify({ tipo: "conectado", dados: { usuario: u.nome, areas: u.areaIds.length } }),
       );

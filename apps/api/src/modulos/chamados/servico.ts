@@ -5,10 +5,10 @@ import { conflito, invalido, naoEncontrado, proibido } from "../../compartilhado
 import { ehUuid } from "../../compartilhado/idDaRota.js";
 import {
   STATUS_ABERTOS,
-  veTodasAsAreas,
   type StatusChamado,
   type UsuarioAtual,
 } from "../../compartilhado/tipos.js";
+import { alcanca, areasDoEscopo, negarAcesso, tem } from "../permissoes/escopo.js";
 import { carregarRotas, idDaArea, resolverAreas } from "../areas/roteamento.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
 import type { ServicoPush } from "../notificacoes/push.js";
@@ -119,9 +119,6 @@ function paraDto(r: Linha): ChamadoDto {
     botoeiraDesvinculadaEm: iso(r.botoeira_desvinculada_em),
   };
 }
-
-const podeVer = (u: UsuarioAtual, areaIds: string[]) =>
-  veTodasAsAreas(u) || areaIds.some((a) => u.areaIds.includes(a));
 
 /**
  * Trava as mensagens e as acoes de UMA sala ate o fim da transacao (trava consultiva do Postgres).
@@ -362,11 +359,12 @@ export class ServicoChamados {
       where.push(sql.replace("?", `$${p.length}`));
     };
 
-    // ISOLAMENTO: agente so ve chamados das suas areas (secao 3, regra 4)
-    if (!veTodasAsAreas(u))
+    // ISOLAMENTO: fora da gestao, so os chamados das areas do escopo (regra 1)
+    const escopo = areasDoEscopo(u);
+    if (escopo)
       add(
         "EXISTS (SELECT 1 FROM chamado_areas ca WHERE ca.chamado_id = c.id AND ca.area_id = ANY(?::uuid[]))",
-        u.areaIds,
+        escopo,
       );
     if (f.status?.length) add("c.status = ANY(?)", f.status);
     if (f.de) add("c.recebido_em >= ?", f.de);
@@ -458,7 +456,7 @@ export class ServicoChamados {
         throw conflito("nao_assumido", 'Toque em "A caminho" antes de concluir');
       if (atual.status !== "a_caminho")
         throw conflito("encerrado", "Este chamado já foi encerrado");
-      if (atual.assumidoPor?.id !== u.id && !veTodasAsAreas(u))
+      if (atual.assumidoPor?.id !== u.id && !tem(u, "chamados.concluir_de_outros"))
         throw proibido(
           `Somente ${atual.assumidoPor?.nome ?? "quem assumiu"} ou a gestão pode concluir`,
         );
@@ -497,9 +495,7 @@ export class ServicoChamados {
       const gestao = await idDaArea(c, "gestao");
       const atuais = atual.areas.map((a) => a.id);
       // A Gestao nunca sai, nem quando quem transfere tambem e da Gestao.
-      const saem = atuais.filter(
-        (a) => a !== destino && a !== gestao && (veTodasAsAreas(u) || u.areaIds.includes(a)),
-      );
+      const saem = atuais.filter((a) => a !== destino && a !== gestao && alcanca(u, [a]));
       const ficam = atuais.filter((a) => !saem.includes(a));
       if (saem.length === 0 && ficam.includes(destino))
         throw invalido("O chamado já está nessa área");
@@ -581,18 +577,19 @@ export class ServicoChamados {
     const dto = await this.buscar(db, id, paraAtualizar);
     if (!dto) throw naoEncontrado("Chamado não encontrado");
     if (
-      !podeVer(
+      !alcanca(
         u,
         dto.areas.map((a) => a.id),
       )
     ) {
-      // fora da transacao: o registro de auditoria nao pode sumir no ROLLBACK
-      await this.db.query(
-        "INSERT INTO auditoria_acessos (usuario_id, acao, recurso, recurso_id) VALUES ($1, $2, $3, $4)",
-        [u.id, acao, "chamado", id],
-      );
       this.log.warn(`acesso negado por area: usuario=${u.id} acao=${acao} chamado=${id}`);
-      throw naoEncontrado("Chamado não encontrado");
+      // fora da transacao (this.db): o registro de auditoria nao pode sumir no ROLLBACK
+      await negarAcesso(
+        this.db,
+        u,
+        { acao, recurso: "chamado", recursoId: id },
+        "Chamado não encontrado",
+      );
     }
     return dto;
   }

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Db } from "../../compartilhado/db.js";
 import { naoAutenticado, proibido } from "../../compartilhado/erros.js";
+import type { Permissao } from "@botoeira/contrato";
 import type { Perfil, UsuarioAtual } from "../../compartilhado/tipos.js";
 import { carregarUsuarioAtual } from "../usuarios/repositorio.js";
 
@@ -17,8 +18,9 @@ declare module "fastify" {
   }
   interface FastifyInstance {
     autenticar: (req: FastifyRequest, rep: FastifyReply) => Promise<void>;
-    exigirPerfil: (
-      ...perfis: Perfil[]
+    /** Autentica e exige TODAS as permissoes (403 sem elas). */
+    exigirPermissao: (
+      ...ps: Permissao[]
     ) => (req: FastifyRequest, rep: FastifyReply) => Promise<void>;
   }
 }
@@ -50,11 +52,11 @@ export function registrarAutenticacao(app: FastifyInstance, db: Db): void {
   });
 
   app.decorate(
-    "exigirPerfil",
-    (...perfis: Perfil[]) =>
+    "exigirPermissao",
+    (...ps: Permissao[]) =>
       async (req: FastifyRequest, rep: FastifyReply) => {
         await app.autenticar(req, rep);
-        if (!perfis.includes(req.usuario.perfil)) throw proibido();
+        if (!ps.every((p) => req.usuario.permissoes.has(p))) throw proibido();
       },
   );
 }

@@ -1,4 +1,10 @@
 import type { Db } from "../../compartilhado/db.js";
+import { perfisCom } from "../permissoes/catalogo.js";
+
+/** Quem recebe os avisos de toda a operacao: recebe avisos e ve todas as areas. */
+const PERFIS_GESTAO = () => perfisCom("avisos.receber", "chamados.ver_todas_areas");
+/** Quem recebe chamados no celular. */
+const PERFIS_CHAMADOS = () => perfisCom("chamados.ver");
 
 export interface MensagemPush {
   titulo: string; // so o essencial: sala
@@ -71,14 +77,14 @@ export class ServicoPush {
     private enviador: EnviadorPush,
   ) {}
 
-  /** Usuarios ativos cadastrados em alguma das areas. */
+  /** Usuarios ativos e aprovados, que veem chamados, cadastrados em alguma das areas. */
   async paraAreas(areaIds: string[], msg: MensagemPush): Promise<void> {
     const { rows } = await this.db.query<{ token: string }>(
       `SELECT DISTINCT d.token FROM dispositivos_push d
-         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo
+         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo AND u.aprovacao = 'aprovado'
          JOIN usuario_areas ua ON ua.usuario_id = u.id
-        WHERE ua.area_id = ANY($1::uuid[])`,
-      [areaIds],
+        WHERE ua.area_id = ANY($1::uuid[]) AND u.perfil = ANY($2)`,
+      [areaIds, PERFIS_CHAMADOS()],
     );
     await this.disparar(
       rows.map((r) => r.token),
@@ -86,11 +92,13 @@ export class ServicoPush {
     );
   }
 
-  /** Usuarios ativos com perfil gestor/administrador. */
+  /** A gestao: usuarios ativos que recebem avisos de todas as areas. */
   async paraGestao(msg: MensagemPush): Promise<void> {
     const { rows } = await this.db.query<{ token: string }>(
       `SELECT DISTINCT d.token FROM dispositivos_push d
-         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo AND u.perfil <> 'agente'`,
+         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo AND u.aprovacao = 'aprovado'
+        WHERE u.perfil = ANY($1)`,
+      [PERFIS_GESTAO()],
     );
     await this.disparar(
       rows.map((r) => r.token),
@@ -102,10 +110,11 @@ export class ServicoPush {
   async paraAreasEGestao(areaIds: string[], msg: MensagemPush): Promise<void> {
     const { rows } = await this.db.query<{ token: string }>(
       `SELECT DISTINCT d.token FROM dispositivos_push d
-         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo
-        WHERE u.perfil <> 'agente'
-           OR EXISTS (SELECT 1 FROM usuario_areas ua WHERE ua.usuario_id = u.id AND ua.area_id = ANY($1::uuid[]))`,
-      [areaIds],
+         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo AND u.aprovacao = 'aprovado'
+        WHERE u.perfil = ANY($2)
+           OR (u.perfil = ANY($3) AND EXISTS (SELECT 1 FROM usuario_areas ua
+                WHERE ua.usuario_id = u.id AND ua.area_id = ANY($1::uuid[])))`,
+      [areaIds, PERFIS_GESTAO(), PERFIS_CHAMADOS()],
     );
     await this.disparar(
       rows.map((r) => r.token),

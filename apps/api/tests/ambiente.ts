@@ -5,6 +5,9 @@ import { migrar } from "../src/compartilhado/migrar.js";
 import { gerarHashSenha } from "../src/modulos/autenticacao/senhas.js";
 import type { PublicadorBotoeira, MensagemChamado } from "../src/modulos/chamados/servico.js";
 import type { EnviadorPush, MensagemPush } from "../src/modulos/notificacoes/push.js";
+import { PERMISSOES_DO_PERFIL } from "../src/modulos/permissoes/catalogo.js";
+import { escopoDe } from "../src/modulos/permissoes/escopo.js";
+import type { Perfil } from "@botoeira/contrato";
 
 export const URL_TESTE =
   process.env.TEST_DATABASE_URL ?? "postgres://botoeira:botoeira@localhost:5432/botoeira_teste";
@@ -123,7 +126,7 @@ export interface UsuarioTeste {
 export async function criarUsuario(
   a: Ambiente,
   nome: string,
-  perfil: "agente" | "gestor" | "administrador",
+  perfil: Perfil,
   areas: string[] = [],
 ): Promise<UsuarioTeste> {
   const email = `${nome.toLowerCase().replace(/\s+/g, ".")}@teste.local`;
@@ -154,6 +157,41 @@ export async function criarUsuario(
 }
 
 export const SENHA_TESTE = SENHA;
+
+export interface MensagemTempoReal {
+  tipo: string;
+  dados: Record<string, unknown>;
+}
+
+/** Escuta o tempo real como uma conexao do perfil (sem abrir WebSocket de verdade). */
+export function ouvirTempoReal(
+  a: Ambiente,
+  usuarioId: string,
+  perfil: Perfil,
+  areaIds: string[] = [],
+) {
+  const msgs: MensagemTempoReal[] = [];
+  const permissoes = PERMISSOES_DO_PERFIL[perfil];
+  let fechada: string | null = null;
+  const sair = a.app.hub.registrar(
+    { usuarioId, permissoes, escopo: escopoDe(permissoes, areaIds) },
+    {
+      readyState: 1,
+      send: (m) => msgs.push(JSON.parse(m) as MensagemTempoReal),
+      close: (_codigo?: number, motivo?: string) => {
+        fechada = motivo ?? "";
+      },
+    },
+  );
+  return {
+    msgs,
+    sair,
+    get fechada() {
+      return fechada;
+    },
+    tipos: () => msgs.map((m) => m.tipo),
+  };
+}
 
 export function chamado(pedido: string, extra: Partial<MensagemChamado> = {}): MensagemChamado {
   return {

@@ -101,7 +101,7 @@ export function rotasAutenticacao(
   registrarEndpoint(app, endpoints.primeiroAcesso, async (req) => {
     const u = req.usuario;
     const d = req.body;
-    if (u.perfil !== "agente" || u.areaIds.length > 0)
+    if (!["agente", "lider"].includes(u.perfil) || u.areaIds.length > 0)
       throw conflito(
         "ja_configurado",
         "Sua área já foi definida. Para mudar, fale com o administrador.",

@@ -1,6 +1,9 @@
 import type { UsuarioDto } from "@botoeira/contrato";
 import type { Executor } from "../../compartilhado/db.js";
+import type { Aprovacao } from "@botoeira/contrato";
 import type { Perfil, UsuarioAtual } from "../../compartilhado/tipos.js";
+import { permissoesDe } from "../permissoes/catalogo.js";
+import { escopoDe } from "../permissoes/escopo.js";
 
 export type { UsuarioDto } from "@botoeira/contrato";
 
@@ -31,9 +34,10 @@ export async function carregarUsuarioAtual(db: Executor, id: string): Promise<Us
     nome: string;
     email: string;
     perfil: Perfil;
+    aprovacao: Aprovacao;
     area_ids: string[];
   }>(
-    `SELECT u.id, u.nome, u.email, u.perfil,
+    `SELECT u.id, u.nome, u.email, u.perfil, u.aprovacao,
             COALESCE(array_agg(ua.area_id) FILTER (WHERE ua.area_id IS NOT NULL), '{}') AS area_ids
        FROM usuarios u
        LEFT JOIN usuario_areas ua ON ua.usuario_id = u.id
@@ -42,9 +46,18 @@ export async function carregarUsuarioAtual(db: Executor, id: string): Promise<Us
     [id],
   );
   const r = rows[0];
-  return r
-    ? { id: r.id, nome: r.nome, email: r.email, perfil: r.perfil, areaIds: r.area_ids }
-    : null;
+  if (!r) return null;
+  const permissoes = permissoesDe(r.perfil, r.aprovacao);
+  return {
+    id: r.id,
+    nome: r.nome,
+    email: r.email,
+    perfil: r.perfil,
+    aprovacao: r.aprovacao,
+    areaIds: r.area_ids,
+    permissoes,
+    escopo: escopoDe(permissoes, r.area_ids),
+  };
 }
 
 export async function definirAreas(

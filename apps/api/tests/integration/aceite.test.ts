@@ -13,6 +13,7 @@ import {
   SENHA_TESTE,
   type Ambiente,
   type UsuarioTeste,
+  ouvirTempoReal,
 } from "../ambiente.js";
 
 let a: Ambiente;
@@ -387,13 +388,7 @@ describe("ciclo de vida do chamado", () => {
     };
   /** Escuta o WebSocket como um gestor conectado. */
   const ouvirGestao = () => {
-    const msgs: { tipo: string; dados: Record<string, unknown> }[] = [];
-    const sair = a.app.hub.registrar(gestor.id, "gestor", [], {
-      readyState: 1,
-      send: (m) => msgs.push(JSON.parse(m)),
-      close() {},
-    });
-    return { msgs, sair };
+    return ouvirTempoReal(a, gestor.id, "gestor");
   };
 
   it.each([false, true])(

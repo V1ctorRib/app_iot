@@ -1,4 +1,5 @@
 // Ajustes: som, vibracao e sair da conta (secao 7).
+import type { Perfil } from "@botoeira/contrato";
 import { useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
 import { api } from "../../../api/cliente";
@@ -21,7 +22,13 @@ import { salvarPreferencias, usePreferencias } from "../../../sessao/preferencia
 import { useSessao } from "../../../sessao/SessaoContext";
 import { cores, espaco, visualArea } from "../../../tema";
 
-const PERFIS = { agente: "Agente", gestor: "Gestor", administrador: "Administrador" };
+const PERFIS: Record<Perfil, string> = {
+  agente: "Agente",
+  lider: "Líder de área",
+  gestor: "Gestor",
+  administrador: "Administrador",
+  painel: "Painel",
+};
 
 export default function Ajustes() {
   const { usuario, sair } = useSessao();

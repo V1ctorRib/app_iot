@@ -1,7 +1,10 @@
 import { z } from "zod";
 
-/** Perfis de acesso. As permissões de cada um ficam só no servidor (ADR-0005). */
-export const PERFIS = ["agente", "gestor", "administrador"] as const;
+/**
+ * Perfis de acesso. As permissões de cada um ficam só no servidor (ADR-0005). O líder é um agente
+ * que acompanha a própria equipe; o painel é a TV da parede, que só vê o estado sem nomes.
+ */
+export const PERFIS = ["agente", "lider", "gestor", "administrador", "painel"] as const;
 export const Perfil = z.enum(PERFIS);
 export type Perfil = z.infer<typeof Perfil>;
 
@@ -18,6 +21,9 @@ export const DataHora = z.string();
 
 export const AreaResumo = z.object({ id: z.string(), codigo: z.string(), nome: z.string() });
 export type AreaResumo = z.infer<typeof AreaResumo>;
+
+export const Aprovacao = z.enum(["pendente", "aprovado", "recusado"]);
+export type Aprovacao = z.infer<typeof Aprovacao>;
 
 export const PessoaResumo = z.object({ id: z.string(), nome: z.string() });
 export type PessoaResumo = z.infer<typeof PessoaResumo>;

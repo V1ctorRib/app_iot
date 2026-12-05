@@ -1,4 +1,4 @@
-import type { Perfil } from "@botoeira/contrato";
+import type { Aprovacao, Escopo, Perfil, Permissao } from "@botoeira/contrato";
 
 export { STATUS_ABERTOS, type Perfil, type StatusChamado } from "@botoeira/contrato";
 
@@ -8,8 +8,8 @@ export interface UsuarioAtual {
   nome: string;
   email: string;
   perfil: Perfil;
+  aprovacao: Aprovacao;
   areaIds: string[];
+  permissoes: ReadonlySet<Permissao>;
+  escopo: Escopo;
 }
-
-/** Gestor e administrador veem todas as areas (secao 8). */
-export const veTodasAsAreas = (u: Pick<UsuarioAtual, "perfil">) => u.perfil !== "agente";
