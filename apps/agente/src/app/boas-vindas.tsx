@@ -6,10 +6,10 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, mensagemDeErro } from "../api/cliente";
-import type { AreaResumo } from "../api/tipos";
 import { Botao, Campo, Icone, Medalhao, Mensagem, estilos } from "../componentes/ui";
 import { useSessao } from "../sessao/SessaoContext";
 import { cores, espaco, fonte, raio, sombra, sombraForte, visualArea } from "../tema";
+import { endpoints } from "@botoeira/contrato";
 
 const DESCRICAO: Record<string, string> = {
   seguranca: "Apoio, ar-condicionado e emergências",
@@ -27,7 +27,7 @@ export default function BoasVindas() {
   const [enviando, setEnviando] = useState(false);
   const areas = useQuery({
     queryKey: ["areas"],
-    queryFn: () => api.get<AreaResumo[]>("/areas"),
+    queryFn: () => api.chamar(endpoints.listarAreas),
     enabled: !!usuario,
   });
 

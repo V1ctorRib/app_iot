@@ -5,7 +5,7 @@ import { createAudioPlayer } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { api } from "../api/cliente";
-import type { Chamado } from "../api/tipos";
+import type { ChamadoDto as Chamado } from "@botoeira/contrato";
 import { notificarChamadoLocal } from "../notificacoes/push";
 import { preferencias } from "../sessao/preferencias";
 

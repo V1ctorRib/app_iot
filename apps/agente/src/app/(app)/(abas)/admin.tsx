@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api, mensagemDeErro } from "../../../api/cliente";
-import type { AreaResumo, Perfil, Usuario } from "../../../api/tipos";
+import type { AreaResumo, Perfil, UsuarioDto as Usuario } from "@botoeira/contrato";
 import {
   Botao,
   Campo,
@@ -55,7 +55,10 @@ export default function Admin() {
 
 // ---------------------------------------------------------------------------
 function useAdmin<T>(chave: string) {
-  return useQuery({ queryKey: ["admin", chave], queryFn: () => api.get<T[]>(`/admin/${chave}`) });
+  return useQuery({
+    queryKey: ["admin", chave],
+    queryFn: () => api.requisicao<T[]>("GET", `/admin/${chave}`),
+  });
 }
 
 function useSalvar(chave: string) {

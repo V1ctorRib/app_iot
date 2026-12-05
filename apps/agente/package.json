@@ -13,6 +13,8 @@
     "apk": "npx eas-cli@latest build -p android --profile preview"
   },
   "dependencies": {
+    "@botoeira/cliente-api": "workspace:*",
+    "@botoeira/contrato": "workspace:*",
     "@expo/metro-runtime": "58.0.18",
     "@expo/vector-icons": "15.1.1",
     "@tanstack/react-query": "5.108.4",

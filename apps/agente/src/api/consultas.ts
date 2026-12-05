@@ -1,34 +1,16 @@
-// Consultas e acoes da API com React Query (cache + atualizacao pelo WebSocket).
+// Consultas e ações da API com React Query (cache + atualização pelo WebSocket).
+// Cada chamada usa o endpoint do contrato: caminho, entrada e resposta tipados num lugar só.
+import { endpoints, type ArgumentosDe } from "@botoeira/contrato";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./cliente";
-import type { AreaResumo, Botoeira, Chamado, ChamadoDetalhe, StatusChamado } from "./tipos";
 
-export interface FiltroChamados {
-  status?: StatusChamado[];
-  de?: string;
-  ate?: string;
-  sala?: string;
-  area?: string;
-  ordem?: "fila" | "recentes";
-}
-
-function querystring(f: FiltroChamados) {
-  const p = new URLSearchParams();
-  if (f.status?.length) p.set("status", f.status.join(","));
-  if (f.de) p.set("de", f.de);
-  if (f.ate) p.set("ate", f.ate);
-  if (f.sala) p.set("sala", f.sala);
-  if (f.area) p.set("area", f.area);
-  if (f.ordem) p.set("ordem", f.ordem);
-  const s = p.toString();
-  return s ? `?${s}` : "";
-}
+export type FiltroChamados = NonNullable<ArgumentosDe<typeof endpoints.listarChamados>["consulta"]>;
 
 export function useChamados(f: FiltroChamados, opcoes: { refetchInterval?: number } = {}) {
   return useQuery({
     queryKey: ["chamados", f],
-    queryFn: () => api.get<Chamado[]>(`/chamados${querystring(f)}`),
-    // reserva caso o WebSocket caia (consulta periodica - secao 9)
+    queryFn: () => api.chamar(endpoints.listarChamados, { consulta: f }),
+    // reserva caso o WebSocket caia (consulta periódica, seção 9)
     refetchInterval: opcoes.refetchInterval ?? 30_000,
   });
 }
@@ -36,14 +18,14 @@ export function useChamados(f: FiltroChamados, opcoes: { refetchInterval?: numbe
 export function useChamado(id: string) {
   return useQuery({
     queryKey: ["chamado", id],
-    queryFn: () => api.get<ChamadoDetalhe>(`/chamados/${id}`),
+    queryFn: () => api.chamar(endpoints.detalharChamado, { params: { id } }),
   });
 }
 
 export function useAreas() {
   return useQuery({
     queryKey: ["areas"],
-    queryFn: () => api.get<AreaResumo[]>("/areas"),
+    queryFn: () => api.chamar(endpoints.listarAreas),
     staleTime: 5 * 60_000,
   });
 }
@@ -51,15 +33,12 @@ export function useAreas() {
 export function useBotoeiras() {
   return useQuery({
     queryKey: ["botoeiras"],
-    queryFn: () => api.get<Botoeira[]>("/botoeiras"),
+    queryFn: () => api.chamar(endpoints.listarBotoeiras),
     refetchInterval: 30_000,
   });
 }
 
-export interface ResultadoAcao {
-  chamado: Chamado;
-  respostaEnviada: boolean;
-}
+export type { ResultadoAcaoDto as ResultadoAcao } from "@botoeira/contrato";
 
 export function useAcaoChamado() {
   const qc = useQueryClient();
@@ -69,16 +48,16 @@ export function useAcaoChamado() {
   };
   return {
     aCaminho: useMutation({
-      mutationFn: (id: string) => api.post<ResultadoAcao>(`/chamados/${id}/a-caminho`),
+      mutationFn: (id: string) => api.chamar(endpoints.aCaminho, { params: { id } }),
       onSettled: atualizar,
     }),
     concluir: useMutation({
-      mutationFn: (id: string) => api.post<ResultadoAcao>(`/chamados/${id}/concluir`),
+      mutationFn: (id: string) => api.chamar(endpoints.concluir, { params: { id } }),
       onSettled: atualizar,
     }),
     transferir: useMutation({
       mutationFn: (v: { id: string; area: string }) =>
-        api.post<Chamado>(`/chamados/${v.id}/transferir`, { area: v.area }),
+        api.chamar(endpoints.transferir, { params: { id: v.id }, corpo: { area: v.area } }),
       onSettled: atualizar,
     }),
   };

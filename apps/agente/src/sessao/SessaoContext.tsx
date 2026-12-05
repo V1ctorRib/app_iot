@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api/cliente";
-import type { Sessao, Usuario } from "../api/tipos";
+import type { UsuarioDto as Usuario } from "@botoeira/contrato";
+import type { Sessao } from "@botoeira/cliente-api";
 import { tokenPushAtual } from "../notificacoes/push";
+import { endpoints } from "@botoeira/contrato";
 
 interface ValorSessao {
   carregando: boolean;
@@ -44,7 +46,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         await api.cadastrar(nome, email, senha);
       },
       async concluirPrimeiroAcesso(nome, areaId) {
-        const u = await api.post<Usuario>("/auth/eu/primeiro-acesso", { nome, areaId });
+        const u = await api.chamar(endpoints.primeiroAcesso, { corpo: { nome, areaId } });
         await api.atualizarUsuario(u);
       },
       async sair() {

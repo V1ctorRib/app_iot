@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { StatusChamado } from "../api/tipos";
+import type { StatusChamado } from "@botoeira/contrato";
 import { cores, type NomeIcone } from "../tema";
 
 export function decorrido(desdeIso: string, agora = Date.now(), ateIso?: string | null): string {

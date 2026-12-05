@@ -1,6 +1,6 @@
 // Versao web: o navegador nao recebe push deste app (o tempo real vem pelo WebSocket).
 // expo-notifications nao funciona na web, entao nada daqui toca nele.
-import type { Chamado } from "../api/tipos";
+import type { ChamadoDto as Chamado } from "@botoeira/contrato";
 
 export const tokenPushAtual = (): string | null => null;
 

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 import { mensagemDeErro } from "../../../api/cliente";
 import { useAreas, useChamados } from "../../../api/consultas";
-import type { StatusChamado } from "../../../api/tipos";
+import type { StatusChamado } from "@botoeira/contrato";
 import { CartaoChamado } from "../../../componentes/CartaoChamado";
 import { decorrido, inicioDoDia, useAgora } from "../../../componentes/formatos";
 import { RelatorioTempos } from "../../../componentes/RelatorioTempos";

@@ -12,7 +12,8 @@ import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 import { api } from "../api/cliente";
-import type { Chamado } from "../api/tipos";
+import type { ChamadoDto as Chamado } from "@botoeira/contrato";
+import { endpoints } from "@botoeira/contrato";
 
 // Canais Android. Um canal nao muda depois de criado, por isso as versoes "_v2".
 // O backend usa os mesmos ids no channelId do push.
@@ -142,7 +143,9 @@ export async function registrarPush(): Promise<{
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     if (!projectId) return { ok: false, permissao, motivo: "App sem projectId do EAS" };
     token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await api.post("/dispositivos", { token, plataforma: Platform.OS });
+    await api.chamar(endpoints.registrarDispositivo, {
+      corpo: { token, plataforma: Platform.OS === "ios" ? "ios" : "android" },
+    });
     return { ok: true, permissao };
   } catch {
     token = null;

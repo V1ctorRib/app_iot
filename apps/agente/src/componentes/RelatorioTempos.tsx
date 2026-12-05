@@ -5,16 +5,7 @@ import { api, mensagemDeErro } from "../api/cliente";
 import { cores, espaco, useLayout } from "../tema";
 import { decorrido } from "./formatos";
 import { Botao, Cartao, Medalhao, Mensagem, estilos } from "./ui";
-
-interface Linha {
-  area: string;
-  total: number;
-  atendidos: number;
-  cancelados: number;
-  abertos: number;
-  media_resposta_seg: number | null;
-  media_atendimento_seg: number | null;
-}
+import { endpoints } from "@botoeira/contrato";
 
 const CODIGO: Record<string, string> = {
   Segurança: "seguranca",
@@ -31,7 +22,7 @@ export function RelatorioTempos({ de }: { de: string }) {
   const { largo } = useLayout();
   const q = useQuery({
     queryKey: ["relatorio", de],
-    queryFn: () => api.get<Linha[]>(`/relatorios/tempos?de=${encodeURIComponent(de)}`),
+    queryFn: () => api.chamar(endpoints.relatorioTempos, { consulta: { de } }),
   });
 
   async function exportar() {

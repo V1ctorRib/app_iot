@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { Chamado } from "../api/tipos";
+import type { ChamadoDto as Chamado } from "@botoeira/contrato";
 import { cores, espaco, fonte, iconePedido, raio, sombra, visualArea } from "../tema";
 import { decorrido, SELO_DESVINCULADO, STATUS } from "./formatos";
 import { Icone, Medalhao, Selo } from "./ui";
