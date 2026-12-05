@@ -1,0 +1,150 @@
+#include "aplicacao/MenuController.h"
+#include "config/Config.h"
+
+MenuController::MenuController(ChamadoService& chamados, ITela& view, ISom& som,
+                               IRelogio& relogio, IConectividade& rede)
+    : chamados_(chamados), view_(view), som_(som), relogio_(relogio), rede_(rede) {}
+
+ContextoTela MenuController::contexto() const {
+  return ContextoTela{nav_, chamados_.estado(), chamados_.pedidoAtual(),
+                      chamados_.envioPendente(), chamados_.tentativas(),
+                      cursorStatus_, chamados_.ativo()};
+}
+
+void MenuController::desenhar() {
+  if (relogio_.agoraMs() < msgAte_) return;     // mensagem temporaria na tela
+  ContextoTela c = contexto();
+  if (tela_ == TELA_MENU) view_.desenharMenu(c);
+  else                    view_.desenharStatus(c);
+}
+
+void MenuController::iniciar() { desenhar(); }
+
+// ======================= NAVEGACAO =======================================
+void MenuController::aoMover(int8_t dir) {
+  uint32_t agora = relogio_.agoraMs();
+  ultimaAtividade_ = agora;
+  som_.bipe(3000, 15);
+  if (agora < msgAte_) { msgAte_ = 0; desenhar(); return; }   // qualquer botao fecha a mensagem
+
+  if (tela_ == TELA_MENU) {
+    uint8_t cursorAntes = nav_.cursor, topoAntes = nav_.topo;
+    nav_.mover(dir, chamados_.ativo());
+    ContextoTela c = contexto();
+    if (nav_.topo == topoAntes) {          // so redesenha as 2 linhas que mudaram (mais rapido)
+      view_.desenharLinhaMenu(c, cursorAntes - nav_.topo);
+      view_.desenharLinhaMenu(c, nav_.cursor - nav_.topo);
+    } else {
+      view_.desenharListaMenu(c);
+    }
+  } else if (chamados_.estado() != ATENDIDO) {
+    cursorStatus_ = 1 - cursorStatus_;
+    view_.desenharBotoesStatus(contexto());
+  }
+}
+
+void MenuController::aoSelecionar() {
+  uint32_t agora = relogio_.agoraMs();
+  ultimaAtividade_ = agora;
+  if (agora < msgAte_) { msgAte_ = 0; desenhar(); return; }
+  som_.bipe(2200, 30);
+
+  if (tela_ == TELA_STATUS) {
+    if (chamados_.estado() == ATENDIDO || cursorStatus_ == 1) {
+      tela_ = TELA_MENU;
+      nav_.reiniciar();
+      desenhar();
+    } else {
+      chamados_.cancelar();
+    }
+    return;
+  }
+
+  const Item& it = nav_.itemSelecionado(chamados_.ativo());
+  switch (it.tipo) {
+    case SUBMENU:
+      nav_.entrar(it.destino);
+      desenhar();
+      break;
+    case VOLTAR:
+      nav_.voltar();
+      desenhar();
+      break;
+    case VER_CHAMADO:
+      tela_ = TELA_STATUS;
+      cursorStatus_ = 1;
+      desenhar();
+      break;
+    case PEDIDO:
+      chamados_.iniciar(it);
+      break;
+  }
+}
+
+void MenuController::atualizar() {
+  uint32_t agora = relogio_.agoraMs();
+
+  // Inatividade no menu: volta para o inicio
+  if (tela_ == TELA_MENU && (nav_.menuAtual != MENU_PRINCIPAL || nav_.cursor != 0) &&
+      agora - ultimaAtividade_ > INATIVIDADE_MS) {
+    tela_ = TELA_MENU;
+    nav_.reiniciar();
+    desenhar();
+  }
+
+  // Fim da mensagem temporaria -> redesenha
+  bool agoraMsg = agora < msgAte_;
+  if (mostrandoMsg_ && !agoraMsg) desenhar();
+  mostrandoMsg_ = agoraMsg;
+
+  // Mudanca na rede -> so atualiza o icone de sinal
+  uint8_t rede = rede_.brokerConectado() ? 2 : (rede_.wifiConectado() ? 1 : 0);
+  if (rede != redeAnterior_) {
+    redeAnterior_ = rede;
+    if (agora >= msgAte_) view_.atualizarIconeRede();
+  }
+}
+
+// ======================= EVENTOS DO CHAMADO ==============================
+void MenuController::aoMudarEstado(bool estavaAtivo) {
+  // a opcao "Ver meu chamado" aparece/some do menu principal
+  if (tela_ == TELA_MENU && nav_.menuAtual == MENU_PRINCIPAL && estavaAtivo != chamados_.ativo()) {
+    nav_.cursor = 0;
+    nav_.topo = 0;
+  }
+  desenhar();
+}
+
+void MenuController::aoRedesenhar() { desenhar(); }
+
+void MenuController::aoMensagem(const char* linha1, const char* linha2) {
+  view_.mensagem(linha1, linha2);
+  msgAte_ = relogio_.agoraMs() + TEMPO_MSG_MS;
+}
+
+void MenuController::aoMostrarStatus(bool reiniciarCursor) {
+  tela_ = TELA_STATUS;
+  if (reiniciarCursor) cursorStatus_ = 1;
+}
+
+void MenuController::aoPrepararEnvio() {
+  tela_ = TELA_STATUS;
+  cursorStatus_ = 1;
+  msgAte_ = relogio_.agoraMs() + 60000;     // segura o desenho ate o fim do envio
+}
+
+void MenuController::aoEnvioConcluido(bool pendente, bool urgente) {
+  if (pendente) {
+    msgAte_ = 0;
+    desenhar();
+  } else {
+    aoMensagem(urgente ? "EMERGENCIA ENVIADA" : "Pedido enviado!", "Aguarde a equipe...");
+  }
+}
+
+void MenuController::aoVoltarMenuInicial() {
+  tela_ = TELA_MENU;
+  nav_.reiniciar();
+}
+
+void MenuController::aoLiberarMensagem() { msgAte_ = 0; }

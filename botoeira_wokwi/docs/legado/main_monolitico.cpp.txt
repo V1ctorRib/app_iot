@@ -1,0 +1,833 @@
+/*
+  ==========================================================================
+   BOTOEIRA INTELIGENTE PARA ACIONAMENTO DE SEGURANCA - HUB GOIAS
+   Prototipo (fase inicial) - ESP32 + TFT ILI9341 + Wi-Fi + MQTT
+  ==========================================================================
+   Como usar:
+     - O display TFT colorido mostra o menu com os tipos de ajuda.
+     - [CIMA] e [BAIXO] movem a seta  >  pelas opcoes (segure para rolar).
+     - [OK] seleciona a opcao / entra no submenu.
+     - Depois de enviado, a tela mostra o andamento do chamado e permite
+       Cancelar ou voltar ao Menu.
+
+   Menu:
+     Ar-condicionado  > Ligar | Desligar | Mais frio | Menos frio
+     Apoio seguranca
+     Manutencao       > Iluminacao | Projetor/TV | Tomada | Porta | Outro
+     Limpeza
+     Internet / TI
+     EMERGENCIA       > confirmacao (SIM / NAO)
+
+   LEDs:
+     Azul     - Rede: aceso = conectado | piscando = conectando | apagado = sem Wi-Fi
+     Vermelho - Chamado aguardando seguranca (pisca rapido = emergencia)
+     Verde    - Piscando = seguranca a caminho | aceso = atendido
+
+   Topicos MQTT (broker publico broker.hivemq.com):
+     <raiz>/chamados          -> JSON de cada chamado/cancelamento (todas as salas)
+     <raiz>/alertas           -> texto curto pronto para notificacao
+     <raiz>/<sala>/status     -> "online"/"offline" (retido, com Last Will)
+     <raiz>/<sala>/estado     -> estado atual da botoeira (retido)
+     <raiz>/<sala>/resposta   <- seguranca envia: a_caminho | concluido
+  ==========================================================================
+*/
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Wire.h>
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_ILI9341.h>
+#include <Fonts/FreeSans9pt7b.h>
+#include <Fonts/FreeSansBold9pt7b.h>
+#include <Fonts/FreeSansBold12pt7b.h>
+#include "time.h"
+
+// ======================= CONFIGURACAO DA SALA ============================
+#define SALA_ID      "sala-03"          // identificador unico (sem espacos)
+#define SALA_NOME    "Sala 03"          // nome exibido (max. 8 caracteres)
+
+// ======================= REDE ============================================
+#define WIFI_SSID    "Wokwi-GUEST"      // rede do simulador
+#define WIFI_PASS    ""
+#define MQTT_BROKER  "broker.hivemq.com"
+#define MQTT_PORT    1883
+#define TOPICO_RAIZ  "hubgoias7f3a/botoeira"   // igual ao do painel da seguranca
+
+// ======================= PINOS ===========================================
+#define PIN_BTN_CIMA      13
+#define PIN_BTN_BAIXO     12
+#define PIN_BTN_OK        14
+#define PIN_LED_REDE      33
+#define PIN_LED_AGUARDO   25
+#define PIN_LED_ATENDIDO  32
+#define PIN_BUZZER        26
+// TFT ILI9341 (SPI): MOSI = 23, SCK = 18, MISO = 19
+#define TFT_CS            15
+#define TFT_DC            2
+#define TFT_RST           4
+
+// ======================= TEMPOS ==========================================
+const uint32_t DEBOUNCE_MS        = 40;
+const uint32_t REPETE_INICIO_MS   = 500;    // segurar CIMA/BAIXO rola a lista
+const uint32_t REPETE_INTERVALO_MS= 180;
+const uint32_t ANTI_SPAM_MS       = 2000;
+const uint32_t TEMPO_REENVIO_MS   = 30000;  // reenvia se ninguem responder
+const uint8_t  MAX_TENTATIVAS     = 3;
+const uint32_t TEMPO_ATENDIDO_MS  = 8000;
+const uint32_t TEMPO_MSG_MS       = 1500;
+const uint32_t INATIVIDADE_MS     = 30000;  // volta ao menu inicial
+
+// ======================= MENUS ===========================================
+enum TipoItem : uint8_t { PEDIDO, SUBMENU, VOLTAR, VER_CHAMADO };
+
+struct Item {
+  const char* texto;        // texto no LCD (max. 18)
+  TipoItem    tipo;
+  uint8_t     destino;      // indice do submenu
+  const char* codigo;       // codigo enviado no MQTT
+  const char* descricao;    // texto que aparece para a seguranca
+  const char* prioridade;
+};
+
+struct Menu {
+  const char*  titulo;      // max. 16
+  const Item*  itens;
+  uint8_t      n;
+};
+
+const Item ITENS_PRINCIPAL[] = {
+  {"Ar-condicionado  >", SUBMENU, 1, "", "", ""},
+  {"Apoio seguranca",    PEDIDO,  0, "apoio",   "Apoio da seguranca", "normal"},
+  {"Manutencao       >", SUBMENU, 2, "", "", ""},
+  {"Limpeza",            PEDIDO,  0, "limpeza", "Limpeza da sala",    "normal"},
+  {"Internet / TI",      PEDIDO,  0, "ti",      "Internet / TI",      "normal"},
+  {"!! EMERGENCIA !! >", SUBMENU, 3, "", "", ""},
+};
+const Item ITENS_AR[] = {
+  {"Ligar",              PEDIDO,  0, "ar_ligar",      "Ar-cond.: ligar",      "normal"},
+  {"Desligar",           PEDIDO,  0, "ar_desligar",   "Ar-cond.: desligar",   "normal"},
+  {"Mais frio",          PEDIDO,  0, "ar_mais_frio",  "Ar-cond.: mais frio",  "normal"},
+  {"Menos frio",         PEDIDO,  0, "ar_menos_frio", "Ar-cond.: menos frio", "normal"},
+  {"< Voltar",           VOLTAR,  0, "", "", ""},
+};
+const Item ITENS_MANUT[] = {
+  {"Iluminacao",         PEDIDO,  0, "manut_luz",      "Manut.: iluminacao",   "normal"},
+  {"Projetor / TV",      PEDIDO,  0, "manut_projetor", "Manut.: projetor/TV",  "normal"},
+  {"Tomada / energia",   PEDIDO,  0, "manut_energia",  "Manut.: tomada",       "normal"},
+  {"Porta / fechadura",  PEDIDO,  0, "manut_porta",    "Manut.: porta",        "normal"},
+  {"Outro problema",     PEDIDO,  0, "manut_outro",    "Manut.: outro",        "normal"},
+  {"< Voltar",           VOLTAR,  0, "", "", ""},
+};
+const Item ITENS_EMERG[] = {
+  {"SIM, enviar agora",  PEDIDO,  0, "emergencia", "EMERGENCIA", "alta"},
+  {"NAO, voltar",        VOLTAR,  0, "", "", ""},
+};
+
+const Menu MENUS[] = {
+  {SALA_NOME " - Ajuda", ITENS_PRINCIPAL, sizeof(ITENS_PRINCIPAL) / sizeof(Item)},
+  {"Ar-condicionado",    ITENS_AR,        sizeof(ITENS_AR)        / sizeof(Item)},
+  {"Manutencao",         ITENS_MANUT,     sizeof(ITENS_MANUT)     / sizeof(Item)},
+  {"Confirma EMERG.?",   ITENS_EMERG,     sizeof(ITENS_EMERG)     / sizeof(Item)},
+};
+const Item ITEM_VER_CHAMADO = {"* Ver meu chamado", VER_CHAMADO, 0, "", "", ""};
+
+// ======================= ESTADO ==========================================
+enum Estado { OCIOSO, AGUARDANDO, A_CAMINHO, ATENDIDO };
+const char* NOME_ESTADO[] = {"ocioso", "aguardando", "a_caminho", "atendido"};
+Estado estado = OCIOSO;
+
+enum Tela { TELA_MENU, TELA_STATUS };
+Tela    tela          = TELA_MENU;
+uint8_t menuAtual     = 0;
+uint8_t cursor        = 0;
+uint8_t topo          = 0;
+uint8_t cursorPai     = 0;
+uint8_t cursorStatus  = 1;     // 0 = Cancelar, 1 = Menu
+
+const Item* pedidoAtual = nullptr;
+String   idAtual           = "";
+uint8_t  tentativas        = 0;
+bool     envioPendente     = false;
+uint32_t ultimoEnvio       = 0;
+uint32_t momentoAtendido   = 0;
+uint32_t ultimoAcionamento = 0;
+uint32_t ultimaAtividade   = 0;
+uint32_t contadorChamados  = 0;
+uint32_t msgAte            = 0;
+
+// ======================= OBJETOS =========================================
+WiFiClient        wifiClient;
+PubSubClient      mqtt(wifiClient);
+Adafruit_ILI9341  tft(TFT_CS, TFT_DC, TFT_RST);   // TFT 2.4"/2.8" ILI9341 SPI
+
+String topicoChamados = String(TOPICO_RAIZ) + "/chamados";
+String topicoAlertas  = String(TOPICO_RAIZ) + "/alertas";
+String topicoStatus   = String(TOPICO_RAIZ) + "/" SALA_ID "/status";
+String topicoEstado   = String(TOPICO_RAIZ) + "/" SALA_ID "/estado";
+String topicoResposta = String(TOPICO_RAIZ) + "/" SALA_ID "/resposta";
+
+// ======================= BOTOES (interrupcao + debounce) =================
+struct Botao {
+  uint8_t       pino;
+  bool          repete;          // segurar repete o comando
+  volatile bool flag;            // setado pela interrupcao
+  bool          armado;
+  uint32_t      soltoDesde;
+  uint32_t      apertadoDesde;
+  uint32_t      ultimoRepeat;
+};
+Botao bCima  = {PIN_BTN_CIMA,  true,  false, true, 0, 0, 0};
+Botao bBaixo = {PIN_BTN_BAIXO, true,  false, true, 0, 0, 0};
+Botao bOk    = {PIN_BTN_OK,    false, false, true, 0, 0, 0};
+
+void IRAM_ATTR isrBotao(void* arg) { ((Botao*)arg)->flag = true; }
+
+bool foiPressionado(Botao &b) {
+  uint32_t agora = millis();
+  bool solto = digitalRead(b.pino) == HIGH;     // INPUT_PULLUP
+  bool toque = b.flag || !solto;
+  b.flag = false;
+
+  if (solto) {
+    if (b.soltoDesde == 0) b.soltoDesde = agora;
+    if (agora - b.soltoDesde >= DEBOUNCE_MS) b.armado = true;
+    return false;
+  }
+  b.soltoDesde = 0;
+
+  if (toque && b.armado) {                       // novo toque
+    b.armado = false;
+    b.apertadoDesde = b.ultimoRepeat = agora;
+    return true;
+  }
+  if (b.repete && !b.armado && agora - b.apertadoDesde > REPETE_INICIO_MS &&
+      agora - b.ultimoRepeat > REPETE_INTERVALO_MS) {   // segurando
+    b.ultimoRepeat = agora;
+    return true;
+  }
+  return false;
+}
+
+void configurarBotao(Botao &b) {
+  pinMode(b.pino, INPUT_PULLUP);
+  attachInterruptArg(digitalPinToInterrupt(b.pino), isrBotao, &b, FALLING);
+}
+
+// ======================= UTILITARIOS =====================================
+String horaAtual() {
+  struct tm t;
+  if (getLocalTime(&t, 10)) {
+    char buf[9];
+    strftime(buf, sizeof(buf), "%H:%M:%S", &t);
+    return String(buf);
+  }
+  return "--:--:--";
+}
+
+void bipe(int freq, int dur) { tone(PIN_BUZZER, freq, dur); }
+
+bool chamadoAtivo() { return estado == AGUARDANDO || estado == A_CAMINHO; }
+
+// ---- desenho no TFT (ILI9341 320x240, paisagem) ----
+#define RGB(r, g, b) ((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
+const uint16_t C_FUNDO    = RGB(14, 18, 24);
+const uint16_t C_CARTAO   = RGB(34, 44, 56);
+const uint16_t C_TOPO     = RGB(16, 92, 110);
+const uint16_t C_TEXTO    = RGB(235, 240, 244);
+const uint16_t C_SUAVE    = RGB(130, 142, 154);
+const uint16_t C_VERMELHO = RGB(214, 48, 40);
+const uint16_t C_VERDE    = RGB(46, 190, 100);
+const uint16_t C_AMARELO  = RGB(245, 190, 40);
+const uint16_t C_AZUL     = RGB(70, 150, 245);
+const uint16_t C_CIANO    = RGB(40, 200, 220);
+const uint16_t C_LARANJA  = RGB(245, 130, 40);
+const uint16_t C_ROXO     = RGB(160, 100, 230);
+
+const int16_t  Y_MENU      = 32;   // inicio da lista (abaixo do cabecalho)
+const int16_t  ALT_LINHA   = 38;   // altura de cada opcao
+const uint8_t  LINHAS_MENU = 6;    // opcoes visiveis por vez (tela em pe)
+const int16_t  LARG_TELA    = 240;  // tela em pe (retrato): 240 x 320
+const int16_t  ALT_TELA     = 320;
+
+// prototipo necessario fora do Arduino IDE (a IDE gera isso sozinha para .ino)
+void desenharBotoesStatus();
+
+void texto(int16_t x, int16_t y, const String &t, const GFXfont *f, uint16_t cor) {
+  tft.setFont(f);
+  tft.setTextSize(1);
+  tft.setTextColor(cor);
+  tft.setCursor(x, y);            // com fonte GFX, y e a linha de base
+  tft.print(t);
+}
+
+int16_t larguraTexto(const String &t, const GFXfont *f) {
+  int16_t x1, y1; uint16_t w, h;
+  tft.setFont(f);
+  tft.setTextSize(1);
+  tft.getTextBounds(t, 0, 0, &x1, &y1, &w, &h);
+  return w;
+}
+
+void textoCentro(int16_t y, const String &t, const GFXfont *f, uint16_t cor) {
+  if (larguraTexto(t, f) > LARG_TELA - 40) f = (f == &FreeSansBold12pt7b) ? &FreeSansBold9pt7b : &FreeSans9pt7b;
+  if (larguraTexto(t, f) > LARG_TELA - 40) f = &FreeSans9pt7b;
+  texto((LARG_TELA - larguraTexto(t, f)) / 2, y, t, f, cor);
+}
+
+void textoPequeno(int16_t x, int16_t y, const String &t, uint16_t cor) {
+  tft.setFont(NULL);
+  tft.setTextSize(1);
+  tft.setTextColor(cor);
+  tft.setCursor(x, y);
+  tft.print(t);
+}
+
+// cor de cada tipo de ajuda (usada nos icones e destaques)
+uint16_t corDoItem(const Item &it) {
+  if (it.tipo == VOLTAR)      return C_SUAVE;
+  if (it.tipo == VER_CHAMADO) return C_AMARELO;
+  if (it.tipo == SUBMENU) {
+    if (it.destino == 1) return C_CIANO;
+    if (it.destino == 2) return C_LARANJA;
+    return C_VERMELHO;
+  }
+  String c = it.codigo;
+  if (c.startsWith("ar_"))    return C_CIANO;
+  if (c.startsWith("manut"))  return C_LARANJA;
+  if (c == "apoio")           return C_AZUL;
+  if (c == "limpeza")         return C_VERDE;
+  if (c == "ti")              return C_ROXO;
+  return C_VERMELHO;           // emergencia
+}
+
+// barras de sinal: vermelho = sem Wi-Fi | amarelo = Wi-Fi sem servidor | branco = conectado
+void iconeRede(int16_t x, int16_t y) {
+  bool wifiOk = WiFi.status() == WL_CONNECTED;
+  bool mqttOk = mqtt.connected();
+  uint8_t nivel = mqttOk ? 4 : (wifiOk ? 2 : 0);
+  uint16_t cor = mqttOk ? C_TEXTO : C_AMARELO;
+  for (uint8_t k = 0; k < 4; k++) {
+    int16_t h = 4 + k * 4;
+    if (k < nivel) tft.fillRect(x + k * 6, y + 16 - h, 4, h, cor);
+    else           tft.drawRect(x + k * 6, y + 16 - h, 4, h, RGB(90, 110, 120));
+  }
+  if (!wifiOk) {
+    tft.drawLine(x, y, x + 22, y + 16, C_VERMELHO);
+    tft.drawLine(x, y + 16, x + 22, y, C_VERMELHO);
+  }
+}
+
+uint16_t corCabecalho = 0;
+
+void cabecalho(const String &titulo, uint16_t cor) {
+  corCabecalho = cor;
+  tft.fillRect(0, 0, LARG_TELA, Y_MENU, cor);
+  texto(10, 22, titulo, &FreeSansBold9pt7b, C_TEXTO);
+  iconeRede(LARG_TELA - 32, 7);
+}
+
+String statusRede() {
+  if (mqtt.connected()) return "ON";
+  if (WiFi.status() == WL_CONNECTED) return "...";
+  return "OFF";
+}
+
+// ======================= DESENHO DAS TELAS ===============================
+uint8_t qtdItens() {
+  uint8_t n = MENUS[menuAtual].n;
+  if (menuAtual == 0 && chamadoAtivo()) n++;
+  return n;
+}
+
+const Item& itemEm(uint8_t i) {
+  if (menuAtual == 0 && chamadoAtivo()) {
+    if (i == 0) return ITEM_VER_CHAMADO;
+    i--;
+  }
+  return MENUS[menuAtual].itens[i];
+}
+
+void desenharLinhaMenu(uint8_t r) {
+  int16_t y = Y_MENU + r * ALT_LINHA;
+  uint8_t i = topo + r;
+  tft.fillRect(0, y, LARG_TELA - 10, ALT_LINHA, C_FUNDO);
+  if (i >= qtdItens()) return;
+
+  const Item &it = itemEm(i);
+  bool sel = (i == cursor);
+  uint16_t c = corDoItem(it);
+  bool emerg = (it.tipo == SUBMENU && it.destino == 3);
+
+  if (sel) {
+    tft.fillRoundRect(6, y + 3, LARG_TELA - 20, ALT_LINHA - 6, 7, emerg ? RGB(110, 24, 22) : C_CARTAO);
+    tft.fillRoundRect(6, y + 3, 7, ALT_LINHA - 6, 3, c);
+  } else {
+    tft.fillRoundRect(17, y + 12, 14, 14, 4, c);
+  }
+  String t = it.texto;
+  t.replace(">", "");
+  t.trim();
+  texto(42, y + 25, t, sel ? &FreeSansBold9pt7b : &FreeSans9pt7b, sel ? C_TEXTO : RGB(190, 200, 208));
+  if (it.tipo == SUBMENU) {
+    tft.fillTriangle(LARG_TELA - 36, y + 12, LARG_TELA - 36, y + 26, LARG_TELA - 28, y + 19, sel ? C_TEXTO : C_SUAVE);
+  }
+}
+
+void desenharListaMenu() {
+  uint8_t n = qtdItens();
+  for (uint8_t r = 0; r < LINHAS_MENU; r++) desenharLinhaMenu(r);
+
+  // barra de rolagem
+  int16_t altTotal = LINHAS_MENU * ALT_LINHA;
+  tft.fillRect(LARG_TELA - 10, Y_MENU, 10, altTotal, C_FUNDO);
+  if (n > LINHAS_MENU) {
+    int16_t altBarra = altTotal * LINHAS_MENU / n;
+    int16_t yBarra = Y_MENU + (altTotal - altBarra) * topo / (n - LINHAS_MENU);
+    tft.fillRoundRect(LARG_TELA - 7, Y_MENU + 4, 4, altTotal - 8, 2, C_CARTAO);
+    tft.fillRoundRect(LARG_TELA - 7, yBarra + 4, 4, altBarra - 8, 2, C_SUAVE);
+  }
+}
+
+void desenharMenu() {
+  cabecalho(MENUS[menuAtual].titulo, menuAtual == 3 ? C_VERMELHO : C_TOPO);
+  desenharListaMenu();
+
+  // rodape com a ajuda dos botoes
+  int16_t yRod = Y_MENU + LINHAS_MENU * ALT_LINHA;
+  tft.fillRect(0, yRod, LARG_TELA, ALT_TELA - yRod, C_FUNDO);
+  tft.drawFastHLine(0, yRod, LARG_TELA, C_CARTAO);
+  textoPequeno(10, yRod + 12, "CIMA/BAIXO: navegar", C_SUAVE);
+  textoPequeno(10, yRod + 28, "OK: selecionar", C_SUAVE);
+}
+
+void botaoTela(int16_t x, int16_t y, int16_t w, int16_t h, const String &t, bool sel, uint16_t cor) {
+  tft.fillRoundRect(x, y, w, h, 8, sel ? cor : C_FUNDO);
+  tft.drawRoundRect(x, y, w, h, 8, sel ? cor : C_SUAVE);
+  int16_t tw = larguraTexto(t, &FreeSansBold9pt7b);
+  texto(x + (w - tw) / 2, y + h / 2 + 6, t, &FreeSansBold9pt7b, sel ? C_TEXTO : C_SUAVE);
+}
+
+void desenharStatus() {
+  bool urgente = pedidoAtual && strcmp(pedidoAtual->prioridade, "alta") == 0;
+  cabecalho("Chamado - " SALA_NOME, urgente ? C_VERMELHO : C_TOPO);
+  tft.fillRect(0, Y_MENU, LARG_TELA, ALT_TELA - Y_MENU, C_FUNDO);
+
+  // cartao com o pedido
+  uint16_t c = pedidoAtual ? corDoItem(*pedidoAtual) : C_SUAVE;
+  tft.fillRoundRect(12, 48, LARG_TELA - 24, 56, 8, C_CARTAO);
+  tft.fillRoundRect(12, 48, 8, 56, 4, c);
+  textoCentro(82, pedidoAtual ? pedidoAtual->descricao : "", &FreeSansBold12pt7b, C_TEXTO);
+
+  // andamento
+  String txt; uint16_t corTxt = C_AMARELO;
+  switch (estado) {
+    case AGUARDANDO:
+      if (envioPendente)                     { txt = "Sem rede: chamado na fila"; corTxt = C_LARANJA; }
+      else if (tentativas >= MAX_TENTATIVAS) { txt = "Sem resposta... aguarde";   corTxt = C_LARANJA; }
+      else                                   { txt = "Enviado! Aguardando equipe"; }
+      break;
+    case A_CAMINHO: txt = "Seguranca a caminho!"; corTxt = C_AZUL;  break;
+    case ATENDIDO:  txt = "Atendido. Obrigado!";  corTxt = C_VERDE; break;
+    default:        txt = ""; break;
+  }
+  textoCentro(140, txt, &FreeSansBold9pt7b, corTxt);
+
+  // linha do tempo: Enviado -> A caminho -> Atendido
+  uint8_t passo = estado == AGUARDANDO ? 1 : estado == A_CAMINHO ? 2 : estado == ATENDIDO ? 3 : 0;
+  const int16_t xs[3] = {40, 120, 200};
+  const char* rotulos[3] = {"Enviado", "A caminho", "Atendido"};
+  const int16_t yc = 184;
+  for (uint8_t k = 0; k < 2; k++) {
+    tft.fillRect(xs[k] + 10, yc - 2, xs[k + 1] - xs[k] - 20, 4, (k + 1 < passo) ? C_VERDE : C_CARTAO);
+  }
+  for (uint8_t k = 0; k < 3; k++) {
+    if (k + 1 < passo)       tft.fillCircle(xs[k], yc, 10, C_VERDE);           // concluido
+    else if (k + 1 == passo) tft.fillCircle(xs[k], yc, 10, corTxt);            // etapa atual
+    else { tft.fillCircle(xs[k], yc, 10, C_FUNDO); tft.drawCircle(xs[k], yc, 10, C_SUAVE); }
+    int16_t w = strlen(rotulos[k]) * 6;
+    textoPequeno(xs[k] - w / 2, yc + 16, rotulos[k], k < passo ? C_TEXTO : C_SUAVE);
+  }
+
+  desenharBotoesStatus();
+}
+
+void desenharBotoesStatus() {
+  if (estado == ATENDIDO) {
+    tft.fillRect(0, ALT_TELA - 66, LARG_TELA, 44, C_FUNDO);
+    botaoTela(20, ALT_TELA - 64, LARG_TELA - 40, 40, "Voltar ao menu", true, C_TOPO);
+  } else {
+    botaoTela(12, ALT_TELA - 64, 104, 40, "Cancelar", cursorStatus == 0, C_VERMELHO);
+    botaoTela(124, ALT_TELA - 64, 104, 40, "Menu",     cursorStatus == 1, C_TOPO);
+  }
+}
+
+void desenhar() {
+  if (millis() < msgAte) return;     // mensagem temporaria na tela
+  if (tela == TELA_MENU) desenharMenu();
+  else                   desenharStatus();
+}
+
+void mensagem(String l1, String l2) {
+  l1.trim(); l2.trim();
+  bool urgente = l1.indexOf("EMERG") >= 0;
+  tft.fillRoundRect(12, 104, LARG_TELA - 24, 112, 12, urgente ? C_VERMELHO : C_CARTAO);
+  tft.drawRoundRect(12, 104, LARG_TELA - 24, 112, 12, urgente ? C_TEXTO : C_TOPO);
+  const GFXfont *f1 = larguraTexto(l1, &FreeSansBold12pt7b) > LARG_TELA - 40 ? &FreeSansBold9pt7b : &FreeSansBold12pt7b;
+  if (l2.length()) {
+    textoCentro(152, l1, f1, C_TEXTO);
+    textoCentro(186, l2, &FreeSans9pt7b, urgente ? C_TEXTO : C_SUAVE);
+  } else {
+    textoCentro(168, l1, f1, C_TEXTO);
+  }
+  msgAte = millis() + TEMPO_MSG_MS;
+}
+
+void irMenuInicial() {
+  tela = TELA_MENU;
+  menuAtual = 0; cursor = 0; topo = 0;
+  desenhar();
+}
+
+void ajustarTopo() {
+  if (cursor < topo) topo = cursor;
+  if (cursor >= topo + LINHAS_MENU) topo = cursor - (LINHAS_MENU - 1);
+}
+
+// ======================= MQTT: ENVIO =====================================
+void publicarEstado() {
+  if (mqtt.connected()) mqtt.publish(topicoEstado.c_str(), NOME_ESTADO[estado], true);
+}
+
+void mudarEstado(Estado novo) {
+  bool estavaAtivo = chamadoAtivo();
+  estado = novo;
+  Serial.printf("[ESTADO] %s\n", NOME_ESTADO[estado]);
+  publicarEstado();
+  // a opcao "Ver meu chamado" aparece/some do menu principal
+  if (tela == TELA_MENU && menuAtual == 0 && estavaAtivo != chamadoAtivo()) { cursor = 0; topo = 0; }
+  desenhar();
+}
+
+void enviarChamado() {
+  if (!pedidoAtual) return;
+  if (!mqtt.connected()) {
+    envioPendente = true;
+    Serial.println("[CHAMADO] Sem conexao - chamado guardado na fila.");
+    desenhar();
+    return;
+  }
+
+  const Item &p = *pedidoAtual;
+  tentativas++;
+  String hora = horaAtual();
+  bool urgente = strcmp(p.prioridade, "alta") == 0;
+
+  String json = "{";
+  json += "\"tipo\":\"chamado\",";
+  json += "\"id\":\"" + idAtual + "\",";
+  json += "\"sala\":\"" SALA_ID "\",";
+  json += "\"nome\":\"" SALA_NOME "\",";
+  json += "\"pedido\":\"" + String(p.codigo) + "\",";
+  json += "\"descricao\":\"" + String(p.descricao) + "\",";
+  json += "\"prioridade\":\"" + String(p.prioridade) + "\",";
+  json += "\"hora\":\"" + hora + "\",";
+  json += "\"tentativa\":" + String(tentativas);
+  json += "}";
+
+  String alerta = urgente ? "URGENTE! " : "";
+  alerta += "[" SALA_NOME "] ";
+  alerta += p.descricao;
+  alerta += " - " + hora;
+  if (tentativas > 1) alerta += " (reenvio " + String(tentativas) + ")";
+
+  bool ok = mqtt.publish(topicoChamados.c_str(), json.c_str());
+  ok = mqtt.publish(topicoAlertas.c_str(), alerta.c_str()) && ok;
+  envioPendente = !ok;
+  ultimoEnvio = millis();
+
+  Serial.printf("[CHAMADO] %s -> %s\n", ok ? "ENVIADO" : "FALHOU", json.c_str());
+  if (ok) bipe(urgente ? 2000 : 1500, urgente ? 400 : 120);
+  desenhar();
+}
+
+void iniciarChamado(const Item &it) {
+  uint32_t agora = millis();
+  bool urgente = strcmp(it.prioridade, "alta") == 0;
+
+  if (!urgente && agora - ultimoAcionamento < ANTI_SPAM_MS) {
+    mensagem("  Aguarde um pouco", "  e tente de novo");
+    return;
+  }
+  if (pedidoAtual == &it && chamadoAtivo() && tentativas < MAX_TENTATIVAS && !urgente) {
+    mensagem("  Pedido ja enviado", "  Aguarde a equipe");
+    bipe(800, 80);
+    tela = TELA_STATUS; cursorStatus = 1;
+    return;
+  }
+
+  ultimoAcionamento = agora;
+  contadorChamados++;
+  pedidoAtual = &it;
+  idAtual = String(SALA_ID) + "-" + String(contadorChamados) + "-" + String(agora / 1000);
+  tentativas = 0;
+  envioPendente = false;
+  Serial.printf("\n[MENU] Pedido selecionado: %s\n", it.descricao);
+
+  tela = TELA_STATUS;
+  cursorStatus = 1;
+  msgAte = millis() + 60000;          // segura o desenho ate o fim do envio
+  mudarEstado(AGUARDANDO);
+  enviarChamado();
+  if (envioPendente) { msgAte = 0; desenhar(); }
+  else mensagem(urgente ? "EMERGENCIA ENVIADA" : "Pedido enviado!", "Aguarde a equipe...");
+}
+
+void cancelarChamado() {
+  Serial.println("\n[MENU] Chamado cancelado pela sala");
+  if (mqtt.connected() && pedidoAtual) {
+    String json = "{\"tipo\":\"cancelamento\",\"id\":\"" + idAtual + "\",";
+    json += "\"sala\":\"" SALA_ID "\",\"nome\":\"" SALA_NOME "\",";
+    json += "\"hora\":\"" + horaAtual() + "\"}";
+    mqtt.publish(topicoChamados.c_str(), json.c_str());
+    String alerta = "[" SALA_NOME "] Chamado CANCELADO (";
+    alerta += pedidoAtual->descricao;
+    alerta += ")";
+    mqtt.publish(topicoAlertas.c_str(), alerta.c_str());
+  }
+  envioPendente = false;
+  pedidoAtual = nullptr;
+  bipe(600, 150);
+  tela = TELA_MENU; menuAtual = 0; cursor = 0; topo = 0;
+  mudarEstado(OCIOSO);
+  mensagem("  Chamado cancelado", "");
+}
+
+// ======================= NAVEGACAO =======================================
+void aoMover(int8_t dir) {
+  ultimaAtividade = millis();
+  bipe(3000, 15);
+  if (millis() < msgAte) { msgAte = 0; desenhar(); return; }   // qualquer botao fecha a mensagem
+  if (tela == TELA_MENU) {
+    uint8_t n = qtdItens();
+    uint8_t cursorAntes = cursor, topoAntes = topo;
+    cursor = (cursor + n + dir) % n;
+    ajustarTopo();
+    if (topo == topoAntes) {          // so redesenha as 2 linhas que mudaram (mais rapido)
+      desenharLinhaMenu(cursorAntes - topo);
+      desenharLinhaMenu(cursor - topo);
+    } else {
+      desenharListaMenu();
+    }
+  } else if (estado != ATENDIDO) {
+    cursorStatus = 1 - cursorStatus;
+    desenharBotoesStatus();
+  }
+}
+
+void aoSelecionar() {
+  ultimaAtividade = millis();
+  if (millis() < msgAte) { msgAte = 0; desenhar(); return; }
+  bipe(2200, 30);
+
+  if (tela == TELA_STATUS) {
+    if (estado == ATENDIDO || cursorStatus == 1) {
+      tela = TELA_MENU; menuAtual = 0; cursor = 0; topo = 0;
+      desenhar();
+    } else {
+      cancelarChamado();
+    }
+    return;
+  }
+
+  const Item &it = itemEm(cursor);
+  switch (it.tipo) {
+    case SUBMENU:
+      cursorPai = cursor;
+      menuAtual = it.destino; cursor = 0; topo = 0;
+      desenhar();
+      break;
+    case VOLTAR:
+      menuAtual = 0; cursor = cursorPai; topo = 0;
+      ajustarTopo();
+      desenhar();
+      break;
+    case VER_CHAMADO:
+      tela = TELA_STATUS; cursorStatus = 1;
+      desenhar();
+      break;
+    case PEDIDO:
+      iniciarChamado(it);
+      break;
+  }
+}
+
+// ======================= MQTT: RESPOSTA DA SEGURANCA =====================
+void aoReceberMensagem(char* topico, byte* payload, unsigned int len) {
+  String msg;
+  for (unsigned int i = 0; i < len; i++) msg += (char)payload[i];
+  msg.trim();
+  msg.toLowerCase();
+  Serial.printf("[RESPOSTA] %s: %s\n", topico, msg.c_str());
+  if (estado == OCIOSO) return;
+
+  if (msg == "a_caminho" || msg == "a caminho" || msg == "recebido" || msg == "ok") {
+    if (estado == AGUARDANDO) {
+      bipe(1200, 100);
+      tela = TELA_STATUS; cursorStatus = 1; msgAte = 0;
+      mudarEstado(A_CAMINHO);
+    }
+  } else if (msg == "concluido" || msg == "atendido" || msg == "finalizado") {
+    momentoAtendido = millis();
+    bipe(1800, 250);
+    tela = TELA_STATUS; msgAte = 0;
+    mudarEstado(ATENDIDO);
+  }
+}
+
+// ======================= CONEXOES ========================================
+void gerenciarConexao() {
+  static uint32_t ultimaTentativaWifi = 0;
+  static uint32_t ultimaTentativaMqtt = 0;
+  static bool ntpConfigurado = false;
+
+  if (WiFi.status() != WL_CONNECTED) {
+    if (millis() - ultimaTentativaWifi > 10000) {
+      ultimaTentativaWifi = millis();
+      Serial.println("[WIFI] Tentando reconectar...");
+      WiFi.disconnect();
+      WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+    }
+    return;
+  }
+
+  if (!ntpConfigurado) {
+    configTime(-3 * 3600, 0, "pool.ntp.org", "time.google.com");   // horario de Brasilia
+    ntpConfigurado = true;
+    Serial.print("[WIFI] Conectado! IP: ");
+    Serial.println(WiFi.localIP());
+  }
+
+  if (!mqtt.connected() && millis() - ultimaTentativaMqtt > 5000) {
+    ultimaTentativaMqtt = millis();
+    String clientId = String("botoeira-" SALA_ID "-") + String(random(0xffff), HEX);
+    Serial.printf("[MQTT] Conectando em %s como %s...\n", MQTT_BROKER, clientId.c_str());
+    if (mqtt.connect(clientId.c_str(), topicoStatus.c_str(), 1, true, "offline")) {
+      Serial.println("[MQTT] Conectado!");
+      mqtt.publish(topicoStatus.c_str(), "online", true);
+      mqtt.subscribe(topicoResposta.c_str(), 1);
+      publicarEstado();
+      bipe(2500, 60);
+      if (envioPendente) {
+        Serial.println("[CHAMADO] Rede voltou - enviando chamado da fila.");
+        envioPendente = false;
+        tentativas = 0;
+        enviarChamado();
+      }
+    } else {
+      Serial.printf("[MQTT] Falhou (rc=%d). Nova tentativa em 5s.\n", mqtt.state());
+    }
+  }
+}
+
+// ======================= LEDS ============================================
+void atualizarLEDs() {
+  uint32_t t = millis();
+  bool piscaLento  = (t / 500) % 2;
+  bool piscaRapido = (t / 150) % 2;
+  bool urgente = pedidoAtual && strcmp(pedidoAtual->prioridade, "alta") == 0;
+
+  if (mqtt.connected())                   digitalWrite(PIN_LED_REDE, HIGH);
+  else if (WiFi.status() == WL_CONNECTED) digitalWrite(PIN_LED_REDE, piscaRapido);
+  else                                    digitalWrite(PIN_LED_REDE, LOW);
+
+  digitalWrite(PIN_LED_AGUARDO,  estado == AGUARDANDO ? (urgente ? piscaRapido : piscaLento) : LOW);
+  digitalWrite(PIN_LED_ATENDIDO, estado == A_CAMINHO ? piscaLento : (estado == ATENDIDO ? HIGH : LOW));
+}
+
+// ======================= SETUP / LOOP ====================================
+void setup() {
+  Serial.begin(115200);
+  delay(100);
+  Serial.println("\n=== Botoeira Inteligente - Hub Goias ===");
+  Serial.println("Sala: " SALA_NOME " (" SALA_ID ")");
+
+  pinMode(PIN_LED_REDE, OUTPUT);
+  pinMode(PIN_LED_AGUARDO, OUTPUT);
+  pinMode(PIN_LED_ATENDIDO, OUTPUT);
+  pinMode(PIN_BUZZER, OUTPUT);
+  configurarBotao(bCima);
+  configurarBotao(bBaixo);
+  configurarBotao(bOk);
+
+  tft.begin();
+  tft.setRotation(0);                 // retrato (em pe) 240x320
+  tft.fillScreen(C_FUNDO);
+  tft.fillRect(0, 0, LARG_TELA, 6, C_TOPO);
+  textoCentro(110, "HUB GOIAS", &FreeSans9pt7b, C_SUAVE);
+  textoCentro(150, "BOTOEIRA", &FreeSansBold12pt7b, C_TEXTO);
+  textoCentro(180, "INTELIGENTE", &FreeSansBold12pt7b, C_TEXTO);
+  textoCentro(222, SALA_NOME, &FreeSansBold9pt7b, C_CIANO);
+  textoCentro(280, "Conectando...", &FreeSans9pt7b, C_SUAVE);
+
+  randomSeed(esp_random());
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+
+  mqtt.setServer(MQTT_BROKER, MQTT_PORT);
+  mqtt.setCallback(aoReceberMensagem);
+  mqtt.setBufferSize(512);
+  mqtt.setKeepAlive(15);
+
+  Serial.println("Topicos:");
+  Serial.println("  Chamados : " + topicoChamados);
+  Serial.println("  Resposta : " + topicoResposta + "  (envie: a_caminho / concluido)");
+  delay(1200);
+  desenhar();
+}
+
+void loop() {
+  gerenciarConexao();
+  mqtt.loop();
+
+  if (foiPressionado(bCima))  aoMover(-1);
+  if (foiPressionado(bBaixo)) aoMover(+1);
+  if (foiPressionado(bOk))    aoSelecionar();
+
+  // Reenvio automatico se a seguranca nao responder
+  if (estado == AGUARDANDO && !envioPendente && tentativas < MAX_TENTATIVAS &&
+      millis() - ultimoEnvio > TEMPO_REENVIO_MS) {
+    Serial.println("[CHAMADO] Sem resposta - reenviando...");
+    enviarChamado();
+  }
+
+  // Depois de atendido, volta ao menu inicial
+  if (estado == ATENDIDO && millis() - momentoAtendido > TEMPO_ATENDIDO_MS) {
+    pedidoAtual = nullptr;
+    tela = TELA_MENU; menuAtual = 0; cursor = 0; topo = 0;
+    mudarEstado(OCIOSO);
+  }
+
+  // Inatividade no menu: volta para o inicio
+  if (tela == TELA_MENU && (menuAtual != 0 || cursor != 0) &&
+      millis() - ultimaAtividade > INATIVIDADE_MS) {
+    irMenuInicial();
+  }
+
+  // Fim da mensagem temporaria / mudanca na rede -> redesenha
+  static bool mostrandoMsg = false;
+  bool agoraMsg = millis() < msgAte;
+  if (mostrandoMsg && !agoraMsg) desenhar();
+  mostrandoMsg = agoraMsg;
+
+  static String redeAnterior = "";
+  String rede = statusRede();
+  if (rede != redeAnterior) {          // so atualiza o icone de sinal
+    redeAnterior = rede;
+    if (millis() >= msgAte) { tft.fillRect(LARG_TELA - 36, 2, 34, 28, corCabecalho); iconeRede(LARG_TELA - 32, 7); }
+  }
+
+  atualizarLEDs();
+  delay(5);
+}

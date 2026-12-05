@@ -1,0 +1,5 @@
+# Bibliotecas para o Wokwi online (wokwi.com). Nao e usado pelo PlatformIO.
+PubSubClient
+Adafruit GFX Library
+Adafruit ILI9341
+Adafruit BusIO
