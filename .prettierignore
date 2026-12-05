@@ -8,3 +8,5 @@ design-system/reference
 firmware
 test-results
 playwright-report
+design-system/tokens
+design-system/src/tokens.ts

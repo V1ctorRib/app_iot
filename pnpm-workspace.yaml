@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "design-system"
 # Uma versão só do zod para a API, o contrato e os apps.
 catalog:
   zod: 4.6.7

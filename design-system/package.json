@@ -1,0 +1,46 @@
+{
+  "name": "@botoeira/design-system",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./nativo": {
+      "types": "./dist/nativo.d.ts",
+      "default": "./dist/nativo.js"
+    },
+    "./tokens.css": "./tokens/tokens.css",
+    "./theme.css": "./tokens/theme.css",
+    "./base.css": "./src/base.css",
+    "./fonts/*": "./fonts/*"
+  },
+  "files": [
+    "dist",
+    "tokens",
+    "fonts",
+    "src/base.css"
+  ],
+  "scripts": {
+    "generate": "node scripts/gerar-tokens.mjs",
+    "build": "node scripts/gerar-tokens.mjs --check && tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc --noEmit",
+    "lint": "node scripts/gerar-tokens.mjs --check && eslint ."
+  },
+  "peerDependencies": {
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@botoeira/config": "workspace:*",
+    "@types/react": "19.3.3",
+    "eslint": "9.39.5",
+    "react": "19.3.0",
+    "typescript": "6.0.3"
+  }
+}

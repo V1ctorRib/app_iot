@@ -12,7 +12,7 @@ gerador. Sem uma fonte única, o app e o console começam a divergir na primeira
 ## Decisão
 
 - `design-system/` na raiz, como pacote `@botoeira/design-system`.
-- **`DESIGN.md` é a fonte da verdade:** tokens em claro, com variantes `-escuro`.
+- **`tokens.json` é a fonte da verdade** dos valores (claro e escuro); o `DESIGN.md` é o guia de uso.
 - `scripts/gerar-tokens.mjs` gera:
   - `tokens/tokens.css` (`--bn-*` e `[data-tema="escuro"]`), para o console;
   - `tokens/theme.css`, a ponte do Tailwind v4, mantendo as sombras;

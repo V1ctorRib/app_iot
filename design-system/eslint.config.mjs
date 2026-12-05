@@ -1,0 +1,3 @@
+import { baseConfig } from "@botoeira/config/eslint";
+
+export default [...baseConfig, { ignores: ["reference/**", "tokens/**"] }];
