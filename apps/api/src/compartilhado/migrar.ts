@@ -5,7 +5,7 @@ import type { Db } from './db.js';
 
 const PASTA = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
 
-/** Aplica, em ordem, os arquivos .sql de backend/migrations ainda nao aplicados. */
+/** Aplica, em ordem, os arquivos .sql de apps/api/migrations ainda nao aplicados. */
 export async function migrar(db: Db, log: (msg: string) => void = () => undefined): Promise<string[]> {
   await db.query(`CREATE TABLE IF NOT EXISTS migracoes (
     nome text PRIMARY KEY, aplicada_em timestamptz NOT NULL DEFAULT now())`);

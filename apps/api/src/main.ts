@@ -41,6 +41,7 @@ if (config.ADMIN_EMAIL && config.ADMIN_SENHA) {
   }
 }
 
+// eslint-disable-next-line prefer-const -- o criarApp recebe uma funcao que le o mqtt, criado depois dele
 let mqtt: IntegracaoMqtt | undefined;
 const app = await criarApp({
   config,
@@ -48,10 +49,10 @@ const app = await criarApp({
   enviadorPush: config.PUSH_HABILITADO === false ? new EnviadorDesligado() : new EnviadorExpo(config.EXPO_ACCESS_TOKEN),
   publicador: () => mqtt!,
   mqttConectado: () => mqtt?.conectado ?? false,
-  // build web do app: npm run build:web (na pasta frontend)
+  // build web do app do agente: pnpm --filter @botoeira/agente build
   pastaWeb: config.WEB_DIR
     ? resolve(config.WEB_DIR)
-    : resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'frontend', 'dist'),
+    : resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'agente', 'dist'),
 });
 
 const log = {

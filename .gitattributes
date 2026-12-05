@@ -1,2 +1,14 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+
+# Arquivos gerados: colapsados no diff do GitHub
+pnpm-lock.yaml linguist-generated=true -diff

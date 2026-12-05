@@ -3,9 +3,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [dev, main]
 
-# Um push novo no mesmo PR cancela a rodada anterior, que já ficou velha. Na main, não.
+# Um push novo no mesmo PR cancela a rodada anterior, que já ficou velha. Na dev e na main, não.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -14,17 +14,27 @@ permissions:
   contents: read
 
 env:
+  TURBO_TELEMETRY_DISABLED: 1
   DO_NOT_TRACK: 1
   EXPO_NO_TELEMETRY: 1
 
 jobs:
-  backend:
-    name: Backend (tipos e testes, inclui isolamento por área)
+  # A main é o que está no piloto: só recebe PR da dev, ou de hotfix/* (ADR-0009).
+  origem:
+    name: Origem do PR
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: backend
+    timeout-minutes: 2
+    steps:
+      - if: github.base_ref == 'main' && github.head_ref != 'dev' && !startsWith(github.head_ref, 'hotfix/')
+        run: |
+          echo "::error::PR para a main só vem da dev (ou de hotfix/*). Abra o PR para a dev."
+          exit 1
+
+  gate:
+    name: Lint, tipos, testes (inclui isolamento por área) e build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17-alpine
@@ -42,32 +52,16 @@ jobs:
     steps:
       # Actions fixadas pelo SHA do commit: uma tag movida não troca o código que roda aqui.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-
-  frontend:
-    name: App (tipos e build web)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build:web
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
 
   firmware:
     name: Firmware (testes nativos e regra de dependência)
@@ -75,7 +69,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: botoeira_wokwi
+        working-directory: firmware
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0

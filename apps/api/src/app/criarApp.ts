@@ -32,7 +32,7 @@ export interface DependenciasApp {
   publicador: () => PublicadorBotoeira;
   /** Estado do MQTT para o /saude */
   mqttConectado?: () => boolean;
-  /** Pasta com o build web do app (frontend/dist). Opcional. */
+  /** Pasta com o build web do app (apps/agente/dist). Opcional. */
   pastaWeb?: string;
   logger?: boolean;
   /** Para onde vao os logs (padrao: saida padrao). Usado nos testes. */
@@ -128,7 +128,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasSalas(http, d.db, botoeiras);
   rotasTempoReal(http, d.db, hub);
 
-  // App web (build do frontend) servido em /app, na mesma origem da API
+  // App web (build do apps/agente) servido em /app, na mesma origem da API
   const comApp = !!d.pastaWeb && existsSync(join(d.pastaWeb, 'index.html'));
   if (comApp) {
     await http.register(fastifyStatic, { root: d.pastaWeb!, prefix: '/app/', wildcard: true, index: 'index.html' });

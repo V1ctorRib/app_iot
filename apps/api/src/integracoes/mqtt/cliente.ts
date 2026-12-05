@@ -78,7 +78,7 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
    * "cancelamento" seguido de "ocioso", ou um "ocioso" seguido de um chamado novo, sao sempre
    * processados na ordem em que a botoeira publicou.
    */
-  async tratar(topico: string, texto: string, retido: boolean): Promise<void> {
+  async tratar(topico: string, texto: string, _retido: boolean): Promise<void> {
     const t = interpretarTopico(this.cfg.MQTT_RAIZ, topico);
     if (t.tipo === 'ignorar') return;
 

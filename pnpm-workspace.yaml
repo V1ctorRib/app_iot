@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+# Pacotes autorizados a rodar script de instalação; qualquer outro é bloqueado pelo pnpm.
+allowBuilds:
+  "@node-rs/argon2": true
+  esbuild: true

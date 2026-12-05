@@ -88,7 +88,7 @@ export function carregarConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const r = esquema.safeParse(env);
   if (!r.success) {
     const msgs = r.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
-    throw new Error(`Configuracao invalida (veja backend/.env.example):\n${msgs}`);
+    throw new Error(`Configuracao invalida (veja apps/api/.env.example):\n${msgs}`);
   }
   return r.data;
 }
