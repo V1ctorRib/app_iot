@@ -1,6 +1,7 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { emTransacao, type Db } from '../../compartilhado/db.js';
+import { JanelaPorChave } from '../../compartilhado/janelaPorChave.js';
 import { conflito, invalido, proibido } from '../../compartilhado/erros.js';
 import type { HubTempoReal } from '../notificacoes/hub.js';
 import type { ServicoPush } from '../notificacoes/push.js';
@@ -21,26 +22,30 @@ export function rotasAutenticacao(
 ) {
   // Limite contra forca bruta por IP (alem do bloqueio por usuario): 20 logins ERRADOS por minuto;
   // no cadastro, 10 contas por IP por hora (evita criacao em massa).
-  const falhasPorIp = new Map<string, { n: number; desde: number }>();
-  const cadastrosPorIp = new Map<string, { n: number; desde: number }>();
-  const janelaAtiva = (ip: string) => {
-    const f = falhasPorIp.get(ip);
-    return f && Date.now() - f.desde < 60_000 ? f : undefined;
-  };
+  // Compara a ROTA e o metodo, e nao a URL: "/auth/login?x=1" tambem conta.
+  // O IP so vem do X-Forwarded-For quando a requisicao chega pelo proxy do TRUST_PROXY.
+  const falhasPorIp = new JanelaPorChave(20, 60_000);
+  const cadastrosPorIp = new JanelaPorChave(10, 3_600_000);
+  app.addHook('onClose', async () => { falhasPorIp.encerrar(); cadastrosPorIp.encerrar(); });
+  const ehRota = (req: FastifyRequest, url: string) => req.method === 'POST' && req.routeOptions.url === url;
+
+  // O login RESERVA a tentativa na chegada (checar e registrar e sincrono: nada passa no meio) e
+  // devolve na resposta se ela nao foi uma senha errada. Contar so na resposta deixava N tentativas
+  // simultaneas passarem todas pelo limite. Efeito colateral aceito: mais de 20 logins CERTOS do
+  // mesmo IP no mesmo instante (dentro dos ~100 ms da conferencia da senha) recebem 429 e tentam de novo.
+  const reservadas = new WeakSet<FastifyRequest>();
   app.addHook('onRequest', async (req, rep) => {
-    if (req.url === '/auth/login' && (janelaAtiva(req.ip)?.n ?? 0) >= 20)
-      return rep.code(429).send({ codigo: 'muitas_tentativas', mensagem: 'Muitas tentativas. Aguarde um minuto.' });
-    if (req.url === '/auth/cadastro' && req.method === 'POST') {
-      const c = cadastrosPorIp.get(req.ip);
-      if (!c || Date.now() - c.desde > 3_600_000) cadastrosPorIp.set(req.ip, { n: 1, desde: Date.now() });
-      else if (++c.n > 10) return rep.code(429).send({ codigo: 'muitas_tentativas', mensagem: 'Muitos cadastros deste aparelho. Tente mais tarde.' });
+    if (ehRota(req, '/auth/login')) {
+      if (falhasPorIp.estourou(req.ip))
+        return rep.code(429).send({ codigo: 'muitas_tentativas', mensagem: 'Muitas tentativas. Aguarde um minuto.' });
+      falhasPorIp.registrar(req.ip);
+      reservadas.add(req);
     }
+    if (ehRota(req, '/auth/cadastro') && cadastrosPorIp.registrar(req.ip) > 10)
+      return rep.code(429).send({ codigo: 'muitas_tentativas', mensagem: 'Muitos cadastros deste aparelho. Tente mais tarde.' });
   });
   app.addHook('onResponse', async (req, rep) => {
-    if (req.url !== '/auth/login' || rep.statusCode !== 401) return;
-    const f = janelaAtiva(req.ip);
-    if (f) f.n++;
-    else falhasPorIp.set(req.ip, { n: 1, desde: Date.now() });
+    if (reservadas.has(req) && rep.statusCode !== 401) falhasPorIp.desfazer(req.ip);
   });
 
   app.post('/auth/login', async (req) => {
@@ -56,8 +61,11 @@ export function rotasAutenticacao(
   // Logout: revoga a sessao e tira o aparelho da lista de push (RF01)
   app.post('/auth/logout', async (req, rep) => {
     const { tokenRenovacao, tokenPush } = corpoToken.parse(req.body);
-    await auth.logout(tokenRenovacao);
-    if (tokenPush) await db.query('DELETE FROM dispositivos_push WHERE token = $1', [tokenPush]);
+    const usuarioId = await auth.logout(tokenRenovacao);
+    // So tira o aparelho de quem era dono da sessao revogada: sem isso, qualquer um que soubesse
+    // o token de push de outra pessoa conseguiria tira-la da lista de push.
+    if (tokenPush && usuarioId)
+      await db.query('DELETE FROM dispositivos_push WHERE token = $1 AND usuario_id = $2', [tokenPush, usuarioId]);
     return rep.code(204).send();
   });
 

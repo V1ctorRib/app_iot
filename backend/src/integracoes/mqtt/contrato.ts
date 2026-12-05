@@ -19,7 +19,8 @@ export const mensagemChamado = z.object({
   descricao: z.string().trim().min(1).max(120),
   prioridade: z.enum(['normal', 'alta']).catch('normal'),
   hora: z.string().max(20).optional(),
-  tentativa: z.coerce.number().int().min(1).max(100).catch(1),
+  // A botoeira reenvia sem limite enquanto ninguem responde (Fase 2, D3)
+  tentativa: z.coerce.number().int().min(1).max(1000).catch(1),
 });
 
 export const mensagemCancelamento = z.object({

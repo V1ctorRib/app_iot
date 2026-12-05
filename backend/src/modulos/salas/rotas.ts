@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ehViolacaoUnica, type Db } from '../../compartilhado/db.js';
 import { conflito, naoEncontrado } from '../../compartilhado/erros.js';
 import { garantirSala, type ServicoBotoeiras } from './servico.js';
+import { idDaRota } from '../../compartilhado/idDaRota.js';
 
 /** Salas (RF10) e painel de botoeiras (RF12). */
 export function rotasSalas(app: FastifyInstance, db: Db, botoeiras: ServicoBotoeiras) {
@@ -30,7 +31,7 @@ export function rotasSalas(app: FastifyInstance, db: Db, botoeiras: ServicoBotoe
   });
 
   app.patch('/admin/salas/:id', admin, async (req) => {
-    const { id } = req.params as { id: string };
+    const id = idDaRota(req.params, 'Sala não encontrada');
     const d = z.object({ nome: z.string().trim().min(1).max(8).optional(), ativa: z.boolean().optional() }).parse(req.body);
     const { rows } = await db.query(
       'UPDATE salas SET nome = COALESCE($2, nome), ativa = COALESCE($3, ativa) WHERE id = $1 RETURNING id, codigo, nome, ativa',

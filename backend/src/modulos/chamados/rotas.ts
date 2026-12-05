@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { idDaRota } from '../../compartilhado/idDaRota.js';
 import type { ServicoChamados } from './servico.js';
 
 const listaStatus = z
@@ -19,7 +20,7 @@ const filtros = z.object({
 
 export function rotasChamados(app: FastifyInstance, chamados: ServicoChamados) {
   const autenticado = { preHandler: app.autenticar };
-  const id = (p: unknown) => z.object({ id: z.string() }).parse(p).id;
+  const id = (p: unknown) => idDaRota(p, 'Chamado não encontrado');
 
   // Lista SEMPRE filtrada pelas areas do usuario (agente) - gestor/admin veem tudo
   app.get('/chamados', autenticado, async (req) => chamados.listar(req.usuario, filtros.parse(req.query)));
