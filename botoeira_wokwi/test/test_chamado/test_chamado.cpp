@@ -244,6 +244,7 @@ void test_gravacao_com_pedido_desconhecido_e_descartada() {
   mem.temChamado = true;
   strncpy(mem.chamado.codigo, "nao_existe", sizeof(mem.chamado.codigo));
   strncpy(mem.chamado.id, "sala-03-1-100", sizeof(mem.chamado.id));
+  mem.chamado.versao = VERSAO_MEMORIA;
   mem.chamado.estado = AGUARDANDO;
   s.restaurar();
   TEST_ASSERT_EQUAL(OCIOSO, s.estado());
@@ -283,18 +284,125 @@ void test_substituir_cancela_o_atual_e_abre_o_novo() {
   TEST_ASSERT_EQUAL_STRING("ar_ligar", mem.chamado.codigo);
 }
 
-void test_substituir_sem_rede_guarda_o_novo_na_fila() {
+void test_substituir_sem_rede_guarda_o_cancelamento_e_o_novo_e_envia_na_ordem() {
   NOVO_SERVICO();
   s.iniciar(LIMPEZA);
+  char id[40];
+  strncpy(id, s.idAtual(), sizeof(id));
   msg.online = false;
   rel.t += 5000;
   s.substituir(LIGAR_AR);
-  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);   // o servidor marca o anterior quando o novo chegar
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+  TEST_ASSERT_TRUE(s.cancelamentoPendente());
+  TEST_ASSERT_TRUE(mem.temCancelar);
+  TEST_ASSERT_TRUE(s.envioPendente());
+
+  msg.online = true;
+  msg.ordem[0] = '\0';
+  s.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_STRING("XEC", msg.ordem);          // cancelamento, estado, chamado novo
+  TEST_ASSERT_EQUAL_STRING(id, msg.ultimoCancelado);
+  TEST_ASSERT_EQUAL_STRING("ar_ligar", msg.ultimoCodigo);
+  TEST_ASSERT_EQUAL_UINT8(1, msg.ultimaTentativa);
+  TEST_ASSERT_FALSE(s.cancelamentoPendente());
+  TEST_ASSERT_FALSE(mem.temCancelar);
+}
+
+void test_cancelar_sem_rede_envia_o_cancelamento_antes_do_estado_ao_reconectar() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  msg.online = false;
+  s.cancelar();
+  TEST_ASSERT_EQUAL(OCIOSO, s.estado());
+  TEST_ASSERT_TRUE(mem.temCancelar);
+  msg.online = true;
+  msg.ordem[0] = '\0';
+  s.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_STRING("XE", msg.ordem);   // o servidor cancela antes de ver o "ocioso"
+  TEST_ASSERT_EQUAL_STRING("ocioso", msg.ultimoEstado);
+}
+
+void test_cancelamento_pendente_sobrevive_ao_reinicio() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  char id[40];
+  strncpy(id, s.idAtual(), sizeof(id));
+  msg.online = false;
+  s.cancelar();
+
+  REINICIAR(depois);
+  TEST_ASSERT_TRUE(depois.cancelamentoPendente());
+  TEST_ASSERT_EQUAL(OCIOSO, depois.estado());
+  depois.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_INT(1, msg.cancelamentos);
+  TEST_ASSERT_EQUAL_STRING(id, msg.ultimoCancelado);
+  TEST_ASSERT_FALSE(mem.temCancelar);
+}
+
+// A placa caiu depois de guardar o cancelamento e antes de apagar o chamado: o chamado nao volta.
+void test_chamado_ja_cancelado_nao_e_retomado_da_flash() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  ChamadoSalvo antes = mem.chamado;
+  msg.online = false;
+  s.cancelar();
+  mem.chamado = antes;               // simula a queda antes de apagar
+  mem.temChamado = true;
+
+  REINICIAR(depois);
+  TEST_ASSERT_EQUAL(OCIOSO, depois.estado());
+  TEST_ASSERT_FALSE(depois.envioPendente());
+  TEST_ASSERT_FALSE(mem.temChamado);
+  depois.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_STRING("XE", msg.ordem);
+  TEST_ASSERT_EQUAL_INT(0, msg.chamados);
+}
+
+void test_chamado_que_nunca_saiu_nao_precisa_de_cancelamento() {
+  NOVO_SERVICO();
+  msg.online = false;
+  s.iniciar(LIMPEZA);              // sem rede desde o pedido: o servidor nao conhece
+  s.cancelar();
+  TEST_ASSERT_FALSE(s.cancelamentoPendente());
+  TEST_ASSERT_FALSE(mem.temCancelar);
+  msg.online = true;
+  s.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+}
+
+// A rede cai no meio do chamado: ao voltar, o mesmo id sai com a tentativa seguinte, e nao com 1.
+void test_reconexao_continua_a_contagem_de_tentativas() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  rel.t += TEMPO_REENVIO_MS + 1;
+  s.atualizar();
+  TEST_ASSERT_EQUAL_UINT8(2, msg.ultimaTentativa);
+  msg.online = false;
+  rel.t += TEMPO_REENVIO_MS + 1;
+  s.atualizar();                       // o reenvio fica na fila
   TEST_ASSERT_TRUE(s.envioPendente());
   msg.online = true;
   s.aoBrokerConectado();
-  TEST_ASSERT_EQUAL_STRING("ar_ligar", msg.ultimoCodigo);
-  TEST_ASSERT_EQUAL_UINT8(1, msg.ultimaTentativa);
+  TEST_ASSERT_EQUAL_UINT8(3, msg.ultimaTentativa);
+}
+
+void test_tentativas_lidas_da_flash_tem_teto() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  mem.chamado.tentativas = 200;      // gravacao corrompida ou de outra versao
+  REINICIAR(depois);
+  TEST_ASSERT_EQUAL_UINT8(TENTATIVAS_TETO, depois.tentativas());
+  depois.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_UINT8(TENTATIVAS_TETO, msg.ultimaTentativa);
+}
+
+void test_gravacao_de_outra_versao_e_descartada() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  mem.chamado.versao = VERSAO_MEMORIA + 1;
+  REINICIAR(depois);
+  TEST_ASSERT_EQUAL(OCIOSO, depois.estado());
+  TEST_ASSERT_FALSE(mem.temChamado);
 }
 
 void test_nao_reenvia_antes_de_30s() {
@@ -342,6 +450,13 @@ int main(int, char**) {
   RUN_TEST(test_gravacao_com_pedido_desconhecido_e_descartada);
   RUN_TEST(test_contador_sobrevive_ao_reinicio_e_o_id_nao_repete);
   RUN_TEST(test_substituir_cancela_o_atual_e_abre_o_novo);
-  RUN_TEST(test_substituir_sem_rede_guarda_o_novo_na_fila);
+  RUN_TEST(test_substituir_sem_rede_guarda_o_cancelamento_e_o_novo_e_envia_na_ordem);
+  RUN_TEST(test_cancelar_sem_rede_envia_o_cancelamento_antes_do_estado_ao_reconectar);
+  RUN_TEST(test_cancelamento_pendente_sobrevive_ao_reinicio);
+  RUN_TEST(test_chamado_ja_cancelado_nao_e_retomado_da_flash);
+  RUN_TEST(test_chamado_que_nunca_saiu_nao_precisa_de_cancelamento);
+  RUN_TEST(test_reconexao_continua_a_contagem_de_tentativas);
+  RUN_TEST(test_tentativas_lidas_da_flash_tem_teto);
+  RUN_TEST(test_gravacao_de_outra_versao_e_descartada);
   return UNITY_END();
 }

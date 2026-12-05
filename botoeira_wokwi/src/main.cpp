@@ -74,28 +74,34 @@ void setup() {
 #if REINICIO_DEPURACAO
 // Depuracao: CIMA + BAIXO seguros juntos por TEMPO_REINICIO_MS reiniciam a placa, para conferir que
 // o chamado volta da flash (no Wokwi nao ha botao de reset). Le os pinos direto (INPUT_PULLUP).
-static void verificarReinicioDepuracao() {
+// Devolve true enquanto os dois estao apertados: nesse tempo o menu nao navega (o gesto nao pode
+// deixar o cursor em "Cancelar" ou "Sim" se a pessoa soltar antes dos 5 s).
+static bool verificarReinicioDepuracao() {
   static uint32_t desde = 0;
   bool juntos = digitalRead(PIN_BTN_CIMA) == LOW && digitalRead(PIN_BTN_BAIXO) == LOW;
-  if (!juntos) { desde = 0; return; }
+  if (!juntos) { desde = 0; return false; }
   if (!desde) desde = millis();
   if (millis() - desde > TEMPO_REINICIO_MS) {
     LOG("[DEPURACAO] Reiniciando a placa (CIMA + BAIXO)...");
     Serial.flush();
     ESP.restart();
   }
+  return true;
 }
 #endif
 
 void loop() {
+  bool gestoReinicio = false;
 #if REINICIO_DEPURACAO
-  verificarReinicioDepuracao();
+  gestoReinicio = verificarReinicioDepuracao();
 #endif
   rede.atualizar();
   relogio.atualizar();
 
-  if (botaoCima.foiPressionado())  menu.aoMover(-1);
-  if (botaoBaixo.foiPressionado()) menu.aoMover(+1);
+  // Le os botoes sempre (o debounce e a repeticao dependem disso), mas ignora durante o gesto
+  bool cima = botaoCima.foiPressionado(), baixo = botaoBaixo.foiPressionado();
+  if (cima && !gestoReinicio)  menu.aoMover(-1);
+  if (baixo && !gestoReinicio) menu.aoMover(+1);
   if (botaoOk.foiPressionado())    menu.aoSelecionar();
 
   chamados.atualizar();

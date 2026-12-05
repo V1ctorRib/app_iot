@@ -4,6 +4,10 @@
 #include "config/Config.h"
 #include "config/Log.h"
 
+// id do chamado = SALA_ID-contador-segundos (ate 10 digitos cada) e precisa caber em 40 caracteres,
+// no id_ e na flash. Um SALA_ID longo demais cortaria o id em silencio.
+static_assert(sizeof(SALA_ID) - 1 + 1 + 10 + 1 + 10 < 40, "SALA_ID longo demais (maximo 17 caracteres)");
+
 ChamadoService::ChamadoService(IMensageria& mensageria, IRelogio& relogio, ISom& som, IPersistencia& memoria)
     : mensageria_(mensageria), relogio_(relogio), som_(som), memoria_(memoria) {}
 
@@ -14,6 +18,7 @@ void ChamadoService::salvar() {
     return;
   }
   ChamadoSalvo c = {};
+  c.versao = VERSAO_MEMORIA;
   strncpy(c.codigo, pedido_->codigo, sizeof(c.codigo) - 1);
   strncpy(c.id, id_, sizeof(c.id) - 1);
   c.tentativas = tentativas_;
@@ -57,24 +62,41 @@ void ChamadoService::enviar() {
 
 void ChamadoService::restaurar() {
   contador_ = memoria_.lerContador();
+
+  CancelamentoSalvo x;
+  if (memoria_.lerCancelamento(x)) {
+    const Item* p = buscarPedido(x.codigo);
+    if (x.versao == VERSAO_MEMORIA && p && x.id[0]) {
+      cancelPendente_ = true;
+      cancelPedido_ = p;
+      strncpy(cancelId_, x.id, sizeof(cancelId_) - 1);
+      cancelId_[sizeof(cancelId_) - 1] = '\0';
+      LOG("[FLASH] Cancelamento pendente: %s", cancelId_);
+    } else {
+      memoria_.apagarCancelamento();
+    }
+  }
+
   ChamadoSalvo c;
   if (!memoria_.lerChamado(c)) return;
 
   const Item* p = buscarPedido(c.codigo);
   Estado e = (Estado)c.estado;
-  if (!p || !chamadoAtivo(e) || !c.id[0]) {   // gravacao invalida ou de outra versao do menu
+  // Gravacao de outra versao, de outro menu, ou de um chamado que a sala ja cancelou (a placa caiu
+  // entre guardar o cancelamento e apagar o chamado): descarta.
+  if (c.versao != VERSAO_MEMORIA || !p || !chamadoAtivo(e) || !c.id[0] ||
+      (cancelPendente_ && strcmp(c.id, cancelId_) == 0)) {
     memoria_.apagarChamado();
     return;
   }
   pedido_ = p;
   strncpy(id_, c.id, sizeof(id_) - 1);
   id_[sizeof(id_) - 1] = '\0';
-  tentativas_ = c.tentativas;
+  tentativas_ = c.tentativas > TENTATIVAS_TETO ? TENTATIVAS_TETO : c.tentativas;
   estado_ = e;
   // "Aguardando": ninguem respondeu ainda, entao reenvia (mesmo id) quando o broker conectar.
   // "A caminho": a equipe ja vem; so espera o "concluido".
   envioPendente_ = (e == AGUARDANDO);
-  restaurado_ = envioPendente_;
   LOG("[FLASH] Chamado retomado: %s (%s, %u envio(s))", id_, nomeEstado(e), (unsigned)tentativas_);
 }
 
@@ -101,7 +123,7 @@ void ChamadoService::iniciar(const Item& pedido) {
 void ChamadoService::substituir(const Item& pedido) {
   if (ativo()) {
     LOG("\n[MENU] Pedido trocado pela sala: %s -> %s", pedido_ ? pedido_->descricao : "?", pedido.descricao);
-    publicarCancelamento();
+    cancelarNoServidor();
   }
   comecar(pedido, relogio_.agoraMs());
 }
@@ -115,7 +137,6 @@ void ChamadoService::comecar(const Item& pedido, uint32_t agora) {
            (unsigned long)contador_, (unsigned long)(agora / 1000));
   tentativas_ = 0;
   envioPendente_ = false;
-  restaurado_ = false;
   LOG("\n[MENU] Pedido selecionado: %s", pedido.descricao);
 
   eventos_->aoPrepararEnvio();
@@ -124,24 +145,43 @@ void ChamadoService::comecar(const Item& pedido, uint32_t agora) {
   eventos_->aoEnvioConcluido(envioPendente_, ehPrioridadeAlta(pedido));
 }
 
-void ChamadoService::publicarCancelamento() {
-  if (!pedido_) return;
-  if (!mensageria_.conectado()) {
-    // O servidor fica com o chamado aberto e marca "botoeira nao acompanha mais" (ADR-0002).
-    LOG("[CHAMADO] Sem conexao - cancelamento nao enviado.");
-    return;
-  }
+// A sala desistiu do chamado atual (cancelou ou trocou de pedido): o servidor precisa saber.
+// O cancelamento vai para a flash ANTES de publicar: se a rede estiver fora, ou a placa cair no
+// meio, ele sai assim que o broker conectar. Um chamado que nunca saiu da botoeira (sem rede desde
+// o pedido) nao existe no servidor, e nao precisa de cancelamento.
+void ChamadoService::cancelarNoServidor() {
+  if (!pedido_ || tentativas_ == 0) return;
+  if (cancelPendente_) LOG("[CHAMADO] Cancelamento pendente substituido: %s", cancelId_);
+  cancelPendente_ = true;
+  cancelPedido_ = pedido_;
+  strncpy(cancelId_, id_, sizeof(cancelId_) - 1);
+  cancelId_[sizeof(cancelId_) - 1] = '\0';
+
+  CancelamentoSalvo x = {};
+  x.versao = VERSAO_MEMORIA;
+  strncpy(x.codigo, pedido_->codigo, sizeof(x.codigo) - 1);
+  strncpy(x.id, cancelId_, sizeof(x.id) - 1);
+  memoria_.salvarCancelamento(x);
+
+  if (mensageria_.conectado()) publicarCancelamentoPendente();
+  else LOG("[CHAMADO] Sem conexao - cancelamento guardado na fila.");
+}
+
+void ChamadoService::publicarCancelamentoPendente() {
+  if (!cancelPendente_ || !cancelPedido_) return;
   char hora[12];
   relogio_.hora(hora, sizeof(hora));
-  DadosCancelamento d = {id_, pedido_->descricao, hora};
+  DadosCancelamento d = {cancelId_, cancelPedido_->descricao, hora};
   mensageria_.publicarCancelamento(d);
+  cancelPendente_ = false;
+  cancelPedido_ = nullptr;
+  memoria_.apagarCancelamento();
 }
 
 void ChamadoService::cancelar() {
   LOG("\n[MENU] Chamado cancelado pela sala");
-  publicarCancelamento();
+  cancelarNoServidor();
   envioPendente_ = false;
-  restaurado_ = false;
   pedido_ = nullptr;
   som_.bipe(600, 150);
   eventos_->aoVoltarMenuInicial();
@@ -171,15 +211,20 @@ void ChamadoService::atualizar() {
 }
 
 void ChamadoService::aoBrokerConectado() {
+  // Ordem: primeiro o cancelamento que ficou na fila, depois o estado, depois o chamado. O servidor
+  // trata as mensagens de uma sala na ordem em que chegam: assim o chamado cancelado e cancelado,
+  // e nao so marcado como "botoeira nao acompanha mais" pelo estado "ocioso".
+  if (cancelPendente_) {
+    LOG("[CHAMADO] Rede voltou - enviando cancelamento da fila.");
+    publicarCancelamentoPendente();
+  }
   mensageria_.publicarEstado(nomeEstado(estado_));
   som_.bipe(2500, 60);
   if (envioPendente_) {
     LOG("[CHAMADO] Rede voltou - enviando chamado da fila.");
     envioPendente_ = false;
-    // Chamado retomado da flash: mantem a contagem, para o servidor reconhecer como reenvio
-    // (e nao abrir outro chamado se este ja tiver sido encerrado).
-    if (!restaurado_) tentativas_ = 0;
-    restaurado_ = false;
+    // A contagem nunca volta a zero no meio de um chamado: com tentativa > 1 o servidor reconhece
+    // o reenvio e, se o chamado ja tiver sido encerrado, nao abre outro (responde o fim).
     enviar();
   }
 }

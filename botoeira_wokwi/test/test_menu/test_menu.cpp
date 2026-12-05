@@ -120,11 +120,25 @@ void test_inatividade_na_pergunta_volta_ao_menu_sem_trocar() {
   TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
 }
 
+void test_resposta_com_a_pergunta_aberta_fecha_a_pergunta_sem_trocar() {
+  NOVO_MENU();
+  pedirLimpezaEVoltarAoMenu(m);
+  escolher(m, 2);
+  TEST_ASSERT_EQUAL(MenuController::TELA_CONFIRMA, m.tela());
+  s.aoRespostaSeguranca("a_caminho");
+  TEST_ASSERT_EQUAL(MenuController::TELA_STATUS, m.tela());
+  m.aoSelecionar();                     // um OK depois nao confirma a troca que nao esta mais na tela
+  TEST_ASSERT_EQUAL_STRING("limpeza", s.pedidoAtual()->codigo);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+  TEST_ASSERT_EQUAL(A_CAMINHO, s.estado());
+}
+
 void test_ao_religar_com_chamado_salvo_mostra_o_andamento() {
   msg = FakeMensageria(); rel = FakeRelogio(); som = FakeSom(); mem = FakePersistencia(); tela = FakeTela();
   mem.temChamado = true;
   strncpy(mem.chamado.codigo, "limpeza", sizeof(mem.chamado.codigo));
   strncpy(mem.chamado.id, "sala-03-7-100", sizeof(mem.chamado.id));
+  mem.chamado.versao = VERSAO_MEMORIA;
   mem.chamado.tentativas = 1;
   mem.chamado.estado = AGUARDANDO;
 
@@ -145,6 +159,7 @@ int main(int, char**) {
   RUN_TEST(test_sim_cancela_o_atual_e_envia_o_novo);
   RUN_TEST(test_emergencia_nao_pergunta);
   RUN_TEST(test_inatividade_na_pergunta_volta_ao_menu_sem_trocar);
+  RUN_TEST(test_resposta_com_a_pergunta_aberta_fecha_a_pergunta_sem_trocar);
   RUN_TEST(test_ao_religar_com_chamado_salvo_mostra_o_andamento);
   return UNITY_END();
 }

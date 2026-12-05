@@ -18,8 +18,8 @@ class ChamadoService : public IEventosRede {
   // Obrigatorio antes de usar (quebra a dependencia circular com a interface).
   void definirEventos(IChamadoEventos* eventos) { eventos_ = eventos; }
 
-  // Ao ligar, antes de conectar: retoma o chamado salvo na flash (se houver) e o contador.
-  // Um chamado "aguardando" e reenviado com o MESMO id assim que o broker conectar.
+  // Ao ligar, antes de conectar: retoma da flash o chamado ativo, o cancelamento pendente e o
+  // contador. Um chamado "aguardando" e reenviado com o MESMO id assim que o broker conectar.
   void restaurar();
 
   // --- casos de uso ---
@@ -38,12 +38,14 @@ class ChamadoService : public IEventosRede {
   const Item* pedidoAtual() const { return pedido_; }
   const char* idAtual() const { return id_; }
   bool        envioPendente() const { return envioPendente_; }
+  bool        cancelamentoPendente() const { return cancelPendente_; }
   uint8_t     tentativas() const { return tentativas_; }
   bool        urgente() const { return pedido_ && ehPrioridadeAlta(*pedido_); }
 
  private:
   void comecar(const Item& pedido, uint32_t agora);
-  void publicarCancelamento();
+  void cancelarNoServidor();
+  void publicarCancelamentoPendente();
   void mudarEstado(Estado novo);
   void enviar();
   void salvar();
@@ -59,7 +61,10 @@ class ChamadoService : public IEventosRede {
   char        id_[40]            = "";
   uint8_t     tentativas_        = 0;
   bool        envioPendente_     = false;
-  bool        restaurado_        = false;   // retomado da flash: o reenvio mantem as tentativas
+  // Cancelamento que ainda nao saiu (sem rede): guardado tambem na flash, sai antes de tudo ao conectar.
+  bool        cancelPendente_    = false;
+  char        cancelId_[40]      = "";
+  const Item* cancelPedido_      = nullptr;
   uint32_t    ultimoEnvio_       = 0;
   uint32_t    momentoAtendido_   = 0;
   uint32_t    ultimoAcionamento_ = 0;

@@ -77,8 +77,9 @@ docs/legado/               versão monolítica original (referência, não compi
 
 Para o chamado não se perder numa queda de energia, entrou a porta `IPersistencia`, com o
 adaptador `PersistenciaNvs` (NVS do ESP32, via `Preferences`). Segue a mesma regra das outras
-portas: o `ChamadoService` decide **o que** guardar e **quando** (chamado ativo e contador de ids),
-e o adaptador só grava. `Preferences` e `nvs` entraram na lista de plataforma do
+portas: o `ChamadoService` decide **o que** guardar e **quando** (chamado ativo, cancelamento
+pendente e contador de ids), e o adaptador só grava. Os blocos gravados levam `VERSAO_MEMORIA`:
+mudou o formato, sobe a versão, e a gravação antiga é descartada ao ligar. `Preferences` e `nvs` entraram na lista de plataforma do
 `verificar_arquitetura.py`, então `dominio` e `aplicacao` não podem incluí-los. Os testes nativos
 usam uma `FakePersistencia` (`test/fakes/PortasFalsas.h`) e simulam o reinício criando um
 `ChamadoService` novo sobre a mesma memória falsa.

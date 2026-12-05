@@ -73,19 +73,27 @@ Regras da Fase 2 (decisões D2, D3 e D5 em `docs/propostas/decisoes-pendentes.md
   - em **A caminho**, a tela volta no andamento e só espera o "concluído".
 
   O contador de chamados também fica na flash, então o id nunca repete o de um chamado antigo.
+  A gravação tem um número de versão: a de outra versão do firmware é descartada ao ligar.
+- **A contagem de tentativas nunca volta a 1** no meio de um chamado, nem depois de uma queda de
+  rede ou de um reinício. Com tentativa maior que 1, o servidor reconhece o reenvio: se o chamado
+  já foi concluído, ele não abre outro e responde "concluido" de novo, e a tela sai do
+  "Aguardando". O mesmo vale para a botoeira que religa em "A caminho" com o chamado já concluído.
 - **Reenvio sem limite.** Sem resposta, reenvia a cada 30 s nas 3 primeiras tentativas e depois a
   cada 2 min (`TEMPO_REENVIO_LONGO_MS`), até alguém responder ou a sala cancelar. O número da
   tentativa para de subir em 99. A tela mostra "Sem resposta... aguarde".
 - **Pergunta antes de trocar.** Com um pedido em andamento, escolher outro pedido abre a tela
   "Trocar o pedido?", que começa no **Não**. No **Sim**, a botoeira cancela o pedido atual e envia
-  o novo. Sem rede, o cancelamento não sai; o servidor marca o pedido anterior quando o novo chega
-  (ADR-0002 do repositório). A **emergência** nunca pergunta. Sem toque por 30 s, a pergunta fecha
-  sem trocar nada.
+  o novo. A **emergência** nunca pergunta. Sem toque por 30 s, a pergunta fecha sem trocar nada.
+- **Cancelamento sem rede não se perde.** Cancelar ou trocar de pedido sem rede guarda o
+  cancelamento na flash, antes de qualquer outra coisa. Quando o broker conecta, ele sai primeiro,
+  antes do estado e do chamado novo, para o servidor cancelar o chamado em vez de só marcá-lo.
+  Um chamado que nunca chegou a sair da botoeira não precisa de cancelamento.
 
 ### Testar o reinício no Wokwi
 
 Com `REINICIO_DEPURACAO 1` em `Config.h`, segurar **CIMA e BAIXO juntos por 5 s** reinicia a placa
-(`ESP.restart()`), já que o simulador não tem botão de reset. Roteiro:
+(`ESP.restart()`), já que o simulador não tem botão de reset. Enquanto os dois estão apertados, o
+menu não navega. Roteiro:
 
 1. Peça "Limpeza" e não responda.
 2. Segure CIMA + BAIXO por 5 s.
@@ -93,8 +101,10 @@ Com `REINICIO_DEPURACAO 1` em `Config.h`, segurar **CIMA e BAIXO juntos por 5 s*
 4. No backend, o chamado continua um só, com o reenvio registrado.
 
 Se a tela voltar no menu, a NVS do simulador não sobreviveu ao reinício. Nesse caso, a
-persistência fica coberta só pelos testes nativos até a botoeira física. Desligue
-`REINICIO_DEPURACAO` (0) na botoeira do piloto.
+persistência fica coberta só pelos testes nativos até a botoeira física.
+
+> **Piloto:** grave a botoeira com `REINICIO_DEPURACAO 0`. O padrão fica em 1 só para o teste no
+> Wokwi, que não tem outro jeito de reiniciar a placa.
 
 ## Testar a resposta da segurança
 
