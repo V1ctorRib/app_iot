@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Auditoria</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="auditoria" perfil="admin" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Auditoria</h1>
+        <p class="t-corpo-sm suave">Toda mudança de cadastro, permissão, rota ou configuração, com o antes e o depois. Ninguém edita nem apaga.</p>
+      </div>
+      <button class="btn" type="button">Exportar CSV</button>
+    </div>
+
+    <section class="painel">
+      <div style="display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); gap: 10px;">
+        <label class="campo"><span class="t-legenda">Buscar</span><input class="entrada" placeholder="Pessoa, sala, área ou rota"></label>
+        <label class="campo"><span class="t-legenda">Quem mudou</span><span class="entrada">Qualquer pessoa</span></label>
+        <label class="campo"><span class="t-legenda">O que mudou</span><span class="entrada">Tudo</span></label>
+        <label class="campo"><span class="t-legenda">Período</span><span class="entrada">Últimos 7 dias</span></label>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start;">
+      <section class="painel" style="grid-column: span 7; gap: 6px;">
+        <sc-for list="{{ grupos }}" as="g" hint-placeholder-count="2">
+          <span class="t-legenda" style="padding: 8px 6px 2px;">{{ g.dia }}</span>
+          <sc-for list="{{ g.itens }}" as="i" hint-placeholder-count="4">
+            <div class="pilula" style="background: {{ i.fundo }}; border: 1px solid {{ i.borda }}; align-items: flex-start; gap: 12px;">
+              <span class="t-legenda mono" style="width: 44px; padding-top: 2px;">{{ i.hora }}</span>
+              <span class="avatar" style="width: 26px; height: 26px; font-size: 10px;">{{ i.ini }}</span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
+                <span class="t-corpo-sm"><span style="font-weight: 500;">{{ i.quem }}</span> {{ i.acao }}</span>
+                <span class="t-legenda">{{ i.resumo }}</span>
+              </span>
+              <span class="chip {{ i.cls }}">{{ i.tipo }}</span>
+            </div>
+          </sc-for>
+        </sc-for>
+      </section>
+
+      <aside class="painel" style="grid-column: span 5;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Mudança de rota</span><span class="t-legenda mono">#4821</span></div>
+        <div class="card" style="gap: 14px;">
+          <div class="linha" style="gap: 10px;"><span class="avatar">GP</span><div style="display: flex; flex-direction: column;"><span class="t-corpo-sm" style="font-weight: 500;">Gabriela Pires · Administradora</span><span class="t-legenda">Hoje, 21:14 · Navegador, Chrome</span></div></div>
+          <div class="campo"><span class="t-legenda">Pedido</span><span class="t-corpo-sm">Manutenção: porta <span class="mono suave">manut_porta</span></span></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+            <div class="campo"><span class="t-legenda">Antes</span><div class="caixa mono t-corpo-sm" style="background: var(--red-soft); color: var(--red-ink);">areas: []<br>destino: Triagem</div></div>
+            <div class="campo"><span class="t-legenda">Depois</span><div class="caixa mono t-corpo-sm" style="background: var(--green-soft); color: var(--green-ink);">areas: [Manutenção]<br>prioridade: normal</div></div>
+          </div>
+          <div class="campo"><span class="t-legenda">Motivo informado</span><span class="t-corpo-sm">"Chegou 4 vezes sem rota esta semana, todas foram transferidas para a Manutenção."</span></div>
+          <div class="divisor"></div>
+          <span class="t-legenda">Efeito</span>
+          <span class="t-corpo-sm">Vale para os próximos pedidos. Os 4 chamados anteriores continuam como estavam.</span>
+          <div class="acoes"><button class="btn" type="button">Desfazer com nova mudança</button></div>
+          <span class="t-legenda">Desfazer cria um registro novo. O original nunca muda.</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = { rota: ['Rota', 'chip-roxo'], pessoa: ['Pessoa', 'chip-azul'], permissao: ['Permissão', 'chip-laranja'], config: ['Configuração', ''], sala: ['Sala', 'chip-verde'], sessao: ['Sessão', 'chip-tinta'] };
+    const item = (hora, ini, quem, acao, resumo, tipo, sel) => ({ hora, ini, quem, acao, resumo, tipo: T[tipo][0], cls: T[tipo][1], fundo: sel ? 'var(--panel-strong)' : 'var(--surface)', borda: sel ? 'var(--line-strong)' : 'var(--line)' });
+    const grupos = [
+      { dia: 'Hoje', itens: [
+        item('21:14', 'GP', 'Gabriela Pires', 'mudou a rota de Manutenção: porta', 'Triagem → Manutenção', 'rota', true),
+        item('20:02', 'GP', 'Gabriela Pires', 'encerrou as sessões de Paulo Reis', '3 sessões · pessoa desativada em 12/10', 'sessao', false),
+        item('17:20', 'GP', 'Gabriela Pires', 'aprovou o cadastro de Fábio Nunes', 'Agente · Limpeza', 'pessoa', false),
+        item('14:31', 'ER', 'Elisa Rocha', 'mudou a meta de resposta da Manutenção', '10 min → 8 min', 'config', false)
+      ] },
+      { dia: 'Ontem', itens: [
+        item('18:45', 'GP', 'Gabriela Pires', 'deu o perfil de líder a Ana Souza', 'Agente → Líder · Limpeza', 'permissao', false),
+        item('16:10', 'GP', 'Gabriela Pires', 'adicionou a área Manutenção a Marcos Dias', 'Segurança → Segurança, Manutenção', 'permissao', false),
+        item('10:12', 'GP', 'Gabriela Pires', 'cadastrou a Sala 15', '3º andar · bloco B · botoeira sala-15', 'sala', false),
+        item('09:03', 'ER', 'Elisa Rocha', 'mudou o expediente de sábado', '08:00 – 12:00 → 08:00 – 13:00', 'config', false)
+      ] }
+    ];
+    return { grupos };
+  }
+}
+</script>
+</body>
+</html>

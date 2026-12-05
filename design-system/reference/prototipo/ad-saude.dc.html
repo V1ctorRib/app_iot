@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Saúde do sistema</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="saude" perfil="admin" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Saúde do sistema</h1>
+        <p class="t-corpo-sm suave">Atualizado a cada 10 s · servidor 1.6.0 · no ar há 12 dias</p>
+      </div>
+      <span class="chip chip-laranja"><span class="q q-laranja"></span>1 ponto de atenção</span>
+    </div>
+
+    <section class="painel">
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;">
+        <sc-for list="{{ partes }}" as="p" hint-placeholder-count="5">
+          <div class="card" style="gap: 10px;">
+            <div class="topo"><span class="t-corpo-sm suave">{{ p.nome }}</span><span class="q {{ p.q }}"></span></div>
+            <div class="caixa" style="display: flex; flex-direction: column; gap: 2px;"><span class="n-lg">{{ p.valor }}</span><span class="t-legenda">{{ p.sub }}</span></div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: stretch;">
+      <section class="painel" style="grid-column: span 7;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Do botão até o celular</span><span class="t-legenda">Tempo por hora, últimas 24 h · 9 em cada 10 chamados</span></div>
+        <div class="card" style="gap: 6px;">
+          <div class="colunas" style="height: 150px;">
+            <sc-for list="{{ latencia }}" as="l" hint-placeholder-count="24"><i style="height: {{ l.h }}; background: {{ l.cor }};"></i></sc-for>
+          </div>
+          <div class="topo t-legenda"><span>22h ontem</span><span>06h</span><span>14h</span><span>agora</span></div>
+          <div class="caixa t-corpo-sm" style="margin-top: 6px;">Normalmente 1,2 s. Às 15h passou de 6 s por 40 s: o servidor perdeu a conexão com o broker e as botoeiras reenviaram.</div>
+        </div>
+      </section>
+
+      <section class="painel" style="grid-column: span 5;">
+        <span class="t-titulo-sm" style="padding: 2px 6px;">Ocorrências</span>
+        <div class="card" style="gap: 12px;">
+          <sc-for list="{{ ocorrencias }}" as="o" hint-placeholder-count="4">
+            <div class="linha t-corpo-sm" style="align-items: flex-start;">
+              <span class="q {{ o.q }}" style="margin-top: 5px;"></span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span>{{ o.t }}</span><span class="t-legenda">{{ o.d }}</span></span>
+              <span class="t-legenda">{{ o.hora }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+
+    <section class="painel rolagem">
+      <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Botoeiras</span><span class="t-legenda">13 de 15 online · sinal do Wi-Fi medido pela própria botoeira</span></div>
+      <div class="tabela" style="min-width: 900px;">
+        <div class="cab" style="display: grid; grid-template-columns: 1fr 0.9fr 1fr 1fr 0.8fr 0.8fr 0.8fr; gap: 8px;"><span>Sala</span><span>Botoeira</span><span>Situação</span><span>Último sinal</span><span>Wi-Fi</span><span>Reinícios 7 d</span><span>Firmware</span></div>
+        <sc-for list="{{ botoeiras }}" as="b" hint-placeholder-count="6">
+          <div class="pilula" style="display: grid; grid-template-columns: 1fr 0.9fr 1fr 1fr 0.8fr 0.8fr 0.8fr; gap: 8px; background: var(--surface); border: 1px solid var(--line);">
+            <span class="t-corpo-sm" style="font-weight: 500;">{{ b.sala }}</span>
+            <span class="t-corpo-sm mono suave">{{ b.id }}</span>
+            <span class="t-corpo-sm linha" style="gap: 6px;"><span class="q {{ b.q }}"></span>{{ b.sit }}</span>
+            <span class="t-corpo-sm suave">{{ b.sinal }}</span>
+            <span class="t-corpo-sm n" style="color: {{ b.corWifi }};">{{ b.wifi }}</span>
+            <span class="t-corpo-sm n" style="color: {{ b.corRei }};">{{ b.rei }}</span>
+            <span class="t-corpo-sm mono" style="color: {{ b.corFw }};">{{ b.fw }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const partes = [
+      ['Botoeiras', '13 / 15', '2 sem sinal', 'q-laranja'],
+      ['Conexão com as botoeiras', 'Online', 'broker mqtts · 0 filas', 'q-verde'],
+      ['Banco de dados', 'Online', 'consulta média 4 ms', 'q-verde'],
+      ['Tempo real', '14', 'telas conectadas', 'q-verde'],
+      ['Aviso no celular', '98%', 'entregues em 24 h', 'q-verde']
+    ].map((p) => ({ nome: p[0], valor: p[1], sub: p[2], q: p[3] }));
+    const seg = [1.1, 1.0, 1.0, 0.9, 0.9, 0.9, 1.0, 1.0, 1.2, 1.3, 1.2, 1.1, 1.3, 1.2, 1.4, 1.3, 1.2, 6.4, 1.6, 1.3, 1.2, 1.2, 1.1, 1.2];
+    const latencia = seg.map((s) => ({ h: Math.round((s / 6.4) * 100) + '%', cor: s > 3 ? 'var(--orange)' : 'var(--blue)' }));
+    const ocorrencias = [
+      ['q-laranja', 'Botoeira da Sala 10 sem sinal', 'Desde 19:02 · aviso aberto na Central', '19:04'],
+      ['q-verde', 'Conexão com o broker voltou sozinha', 'Ficou 40 s fora. 6 pedidos chegaram por reenvio, nenhum perdido.', '15:02'],
+      ['q-cinza', 'Botoeira da Sala 05 reiniciou', 'Estava acompanhando uma emergência. O chamado foi marcado.', '20:44'],
+      ['q-cinza', '3 avisos no celular não foram entregues', 'Aparelhos que desinstalaram o app. Tokens removidos.', '09:30']
+    ].map((o) => ({ q: o[0], t: o[1], d: o[2], hora: o[3] }));
+    const botoeiras = [
+      ['Sala 10', 'sala-10', 'q-tinta', 'Offline', 'hoje, 19:02', '—', 0, '1.4.0'],
+      ['Sala 11', 'sala-11', 'q-tinta', 'Offline', 'hoje, 20:12', '—', 0, '1.4.0'],
+      ['Sala 05', 'sala-05', 'q-vermelho', 'Acompanhando emergência', 'agora', '-71 dBm', 2, '1.4.0'],
+      ['Sala 03', 'sala-03', 'q-azul', 'Aguardando', 'agora', '-58 dBm', 0, '1.4.0'],
+      ['Sala 13', 'sala-13', 'q-laranja', 'A caminho', 'agora', '-64 dBm', 0, '1.3.2'],
+      ['Sala 01', 'sala-01', 'q-cinza', 'Livre', 'agora', '-52 dBm', 0, '1.4.0']
+    ].map((b) => ({ sala: b[0], id: b[1], q: b[2], sit: b[3], sinal: b[4], wifi: b[5], corWifi: parseInt(b[5], 10) < -70 ? 'var(--orange-ink)' : 'var(--ink)', rei: String(b[6]), corRei: b[6] > 1 ? 'var(--orange-ink)' : 'var(--ink)', fw: b[7], corFw: b[7] !== '1.4.0' ? 'var(--orange-ink)' : 'var(--ink)' }));
+    return { partes, latencia, ocorrencias, botoeiras };
+  }
+}
+</script>
+</body>
+</html>

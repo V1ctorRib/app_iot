@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rotas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}.cel{height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line-strong)}.cel.on{background:var(--ink);border:1px solid var(--ink);color:var(--surface)}.cel.fixo{background:var(--panel-strong);border:1px solid transparent;color:var(--ink-muted)}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="rotas" perfil="admin" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Rotas</h1>
+        <p class="t-corpo-sm suave">Qual área recebe cada pedido da botoeira. Vale para todas as salas, a menos que a sala tenha uma exceção.</p>
+      </div>
+      <div class="acoes">
+        <button class="btn" type="button">Ver mudanças anteriores</button>
+        <button class="btn btn-primario" type="button">Salvar 1 mudança</button>
+      </div>
+    </div>
+
+    <div class="card" style="flex-direction: row; flex-wrap: wrap; align-items: center; background: var(--orange-soft); border-color: transparent;">
+      <span class="chip" style="background: var(--surface);">Sem rota</span>
+      <p class="t-corpo-sm" style="flex: 1; min-width: 320px; color: var(--orange-ink);"><span class="mono">manut_porta</span> e <span class="mono">manut_outro</span> chegaram 5 vezes esta semana e foram para a Triagem. Alguém transferiu todas para a Manutenção.</p>
+      <button class="btn" type="button">Mandar para a Manutenção</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start;">
+      <section class="painel rolagem" style="grid-column: span 8;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Pedido × área</span><span class="t-legenda">A Gestão recebe toda emergência e não pode ser tirada</span></div>
+        <div class="tabela" style="min-width: 760px;">
+          <div class="cab" style="display: grid; grid-template-columns: 1.8fr repeat(5, minmax(0, 0.8fr)) 0.9fr; gap: 8px; text-align: center;"><span style="text-align: left;">Pedido</span><span>Segurança</span><span>Limpeza</span><span>Manutenção</span><span>TI</span><span>Gestão</span><span>Prioridade</span></div>
+          <sc-for list="{{ linhas }}" as="l" hint-placeholder-count="10">
+            <div class="pilula" style="display: grid; grid-template-columns: 1.8fr repeat(5, minmax(0, 0.8fr)) 0.9fr; gap: 8px; background: {{ l.fundo }}; border: 1px solid var(--line);">
+              <span style="display: flex; flex-direction: column;"><span class="t-corpo-sm" style="font-weight: 500;">{{ l.nome }}</span><span class="t-legenda mono">{{ l.codigo }}</span></span>
+              <sc-for list="{{ l.cels }}" as="c" hint-placeholder-count="5">
+                <span class="cel {{ c }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+              </sc-for>
+              <span style="text-align: center;"><span class="chip {{ l.prioCls }}">{{ l.prio }}</span></span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <div style="grid-column: span 4; display: flex; flex-direction: column; gap: 20px;">
+        <section class="painel">
+          <span class="t-titulo-sm" style="padding: 2px 6px;">Simular um pedido</span>
+          <div class="card" style="gap: 12px;">
+            <label class="campo"><span class="t-legenda">Sala</span><span class="entrada">Sala 13 · 3º andar</span></label>
+            <label class="campo"><span class="t-legenda">Pedido</span><span class="entrada">Manutenção: porta</span></label>
+            <label class="campo"><span class="t-legenda">Quando</span><span class="entrada">Terça, 15:00</span></label>
+            <div class="caixa" style="display: flex; flex-direction: column; gap: 8px;">
+              <span class="t-legenda">Com a mudança não salva</span>
+              <span class="t-corpo-sm linha" style="gap: 8px;"><span class="chip chip-roxo">Manutenção</span> prioridade normal, meta 10 min</span>
+              <span class="t-corpo-sm">Avisa no celular: Bruno Lima, a única pessoa da Manutenção em serviço nesse horário.</span>
+              <span class="t-legenda" style="color: var(--orange-ink);">Nesse horário a espera mediana da Manutenção é 18 min.</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="painel">
+          <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Botoeiras novas</span><span class="contador contador-tinta">1</span></div>
+          <div class="card" style="gap: 10px;">
+            <div class="linha t-corpo-sm"><span class="q q-verde"></span><span class="mono" style="flex: 1;">sala-15</span><span class="t-legenda">apareceu hoje, 10:12</span></div>
+            <p class="t-legenda">Uma botoeira que ainda não tem sala cadastrada manda os pedidos para a Triagem.</p>
+            <button class="btn" type="button" style="align-self: flex-start;">Cadastrar a sala</button>
+          </div>
+        </section>
+
+        <section class="painel">
+          <span class="t-titulo-sm" style="padding: 2px 6px;">Exceções por sala</span>
+          <div class="card" style="gap: 8px;">
+            <div class="linha t-corpo-sm"><span style="flex: 1;">Laboratório · Internet / TI</span><span class="chip chip-roxo">Manutenção</span></div>
+            <div class="linha t-corpo-sm"><span style="flex: 1;">Auditório · Limpeza da sala</span><span class="chip">Limpeza + Gestão</span></div>
+            <button class="btn btn-suave" type="button" style="align-self: flex-start; height: 28px;">Nova exceção</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = { alta: ['Alta', 'chip-vermelho'], normal: ['Normal', ''] };
+    const linhas = [
+      ['Emergência', 'emergencia', '10001', 'alta'],
+      ['Apoio da segurança', 'seguranca_apoio', '10000', 'normal'],
+      ['Limpeza da sala', 'limpeza_sala', '01000', 'normal'],
+      ['Limpeza do banheiro', 'limpeza_banheiro', '01000', 'normal'],
+      ['Ar-condicionado: ligar', 'arcond_ligar', '10000', 'normal'],
+      ['Ar-condicionado: desligar', 'arcond_desligar', '10000', 'normal'],
+      ['Manutenção: projetor', 'manut_projetor', '00100', 'normal'],
+      ['Manutenção: porta', 'manut_porta', '00200', 'normal'],
+      ['Manutenção: outro', 'manut_outro', '00000', 'normal'],
+      ['Internet / TI', 'ti_internet', '00010', 'normal']
+    ].map((l) => ({
+      nome: l[0], codigo: l[1], prio: P[l[3]][0], prioCls: P[l[3]][1],
+      cels: l[2].split('').map((v, i) => (i === 4 && v === '1' ? 'fixo' : v === '1' || v === '2' ? 'on' : '')),
+      fundo: l[2] === '00000' ? 'var(--orange-soft)' : l[2].includes('2') ? 'var(--blue-soft)' : 'var(--surface)'
+    }));
+    return { linhas };
+  }
+}
+</script>
+</body>
+</html>

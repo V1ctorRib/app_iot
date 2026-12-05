@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Configurações</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}.chave{width:36px;height:20px;border-radius:999px;background:var(--line-strong);position:relative;flex-shrink:0}.chave::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:var(--surface)}.chave.on{background:var(--ink)}.chave.on::after{left:18px}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="config" perfil="admin" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Configurações</h1>
+        <p class="t-corpo-sm suave">Metas, escalonamento, expediente e avisos. Toda mudança fica na auditoria.</p>
+      </div>
+    </div>
+
+    <section class="painel rolagem">
+      <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Metas e escalonamento por área</span><span class="t-legenda">Se ninguém assumir até o prazo, avisa a próxima pessoa da lista</span></div>
+      <div class="tabela" style="min-width: 900px;">
+        <div class="cab" style="display: grid; grid-template-columns: 1.1fr repeat(2, minmax(0, 0.8fr)) 1.6fr 1.6fr; gap: 8px;"><span>Área</span><span>Meta de resposta</span><span>Meta de atendimento</span><span>Primeiro aviso</span><span>Depois</span></div>
+        <sc-for list="{{ metas }}" as="m" hint-placeholder-count="4">
+          <div class="pilula" style="display: grid; grid-template-columns: 1.1fr repeat(2, minmax(0, 0.8fr)) 1.6fr 1.6fr; gap: 8px; background: var(--surface); border: 1px solid var(--line);">
+            <span class="t-corpo-sm" style="font-weight: 500;">{{ m.area }}</span>
+            <span class="entrada n" style="height: 32px;">{{ m.resp }}</span>
+            <span class="entrada n" style="height: 32px;">{{ m.atend }}</span>
+            <span class="t-corpo-sm suave">{{ m.esc1 }}</span>
+            <span class="t-corpo-sm suave">{{ m.esc2 }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start;">
+      <section class="painel">
+        <span class="t-titulo-sm" style="padding: 2px 6px;">Expediente</span>
+        <div class="card" style="gap: 12px;">
+          <div class="topo t-corpo-sm"><span>Segunda a sexta</span><span class="mono">07:00 – 22:30</span></div>
+          <div class="topo t-corpo-sm"><span>Sábado</span><span class="mono">08:00 – 13:00</span></div>
+          <div class="topo t-corpo-sm"><span>Domingo e feriados</span><span class="suave">Fechado</span></div>
+          <div class="divisor"></div>
+          <span class="t-legenda">Fora do expediente</span>
+          <div class="caixa t-corpo-sm">Emergência vai para a Segurança de plantão e para a Gestão. Os outros pedidos ficam para o início do próximo expediente, e a botoeira mostra isso na tela.</div>
+        </div>
+      </section>
+
+      <section class="painel">
+        <span class="t-titulo-sm" style="padding: 2px 6px;">Emergência</span>
+        <div class="card" style="gap: 12px;">
+          <sc-for list="{{ emergencia }}" as="e" hint-placeholder-count="4">
+            <div class="linha t-corpo-sm" style="align-items: flex-start;">
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span>{{ e.t }}</span><span class="t-legenda">{{ e.d }}</span></span>
+              <span class="chave {{ e.on }}"></span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section class="painel">
+        <span class="t-titulo-sm" style="padding: 2px 6px;">Avisos do sistema</span>
+        <div class="card" style="gap: 12px;">
+          <sc-for list="{{ avisos }}" as="a" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <span class="t-corpo-sm">{{ a.t }}</span>
+              <div class="linha" style="gap: 8px;"><span class="entrada n" style="height: 30px; width: 80px;">{{ a.v }}</span><span class="t-legenda">{{ a.para }}</span></div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start;">
+      <section class="painel">
+        <span class="t-titulo-sm" style="padding: 2px 6px;">Cadastro de pessoas</span>
+        <div class="card" style="gap: 12px;">
+          <div class="linha t-corpo-sm"><span style="flex: 1;">Autocadastro</span><span class="chip">Só com e-mail @hubgoias.org</span></div>
+          <div class="linha t-corpo-sm"><span style="flex: 1;">Quem aprova</span><span class="suave">Administrador ou líder da área pedida</span></div>
+          <div class="linha t-corpo-sm"><span style="flex: 1;">Encerrar sessões paradas há</span><span class="entrada n" style="height: 30px; width: 90px;">30 dias</span></div>
+        </div>
+      </section>
+      <section class="painel">
+        <span class="t-titulo-sm" style="padding: 2px 6px;">Por quanto tempo guardar</span>
+        <div class="card" style="gap: 12px;">
+          <div class="linha t-corpo-sm"><span style="flex: 1;">Chamados e linha do tempo</span><span class="entrada n" style="height: 30px; width: 90px;">2 anos</span></div>
+          <div class="linha t-corpo-sm"><span style="flex: 1;">Auditoria e acessos negados</span><span class="entrada n" style="height: 30px; width: 90px;">5 anos</span></div>
+          <div class="linha t-corpo-sm"><span style="flex: 1;">Sinais das botoeiras</span><span class="entrada n" style="height: 30px; width: 90px;">90 dias</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="pilula" style="background: var(--ink); color: var(--surface); flex-wrap: wrap; gap: 10px; position: sticky; bottom: 16px;">
+      <span class="t-corpo-sm" style="flex: 1;">2 mudanças não salvas: meta de resposta da Manutenção (10 → 8 min) e primeiro aviso da Limpeza</span>
+      <button class="btn" type="button" style="height: 30px;">Descartar</button>
+      <button class="btn" type="button" style="height: 30px;">Salvar</button>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const metas = [
+      ['Segurança', '5 min', '20 min', 'Após 3 min: todos da Segurança em serviço', 'Após 5 min: Gestão'],
+      ['Limpeza', '10 min', '30 min', 'Após 10 min: líder da Limpeza', 'Após 20 min: Gestão'],
+      ['Manutenção', '8 min', '45 min', 'Após 10 min: líder da Manutenção', 'Após 20 min: Gestão'],
+      ['TI', '10 min', '30 min', 'Após 10 min: Gestão', '—']
+    ].map((m) => ({ area: m[0], resp: m[1], atend: m[2], esc1: m[3], esc2: m[4] }));
+    const emergencia = [
+      ['Som e vibração próprios no celular', 'Toca mesmo com o aparelho no silencioso, se a pessoa permitir', 'on'],
+      ['Repetir o aviso a cada minuto', 'Até alguém assumir', 'on'],
+      ['Mostrar no topo de todas as telas', 'Para todas as áreas, não só a Segurança', 'on'],
+      ['Pedir confirmação para encerrar', 'A pessoa escreve o que aconteceu', '']
+    ].map((e) => ({ t: e[0], d: e[1], on: e[2] }));
+    const avisos = [
+      ['Sala aguardando sem chamado aberto', '2 min', 'Gestão e a área do último pedido'],
+      ['Botoeira sem sinal', '5 min', 'Gestão'],
+      ['Pedido sem rota', 'na hora', 'Administrador'],
+      ['Ninguém da área em serviço', 'na hora', 'Líder da área e Gestão']
+    ].map((a) => ({ t: a[0], v: a[1], para: a[2] }));
+    return { metas, emergencia, avisos };
+  }
+}
+</script>
+</body>
+</html>

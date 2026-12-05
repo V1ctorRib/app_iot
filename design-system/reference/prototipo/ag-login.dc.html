@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Entrar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:#0f0816}</style>
+</helmet>
+<div class="raiz tela">
+  <div class="ceu" style="padding: 64px 24px 40px; display: flex; flex-direction: column; gap: 16px;">
+    <span class="tile tile-g" style="background: var(--ink); color: var(--on-ink); font-weight: 700; font-size: 18px;">B</span>
+    <h1 class="t-headline">Botoeira <span style="color: var(--ink-muted-sky);">Hub Goiás</span></h1>
+    <p style="color: var(--ink-muted-sky);">Os chamados das salas, no seu bolso.</p>
+  </div>
+  <form style="padding: 8px 24px 0; display: flex; flex-direction: column; gap: 16px;">
+    <div class="campo">
+      <label for="email">E-mail</label>
+      <input id="email" class="entrada" type="email" placeholder="voce@hubgoias.com.br" style="height: 48px;">
+    </div>
+    <div class="campo">
+      <label for="senha">Senha</label>
+      <input id="senha" class="entrada" type="password" placeholder="Sua senha" style="height: 48px;">
+    </div>
+    <a class="btn btn-primario btn-grande" href="ag-fila.dc.html">Entrar</a>
+    <div style="display: flex; justify-content: space-between;">
+      <a class="t-corpo-sm" href="#">Esqueci a senha</a>
+      <a class="t-corpo-sm" href="#">Tenho um convite</a>
+    </div>
+  </form>
+  <div style="margin: auto 24px 32px;" class="caixa">
+    <div class="linha" style="align-items: flex-start; gap: 10px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
+      <p class="t-corpo-sm suave">Criou a conta agora? Você recebe chamados depois que o administrador aprovar a sua área.</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

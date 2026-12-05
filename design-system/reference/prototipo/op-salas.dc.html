@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Salas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="salas" perfil="gestor" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Salas</h1>
+        <p class="t-corpo-sm suave">16 salas em 4 andares · a situação de cada uma agora</p>
+      </div>
+      <div class="acoes">
+        <button class="btn btn-suave" type="button">Todas <span class="contador" style="background: var(--surface);">16</span></button>
+        <button class="btn" type="button">Com chamado <span class="contador">6</span></button>
+        <button class="btn" type="button">Emergência <span class="contador">1</span></button>
+        <button class="btn" type="button">Offline <span class="contador">1</span></button>
+      </div>
+    </div>
+
+    <div class="linha t-corpo-sm suave" style="flex-wrap: wrap; gap: 16px;">
+      <span class="linha" style="gap: 6px;"><span class="q q-cinza"></span>Livre</span>
+      <span class="linha" style="gap: 6px;"><span class="q q-azul"></span>Aguardando</span>
+      <span class="linha" style="gap: 6px;"><span class="q q-laranja"></span>Equipe a caminho</span>
+      <span class="linha" style="gap: 6px;"><span class="q q-vermelho"></span>Emergência</span>
+      <span class="linha" style="gap: 6px;"><span class="q q-tinta"></span>Botoeira offline</span>
+    </div>
+
+    <sc-for list="{{ andares }}" as="a" hint-placeholder-count="4">
+      <section class="painel">
+        <div class="topo" style="padding: 2px 6px;">
+          <span class="t-titulo-sm">{{ a.nome }}</span>
+          <span class="t-legenda">{{ a.resumo }}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;">
+          <sc-for list="{{ a.salas }}" as="s" hint-placeholder-count="4">
+            <a class="card" href="op-sala.dc.html" style="padding: 14px; gap: 10px; text-decoration: none; background: {{ s.fundo }}; border-color: {{ s.borda }};">
+              <div class="topo">
+                <span class="t-titulo-sm">{{ s.nome }}</span>
+                <span class="linha t-legenda" style="gap: 6px;"><span class="q {{ s.q }}"></span>{{ s.estado }}</span>
+              </div>
+              <div class="caixa" style="padding: 8px 10px; min-height: 40px;">
+                <p class="t-corpo-sm">{{ s.pedido }}</p>
+              </div>
+              <span class="t-legenda">{{ s.rodape }}</span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tipos = {
+      livre: { q: 'q-cinza', estado: 'Livre', fundo: 'var(--surface)', borda: 'var(--line)' },
+      aguardando: { q: 'q-azul', estado: 'Aguardando', fundo: 'var(--surface)', borda: 'var(--line)' },
+      caminho: { q: 'q-laranja', estado: 'A caminho', fundo: 'var(--surface)', borda: 'var(--line)' },
+      emergencia: { q: 'q-vermelho', estado: 'Emergência', fundo: 'var(--red-soft)', borda: 'var(--red)' },
+      offline: { q: '', estado: 'Offline', fundo: 'var(--panel-strong)', borda: 'var(--line-strong)' }
+    };
+    const s = (nome, tipo, pedido, rodape) => ({ nome, pedido, rodape, ...tipos[tipo], q: tipo === 'offline' ? 'q-tinta' : tipos[tipo].q });
+    const andares = [
+      { nome: 'Térreo', resumo: '1 emergência · 1 a caminho', salas: [
+        s('Sala 01', 'caminho', 'Manutenção: projetor · Bruno Lima', 'Aberto há 6 min'),
+        s('Sala 02', 'livre', 'Nenhum chamado aberto', 'Último: apoio, 17:15'),
+        s('Sala 05', 'emergencia', 'Emergência · ninguém assumiu', 'Aberto há 1 min'),
+        s('Sala 06', 'livre', 'Nenhum chamado aberto', 'Botoeira online há 3 dias')
+      ] },
+      { nome: '1º andar', resumo: '1 aguardando · 1 offline', salas: [
+        s('Sala 07', 'aguardando', 'Ar-condicionado: mais frio', 'Aberto há 8 min · 2º pedido hoje'),
+        s('Sala 08', 'livre', 'Nenhum chamado aberto', 'Último: limpeza, 20:12'),
+        s('Sala 10', 'offline', 'Botoeira sem sinal', 'Offline há 2 h 14 min'),
+        s('Auditório', 'livre', 'Nenhum chamado aberto', 'Botoeira online há 9 dias')
+      ] },
+      { nome: '2º andar', resumo: '2 aguardando · 1 a caminho', salas: [
+        s('Sala 03', 'aguardando', 'Limpeza da sala', 'Aberto há 12 min · acima da meta'),
+        s('Sala 09', 'caminho', 'Apoio da segurança · Carla Mendes', 'Aberto há 3 min'),
+        s('Sala 11', 'aguardando', 'Apoio da segurança', 'Aberto há 2 min'),
+        s('Sala 13', 'livre', 'Nenhum chamado aberto', 'Último: TI, ontem')
+      ] },
+      { nome: '3º andar', resumo: '1 aguardando', salas: [
+        s('Sala 12', 'aguardando', 'Internet / TI', 'Aberto há 2 min'),
+        s('Sala 14', 'livre', 'Nenhum chamado aberto', 'Último: limpeza, 15:40'),
+        s('Sala 15', 'livre', 'Nenhum chamado aberto', 'Botoeira online há 1 dia'),
+        s('Sala 16', 'livre', 'Nenhum chamado aberto', 'Sem pedidos nesta semana')
+      ] }
+    ];
+    return { andares };
+  }
+}
+</script>
+</body>
+</html>

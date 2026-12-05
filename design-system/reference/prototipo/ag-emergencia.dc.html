@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Alerta de emergência</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz tela" style="background: var(--red-soft);">
+  <div style="padding: 72px 24px 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px;">
+    <span style="width: 96px; height: 96px; border-radius: 28px; background: var(--red); color: #ffffff; display: inline-flex; align-items: center; justify-content: center;">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 20h20z"/><path d="M12 10v4"/><path d="M12 17.5v.5"/></svg>
+    </span>
+    <span class="chip" style="background: var(--red); color: #ffffff;">Emergência</span>
+    <h1 class="t-headline">Sala 05 · Térreo</h1>
+    <p class="t-statement" style="color: var(--red-ink);">A sala pediu ajuda há 40 s. Ninguém da Segurança assumiu ainda.</p>
+  </div>
+
+  <div style="margin: 28px 24px 0;" class="card">
+    <div class="linha t-corpo-sm"><span class="t-legenda" style="width: 120px;">Em serviço agora</span><span>Carla, Marcos e Joana</span></div>
+    <div class="divisor"></div>
+    <div class="linha t-corpo-sm"><span class="t-legenda" style="width: 120px;">Gestão avisada</span><span>Sim, por push</span></div>
+    <div class="divisor"></div>
+    <div class="linha t-corpo-sm"><span class="t-legenda" style="width: 120px;">Botoeira</span><span class="linha" style="gap: 6px;"><span class="q q-verde"></span>Online · 3 envios</span></div>
+  </div>
+
+  <div style="margin-top: auto; padding: 0 24px 40px; display: flex; flex-direction: column; gap: 10px;">
+    <a class="btn btn-primario btn-grande" href="ag-detalhe.dc.html" style="height: 60px; font-size: 17px;">Estou indo</a>
+    <a class="btn btn-grande" href="ag-fila.dc.html" style="background: transparent;">Ver na fila</a>
+    <p class="t-legenda" style="text-align: center;">O alarme toca e vibra até alguém da Segurança assumir.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

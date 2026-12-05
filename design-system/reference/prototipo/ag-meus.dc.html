@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meus chamados</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz tela">
+  <header style="padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 4px;">
+    <h1 class="t-pagina">Meus chamados</h1>
+    <p class="t-corpo-sm suave">O que você assumiu e o que já resolveu hoje</p>
+  </header>
+
+  <main style="padding: 8px 12px; display: flex; flex-direction: column; gap: 12px;">
+    <div class="painel" style="padding: 8px;">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+        <div class="card" style="padding: 10px; gap: 6px;"><span class="t-legenda">Atendidos</span><div class="caixa n-lg" style="padding: 6px 10px;">6</div></div>
+        <div class="card" style="padding: 10px; gap: 6px;"><span class="t-legenda">Resposta</span><div class="caixa n-lg" style="padding: 6px 10px;">3 min</div></div>
+        <div class="card" style="padding: 10px; gap: 6px;"><span class="t-legenda">Na meta</span><div class="caixa n-lg" style="padding: 6px 10px;">5 / 6</div></div>
+      </div>
+    </div>
+
+    <span class="t-legenda" style="padding: 0 4px;">Em andamento</span>
+    <a class="card" href="ag-detalhe.dc.html" style="text-decoration: none; padding: 14px;">
+      <div class="linha">
+        <span class="q q-laranja"></span>
+        <div style="flex: 1;">
+          <p class="t-titulo-sm">Sala 09 · 2º andar</p>
+          <p class="t-corpo-sm suave">Apoio da segurança · a caminho há 3 min</p>
+        </div>
+        <span class="btn btn-primario" style="height: 44px;">Concluir</span>
+      </div>
+    </a>
+
+    <span class="t-legenda" style="padding: 0 4px;">Concluídos hoje</span>
+    <div class="painel" style="padding: 6px; gap: 6px;">
+      <sc-for list="{{ feitos }}" as="f" hint-placeholder-count="5">
+        <div class="pilula" style="background: var(--surface); border: 1px solid var(--line);">
+          <span class="q q-verde"></span>
+          <div style="flex: 1; min-width: 0;">
+            <p class="t-corpo-sm" style="font-weight: 500;">{{ f.sala }}</p>
+            <p class="t-legenda">{{ f.pedido }}</p>
+          </div>
+          <div style="text-align: right;">
+            <p class="t-corpo-sm n">{{ f.tempo }}</p>
+            <p class="t-legenda">{{ f.hora }}</p>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </main>
+
+  <nav class="abas" aria-label="Navegação do app">
+    <a class="aba" href="ag-fila.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>Fila</a>
+    <a class="aba ativa" href="ag-meus.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Meus</a>
+    <a class="aba" href="ag-detalhe.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Salas</a>
+    <a class="aba" href="ag-perfil.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const feitos = [
+      ['Sala 05 · Térreo', 'Emergência · "Mal-estar, SAMU chamado"', '9 min', '20:41'],
+      ['Sala 12 · 3º andar', 'Apoio da segurança', '6 min', '19:58'],
+      ['Sala 07 · 1º andar', 'Ar-condicionado: ligar', '4 min', '18:30'],
+      ['Sala 02 · Térreo', 'Apoio da segurança', '12 min', '17:15'],
+      ['Sala 11 · 2º andar', 'Ar-condicionado: desligar', '3 min', '16:02']
+    ].map((x) => ({ sala: x[0], pedido: x[1], tempo: x[2], hora: x[3] }));
+    return { feitos };
+  }
+}
+</script>
+</body>
+</html>

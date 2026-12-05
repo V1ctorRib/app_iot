@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Histórico</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="historico" perfil="gestor" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Histórico</h1>
+        <p class="t-corpo-sm suave">Todos os chamados, com a linha do tempo completa de cada um</p>
+      </div>
+      <div class="acoes">
+        <button class="btn" type="button">Salvar este filtro</button>
+        <button class="btn btn-primario" type="button">Exportar CSV</button>
+      </div>
+    </div>
+
+    <section class="painel">
+      <div style="display: grid; grid-template-columns: 2fr repeat(4, minmax(0, 1fr)); gap: 10px;">
+        <label class="campo"><span class="t-legenda">Buscar</span><input class="entrada" placeholder="Sala, pedido, pessoa ou observação"></label>
+        <label class="campo"><span class="t-legenda">Período</span><span class="entrada">Últimos 7 dias</span></label>
+        <label class="campo"><span class="t-legenda">Área</span><span class="entrada">Todas</span></label>
+        <label class="campo"><span class="t-legenda">Situação</span><span class="entrada">Todas</span></label>
+        <label class="campo"><span class="t-legenda">Quem atendeu</span><span class="entrada">Qualquer pessoa</span></label>
+      </div>
+      <div class="linha" style="gap: 6px; flex-wrap: wrap;">
+        <span class="t-legenda">Filtros salvos</span>
+        <button class="btn btn-suave" type="button" style="height: 28px;">Emergências do mês</button>
+        <button class="btn btn-suave" type="button" style="height: 28px;">Acima da meta</button>
+        <button class="btn btn-suave" type="button" style="height: 28px;">Cancelados pela sala</button>
+        <button class="btn btn-suave" type="button" style="height: 28px;">Transferidos</button>
+      </div>
+    </section>
+
+    <div class="linha t-corpo-sm suave" style="flex-wrap: wrap; gap: 20px;">
+      <span><span class="n" style="color: var(--ink);">142</span> chamados</span>
+      <span>Resposta mediana <span class="n" style="color: var(--ink);">4 min</span></span>
+      <span>Pior caso (9 em 10) <span class="n" style="color: var(--ink);">13 min</span></span>
+      <span>Cancelados pela sala <span class="n" style="color: var(--ink);">7</span></span>
+    </div>
+
+    <div class="painel rolagem">
+      <div class="tabela" style="min-width: 960px;">
+        <div class="cab" style="display: grid; grid-template-columns: 120px 1fr 1.3fr 110px 1fr 1.2fr 80px 80px; gap: 8px;"><span>Recebido</span><span>Sala</span><span>Pedido</span><span>Área</span><span>Situação</span><span>Quem atendeu</span><span>Espera</span><span>Total</span></div>
+        <sc-for list="{{ linhas }}" as="l" hint-placeholder-count="10">
+          <a class="pilula" href="op-sala.dc.html" style="display: grid; grid-template-columns: 120px 1fr 1.3fr 110px 1fr 1.2fr 80px 80px; gap: 8px; background: var(--surface); border: 1px solid var(--line); text-decoration: none;">
+            <span class="t-corpo-sm suave">{{ l.quando }}</span>
+            <span class="t-corpo-sm" style="font-weight: 500;">{{ l.sala }}</span>
+            <span class="t-corpo-sm">{{ l.pedido }}</span>
+            <span><span class="chip">{{ l.area }}</span></span>
+            <span class="t-corpo-sm linha" style="gap: 6px;"><span class="q {{ l.q }}"></span>{{ l.situacao }}</span>
+            <span class="t-corpo-sm suave">{{ l.quem }}</span>
+            <span class="t-corpo-sm n {{ l.esperaCls }}">{{ l.espera }}</span>
+            <span class="t-corpo-sm n">{{ l.total }}</span>
+          </a>
+        </sc-for>
+      </div>
+    </div>
+    <div class="topo t-legenda"><span>Mostrando 10 de 142</span><button class="btn" type="button">Carregar mais</button></div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = { a: ['q-verde', 'Atendido'], c: ['q-vermelho', 'Cancelado pela sala'], t: ['q-roxo', 'Atendido · transferido'], w: ['q-laranja', 'A caminho'], g: ['q-azul', 'Aguardando'] };
+    const linhas = [
+      ['Hoje, 21:00', 'Sala 03', 'Limpeza da sala', 'Limpeza', 'g', '—', '12 min', '—'],
+      ['Hoje, 20:59', 'Sala 05', 'Emergência', 'Segurança', 'a', 'Carla Mendes', '1 min', '9 min'],
+      ['Hoje, 20:12', 'Sala 08', 'Limpeza da sala', 'Limpeza', 'a', 'Ana Souza', '6 min', '14 min'],
+      ['Hoje, 19:58', 'Sala 12', 'Apoio da segurança', 'Segurança', 'a', 'Marcos Dias', '2 min', '6 min'],
+      ['Hoje, 18:40', 'Sala 13', 'Manutenção: porta', 'Manutenção', 't', 'Bruno Lima', '19 min', '41 min'],
+      ['Hoje, 18:30', 'Sala 07', 'Ar-condicionado: ligar', 'Segurança', 'a', 'Carla Mendes', '1 min', '4 min'],
+      ['Hoje, 17:15', 'Sala 02', 'Apoio da segurança', 'Segurança', 'a', 'Carla Mendes', '3 min', '12 min'],
+      ['Hoje, 16:48', 'Sala 14', 'Internet / TI', 'TI', 'a', 'Diego Alves', '8 min', '22 min'],
+      ['Hoje, 15:20', 'Sala 03', 'Limpeza da sala', 'Limpeza', 'c', '—', '22 min', '—'],
+      ['Hoje, 14:05', 'Sala 01', 'Manutenção: projetor', 'Manutenção', 'a', 'Bruno Lima', '11 min', '35 min']
+    ].map((x) => ({ quando: x[0], sala: x[1], pedido: x[2], area: x[3], q: S[x[4]][0], situacao: S[x[4]][1], quem: x[5], espera: x[6], total: x[7], esperaCls: parseInt(x[6], 10) > 10 ? '' : 'suave' }));
+    return { linhas };
+  }
+}
+</script>
+</body>
+</html>

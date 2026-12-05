@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Menu lateral</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<nav class="raiz nav" aria-label="Menu principal" style="width: 100%; min-height: 900px; font-family: var(--sans); color: var(--ink);">
+  <div class="linha" style="padding: 4px 10px 12px; gap: 10px;">
+    <span class="tile" style="background: var(--ink); color: var(--on-ink); font-weight: 700; font-size: 15px;">B</span>
+    <div style="display: flex; flex-direction: column;">
+      <span class="t-titulo-sm">Botoeira</span>
+      <span class="t-legenda">Hub Goiás</span>
+    </div>
+  </div>
+  <label class="entrada" style="margin: 0 0 6px; height: 36px; color: var(--ink-muted);">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input aria-label="Buscar sala, pedido ou pessoa" placeholder="Buscar sala ou pessoa" style="border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); width: 100%;">
+    <span class="contador">/</span>
+  </label>
+
+  <span class="nav-grupo">Operação</span>
+  <a class="nav-item {{ c.agora }}" href="op-agora.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Agora<span class="contador contador-tinta" style="margin-left: auto;">6</span></a>
+  <a class="nav-item {{ c.salas }}" href="op-salas.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Salas</a>
+  <a class="nav-item {{ c.avisos }}" href="op-avisos.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Avisos<span class="contador" style="margin-left: auto;">3</span></a>
+  <a class="nav-item {{ c.historico }}" href="op-historico.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>Histórico</a>
+
+  <span class="nav-grupo">Análise</span>
+  <a class="nav-item {{ c.anvisao }}" href="an-visao.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>Visão geral</a>
+  <a class="nav-item {{ c.gargalos }}" href="an-gargalos.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Quando e capacidade</a>
+  <a class="nav-item {{ c.onde }}" href="an-onde.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg>Onde e por quê</a>
+
+  <sc-if value="{{ admin }}" hint-placeholder-val="{{ true }}">
+    <span class="nav-grupo">Administração</span>
+    <a class="nav-item {{ c.pessoas }}" href="ad-pessoas.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>Pessoas<span class="contador" style="margin-left: auto;">2</span></a>
+    <a class="nav-item {{ c.acessos }}" href="ad-acessos.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/></svg>Acessos e sessões</a>
+    <a class="nav-item {{ c.rotas }}" href="ad-rotas.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>Salas e rotas</a>
+    <a class="nav-item {{ c.config }}" href="ad-config.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><circle cx="16" cy="6" r="2"/><path d="M4 12h4"/><path d="M12 12h8"/><circle cx="10" cy="12" r="2"/><path d="M4 18h12"/><circle cx="18" cy="18" r="2"/></svg>Metas e expediente</a>
+    <a class="nav-item {{ c.auditoria }}" href="ad-auditoria.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>Auditoria</a>
+    <a class="nav-item {{ c.saude }}" href="ad-saude.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Saúde do sistema</a>
+  </sc-if>
+
+  <div style="margin-top: 24px; display: flex; flex-direction: column; gap: 10px;">
+    <a class="nav-item" href="tv-painel.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>Abrir painel de parede</a>
+    <div class="card" style="padding: 12px; gap: 10px;">
+      <div class="linha" style="gap: 10px;">
+        <span class="avatar">{{ iniciais }}</span>
+        <div style="display: flex; flex-direction: column; min-width: 0;">
+          <span class="t-titulo-sm">{{ nome }}</span>
+          <span class="t-legenda">{{ papel }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ativo":{"editor":"enum","default":"agora","options":["agora","salas","avisos","historico","anvisao","gargalos","onde","pessoas","acessos","rotas","config","auditoria","saude"]},"perfil":{"editor":"enum","default":"gestor","options":["gestor","admin","lider"]},"$preview":{"width":248,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ativo = this.props.ativo ?? 'agora';
+    const perfil = this.props.perfil ?? 'gestor';
+    const chaves = ['agora','salas','avisos','historico','anvisao','gargalos','onde','pessoas','acessos','rotas','config','auditoria','saude'];
+    const c = {};
+    chaves.forEach((k) => { c[k] = k === ativo ? 'ativo' : ''; });
+    const pessoas = {
+      gestor: { nome: 'Elisa Rocha', papel: 'Gestora · todas as áreas', iniciais: 'ER' },
+      admin: { nome: 'Gabriela Pires', papel: 'Administradora', iniciais: 'GP' },
+      lider: { nome: 'Ana Souza', papel: 'Líder · Limpeza', iniciais: 'AS' }
+    };
+    return { c, admin: perfil === 'admin', ...pessoas[perfil] };
+  }
+}
+</script>
+</body>
+</html>
