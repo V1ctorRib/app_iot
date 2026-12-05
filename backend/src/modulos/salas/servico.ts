@@ -35,7 +35,12 @@ const paraDto = (r: Linha): BotoeiraDto => ({
 });
 
 export class ServicoBotoeiras {
-  constructor(private db: Db, private hub: HubTempoReal, private push: ServicoPush) {}
+  constructor(
+    private db: Db,
+    private hub: HubTempoReal,
+    private push: ServicoPush,
+    private logErro: (m: string) => void = () => undefined,
+  ) {}
 
   async listar(): Promise<BotoeiraDto[]> {
     const { rows } = await this.db.query<Linha>(`${SELECT_BOTOEIRA} ORDER BY s.nome`);
@@ -58,7 +63,14 @@ export class ServicoBotoeiras {
   /** Topico <raiz>/<sala>/estado: ocioso | aguardando | a_caminho | atendido. */
   async atualizarEstado(salaCodigo: string, estado: string): Promise<void> {
     const salaId = await garantirSala(this.db, salaCodigo);
-    await this.db.query('UPDATE botoeiras SET estado = $2, ultimo_sinal_em = now() WHERE sala_id = $1', [salaId, estado]);
+    // estado_desde so muda quando o estado muda (o retido repetido ao reconectar nao conta)
+    await this.db.query(
+      `UPDATE botoeiras SET estado = $2, ultimo_sinal_em = now(),
+              estado_desde = CASE WHEN estado IS DISTINCT FROM $2 THEN now() ELSE COALESCE(estado_desde, now()) END,
+              aguardando_avisado = CASE WHEN estado IS DISTINCT FROM $2 THEN false ELSE aguardando_avisado END
+        WHERE sala_id = $1`,
+      [salaId, estado],
+    );
     await this.notificar(salaId);
   }
 
@@ -74,7 +86,37 @@ export class ServicoBotoeiras {
     );
     for (const s of rows) {
       this.hub.enviarParaGestao({ tipo: 'aviso.botoeira_offline', dados: { sala: s } });
-      void this.push.paraGestao({ titulo: 'Botoeira offline', corpo: `${s.nome} está sem conexão há mais de ${minutos} min` });
+      // Push em segundo plano: uma falha aqui (banco, rede) nunca pode derrubar o processo.
+      void this.push
+        .paraGestao({ titulo: 'Botoeira offline', corpo: `${s.nome} está sem conexão há mais de ${minutos} min` })
+        .catch((e) => this.logErro(`falha no push de botoeira offline (${s.codigo}): ${(e as Error).message}`));
+    }
+    return rows.length;
+  }
+
+  /**
+   * A botoeira esta "aguardando" ha mais de `minutos`, mas o sistema nao tem nenhum chamado da sala
+   * que ela acompanhe: o chamado se perdeu no caminho (ex.: backend fora do ar). Avisa a gestao uma
+   * vez por episodio, para alguem ir ate a sala.
+   */
+  async avisarAguardandoSemChamado(minutos: number): Promise<number> {
+    const { rows } = await this.db.query<{ codigo: string; nome: string }>(
+      `UPDATE botoeiras b SET aguardando_avisado = true
+         FROM salas s
+        WHERE s.id = b.sala_id AND s.ativa AND b.status <> 'offline' AND b.estado = 'aguardando'
+          AND NOT b.aguardando_avisado
+          AND b.estado_desde <= now() - make_interval(mins => $1)
+          AND NOT EXISTS (SELECT 1 FROM chamados c
+                           WHERE c.sala_id = b.sala_id AND c.status IN ('aguardando', 'a_caminho')
+                             AND c.botoeira_desvinculada_em IS NULL)
+       RETURNING s.codigo, s.nome`,
+      [minutos],
+    );
+    for (const s of rows) {
+      this.hub.enviarParaGestao({ tipo: 'aviso.sala_sem_chamado', dados: { sala: s, minutos } });
+      void this.push
+        .paraGestao({ titulo: 'Sala aguardando sem chamado', corpo: `${s.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.` })
+        .catch((e) => this.logErro(`falha no push de sala sem chamado (${s.codigo}): ${(e as Error).message}`));
     }
     return rows.length;
   }

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Chamado } from '../api/tipos';
 import { cores, espaco, fonte, iconePedido, raio, sombra, visualArea } from '../tema';
-import { decorrido, STATUS } from './formatos';
+import { decorrido, SELO_DESVINCULADO, STATUS } from './formatos';
 import { Icone, Medalhao, Selo } from './ui';
 
 /** Cartao da fila: sala, pedido, area, prioridade e tempo decorrido (secao 7). */
@@ -50,6 +50,7 @@ export function CartaoChamado({ c, agora, aoTocar }: { c: Chamado; agora: number
             return <Selo key={a.id} texto={a.nome} icone={v.icone} cor={v.cor} fundo={v.fundo} />;
           })}
           {c.tentativas > 1 && <Selo texto={`${c.tentativas}ª tentativa`} icone="repeat" cor={cores.aviso} fundo={cores.avisoFundo} />}
+          {aberto && c.botoeiraDesvinculadaEm && <Selo {...SELO_DESVINCULADO} />}
         </View>
 
         {c.assumidoPor && (

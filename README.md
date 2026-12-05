@@ -23,7 +23,7 @@ Botoeira (ESP32) ──MQTT──▶ Broker ──▶ Backend (Node.js) ──RE
 Pré-requisitos: **Node.js 22+** e **Docker Desktop** aberto.
 
 ```bash
-# 1. Banco de dados
+# 1. Banco de dados (se a porta 5432 já estiver em uso: POSTGRES_PORTA=5433 docker compose ...)
 docker compose -f infra/docker-compose.yml up -d
 
 # 2. Backend (primeira vez: npm install e copiar backend/.env.example para backend/.env)
@@ -49,12 +49,18 @@ Administrador inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `backend/.env` (troque a
 
 - [docs/operacao.md](docs/operacao.md): configurar, rodar, broker privado, backup e recuperação, problemas comuns
 - [docs/apk.md](docs/apk.md): gerar o APK para instalar no celular e ativar as notificações push
-- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T14 (automáticos e manuais)
+- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T18 (automáticos e manuais)
 - [docs/adr/0001-arquitetura.md](docs/adr/0001-arquitetura.md): decisões de arquitetura e stack
+- [docs/adr/0002-ciclo-de-vida-do-chamado.md](docs/adr/0002-ciclo-de-vida-do-chamado.md): o sistema nunca encerra um chamado sozinho (botoeira que reinicia, pedido novo, transferência)
 
 ## Testes
 
 ```bash
-cd backend && npm test        # 30 testes, incluindo isolamento por área (T02, T08, T10); precisa do PostgreSQL do passo 1
+cd backend && npm test && npm run typecheck   # inclui isolamento por área (T02, T08, T10); precisa do PostgreSQL do passo 1
 cd frontend && npm run typecheck
+cd botoeira_wokwi && pio test -e native && python3 tools/verificar_arquitetura.py
 ```
+
+Com o banco em outra porta: `TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste npm test`.
+Os testes apagam o banco antes de rodar e, por isso, recusam qualquer banco cujo nome não termine em `_teste`.
+O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda tudo isso em cada push e PR.

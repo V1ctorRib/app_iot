@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import mqtt, { type MqttClient } from 'mqtt';
 import type { Config } from '../../compartilhado/config.js';
+import { FilaPorChave } from '../../compartilhado/filaPorChave.js';
 import type { PublicadorBotoeira, ServicoChamados } from '../../modulos/chamados/servico.js';
 import type { HubTempoReal } from '../../modulos/notificacoes/hub.js';
 import type { ServicoBotoeiras } from '../../modulos/salas/servico.js';
@@ -16,6 +17,8 @@ type Log = { info(m: string): void; warn(m: string): void; error(m: string): voi
 export class IntegracaoMqtt implements PublicadorBotoeira {
   private cliente?: MqttClient;
   private estavaConectado = false;
+  /** Mensagens de uma mesma sala sao tratadas em ordem; salas diferentes, em paralelo. */
+  private readonly filaPorSala = new FilaPorChave();
 
   constructor(
     private cfg: Pick<Config, 'MQTT_URL' | 'MQTT_USUARIO' | 'MQTT_SENHA' | 'MQTT_CA_ARQUIVO' | 'MQTT_RAIZ'>,
@@ -70,6 +73,11 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
     });
   }
 
+  /**
+   * Trata uma mensagem da botoeira. As mensagens de cada sala passam por uma fila: um
+   * "cancelamento" seguido de "ocioso", ou um "ocioso" seguido de um chamado novo, sao sempre
+   * processados na ordem em que a botoeira publicou.
+   */
   async tratar(topico: string, texto: string, retido: boolean): Promise<void> {
     const t = interpretarTopico(this.cfg.MQTT_RAIZ, topico);
     if (t.tipo === 'ignorar') return;
@@ -87,21 +95,29 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
         this.log.warn(`mensagem fora do contrato em ${topico}: ${texto.slice(0, 200)}`);
         return;
       }
-      if (msg.data.tipo === 'chamado') await this.chamados.receberChamado(msg.data);
-      else await this.chamados.receberCancelamento(msg.data);
+      const m = msg.data;
+      await this.filaPorSala.executar(m.sala, async () => {
+        if (m.tipo === 'chamado') await this.chamados.receberChamado(m);
+        else await this.chamados.receberCancelamento(m);
+      });
       return;
     }
 
     const valor = texto.trim().toLowerCase();
-    if (t.tipo === 'status') {
-      if (valor === 'online' || valor === 'offline') await this.botoeiras.atualizarStatus(t.sala, valor);
-      return;
-    }
-    if ((ESTADOS as readonly string[]).includes(valor)) {
-      await this.botoeiras.atualizarEstado(t.sala, valor);
-      // Reconciliacao: estado retido recebido ao (re)conectar
-      if (retido && valor === 'ocioso') await this.chamados.reconciliarSalaOciosa(t.sala);
-    }
+    const sala = t.sala;
+    await this.filaPorSala.executar(sala, async () => {
+      if (t.tipo === 'status') {
+        if (valor === 'online' || valor === 'offline') await this.botoeiras.atualizarStatus(sala, valor);
+        return;
+      }
+      if (!(ESTADOS as readonly string[]).includes(valor)) return;
+      await this.botoeiras.atualizarEstado(sala, valor);
+      // "ocioso" (retido ou nao): a botoeira nao acompanha mais nenhum chamado da sala, por
+      // exemplo porque reiniciou. Os abertos ficam marcados e a gestao e avisada; nada e cancelado.
+      if (valor === 'ocioso') await this.chamados.desvincularDaSala(sala, 'reinicio');
+      // "a caminho" com o chamado ja concluido: o "concluido" se perdeu; a botoeira recebe de novo.
+      if (valor === 'a_caminho') await this.chamados.conferirBotoeiraACaminho(sala);
+    });
   }
 
   /** Resposta para a botoeira: texto simples, QoS 1, NUNCA retida (secao 5, item 5). */

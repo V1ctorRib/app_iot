@@ -46,7 +46,18 @@ export const EVENTO: Record<string, { rotulo: string; icone: NomeIcone; cor: str
   encerrado_na_botoeira: { rotulo: 'Encerrado na botoeira', icone: 'power', cor: cores.suave },
   resposta_nao_enviada: { rotulo: 'Botoeira não foi avisada', icone: 'cloud-offline', cor: cores.perigo },
   reenvio_ignorado: { rotulo: 'Reenvio ignorado', icone: 'repeat', cor: cores.suave },
+  botoeira_desvinculada: { rotulo: 'Botoeira deixou de acompanhar', icone: 'unlink', cor: cores.aviso },
+  botoeira_revinculada: { rotulo: 'Botoeira voltou a acompanhar', icone: 'link', cor: cores.sucesso },
 };
+
+/** Por que a botoeira deixou de acompanhar o chamado (detalhe do evento botoeira_desvinculada). */
+export const MOTIVO_DESVINCULO: Record<string, string> = {
+  reinicio: 'a botoeira voltou à tela inicial (reinício ou cancelamento sem rede)',
+  pedido_novo: 'a sala fez outro pedido',
+};
+
+/** Selo para chamados que a botoeira nao acompanha mais (so enquanto o chamado esta aberto). */
+export const SELO_DESVINCULADO = { texto: 'Botoeira não acompanha mais', icone: 'unlink' as NomeIcone, cor: cores.aviso, fundo: cores.avisoFundo };
 export const ROTULO_EVENTO: Record<string, string> = Object.fromEntries(Object.entries(EVENTO).map(([k, v]) => [k, v.rotulo]));
 
 export function saudacao(d = new Date()) {

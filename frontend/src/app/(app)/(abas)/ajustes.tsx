@@ -25,7 +25,7 @@ export default function Ajustes() {
       id: 'teste', origemId: 'teste', sala: { codigo: 'teste', nome: 'Teste' }, pedido: emergencia ? 'emergencia' : 'limpeza',
       descricao: emergencia ? 'Teste do alarme de emergência' : 'Teste de notificação', prioridade: emergencia ? 'alta' : 'normal',
       status: 'aguardando', tentativas: 1, horaBotoeira: null, semRota: false, areas: [], recebidoEm: new Date().toISOString(),
-      assumidoPor: null, assumidoEm: null, concluidoEm: null, canceladoEm: null,
+      assumidoPor: null, assumidoEm: null, concluidoEm: null, canceladoEm: null, botoeiraDesvinculadaEm: null,
     });
     setPush('Notificação de teste enviada. Ela deve aparecer no topo da tela, com som e vibração.');
   }

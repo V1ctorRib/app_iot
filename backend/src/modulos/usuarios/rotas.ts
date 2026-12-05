@@ -6,6 +6,7 @@ import type { ServicoAutenticacao } from '../autenticacao/servico.js';
 import { gerarHashSenha, validarForcaSenha } from '../autenticacao/senhas.js';
 import type { HubTempoReal } from '../notificacoes/hub.js';
 import { buscarUsuario, definirAreas, listarUsuarios } from './repositorio.js';
+import { idDaRota } from '../../compartilhado/idDaRota.js';
 
 const perfil = z.enum(['agente', 'gestor', 'administrador']);
 const novoUsuario = z.object({
@@ -51,7 +52,7 @@ export function rotasUsuarios(app: FastifyInstance, db: Db, auth: ServicoAutenti
   });
 
   app.patch('/admin/usuarios/:id', admin, async (req) => {
-    const { id } = req.params as { id: string };
+    const id = idDaRota(req.params, 'Usuário não encontrado');
     const d = alteracao.parse(req.body);
     const atual = await buscarUsuario(db, id);
     if (!atual) throw naoEncontrado('Usuário não encontrado');

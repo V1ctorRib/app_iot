@@ -1,14 +1,30 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { criarApp } from './app/criarApp.js';
-import { carregarConfig } from './compartilhado/config.js';
+import { carregarConfig, riscosDaConfiguracao } from './compartilhado/config.js';
 import { criarPool } from './compartilhado/db.js';
 import { migrar } from './compartilhado/migrar.js';
 import { IntegracaoMqtt } from './integracoes/mqtt/cliente.js';
 import { gerarHashSenha } from './modulos/autenticacao/senhas.js';
 import { EnviadorDesligado, EnviadorExpo } from './modulos/notificacoes/push.js';
 
+// Rede de seguranca: uma promessa sem tratamento vira log, e nao derruba o backend inteiro
+// (WebSocket, MQTT e chamados em andamento). Cada caso encontrado deve ganhar o seu .catch.
+process.on('unhandledRejection', (motivo) => {
+  console.error('promessa rejeitada sem tratamento:', motivo instanceof Error ? motivo.stack : motivo);
+});
+
 const config = carregarConfig();
+
+// APP_ENV=local e a demonstracao: aceita a configuracao do .env.example, mas nao em silencio.
+// Quem copiar o exemplo para um servidor ve no log o que seria recusado no piloto.
+const riscos = config.APP_ENV === 'local' ? riscosDaConfiguracao(config) : [];
+if (riscos.length)
+  console.warn(
+    `ATENCAO: APP_ENV=local aceita ${riscos.length} configuracao(oes) insegura(s). ` +
+    `Use so para demonstracao; no piloto (APP_ENV=piloto) o backend nao sobe assim:\n` +
+    riscos.map((r) => `  - ${r}`).join('\n'),
+  );
 const db = criarPool(config.DATABASE_URL);
 
 await migrar(db, (m) => console.log(m));
@@ -21,7 +37,7 @@ if (config.ADMIN_EMAIL && config.ADMIN_SENHA) {
       `INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ($1, $2, $3, 'administrador')`,
       [config.ADMIN_NOME, config.ADMIN_EMAIL.toLowerCase(), await gerarHashSenha(config.ADMIN_SENHA)],
     );
-    console.log(`administrador criado: ${config.ADMIN_EMAIL} (troque a senha no primeiro acesso)`);
+    console.log('administrador inicial criado a partir de ADMIN_EMAIL (troque a senha no primeiro acesso)');
   }
 }
 
@@ -49,8 +65,10 @@ await app.http.listen({ port: config.PORTA, host: config.HOST });
 mqtt.conectar();
 
 // RF13: aviso de botoeira offline por tempo prolongado
+// e sala "aguardando" sem chamado no sistema (o chamado se perdeu no caminho)
 const monitor = setInterval(() => {
   app.botoeiras.avisarOfflineProlongado(config.BOTOEIRA_OFFLINE_MINUTOS).catch((e) => log.error(String(e)));
+  app.botoeiras.avisarAguardandoSemChamado(config.SALA_SEM_CHAMADO_MINUTOS).catch((e) => log.error(String(e)));
 }, 60_000);
 
 async function encerrar(sinal: string) {

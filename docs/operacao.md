@@ -4,7 +4,7 @@
 
 | Componente | Como roda | Porta |
 |---|---|---|
-| PostgreSQL | Docker (`infra/docker-compose.yml`) | 5432 |
+| PostgreSQL | Docker (`infra/docker-compose.yml`) | 5432 (ou `POSTGRES_PORTA`) |
 | Backend (API, WebSocket, app web em `/app`) | `npm run dev` ou `npm run build && npm start` em `backend/` | 3000 |
 | Broker MQTT | PoC: público `broker.hivemq.com`. Piloto: Mosquitto privado (`--profile broker`) | 1883 / 8883 |
 
@@ -12,11 +12,20 @@
 
 Copie `backend/.env.example` para `backend/.env`. Os campos mais importantes:
 
+- `APP_ENV`: `local` (padrão, notebook e demonstração), `piloto` ou `producao`. Fora do `local`, o backend **se recusa a subir** e lista o que está errado quando encontra:
+  - `JWT_SEGREDO` ou `ADMIN_SENHA` iguais aos do `.env.example`;
+  - `CORS_ORIGENS` com `*` ou com alguma origem que não comece com `https://`;
+  - `MQTT_URL` vazia, sem `mqtts://` ou apontando para um broker público (`broker.hivemq.com`, `test.mosquitto.org`, `broker.emqx.io`);
+  - autocadastro aberto (`CADASTRO_ABERTO` vazio ou `true`) sem `CADASTRO_DOMINIOS`.
+  No `local` o backend sobe assim mesmo (é a demonstração), mas escreve no log um aviso `ATENCAO: APP_ENV=local aceita N configuracao(oes) insegura(s)` com a mesma lista. Se esse aviso aparecer num servidor, falta `APP_ENV=piloto`.
+- `TRUST_PROXY`: só com proxy reverso (HTTPS) na frente da API. Informe o IP ou a faixa do proxy (ex.: `127.0.0.1` ou `10.0.0.0/8`). Vazio, o `X-Forwarded-For` é ignorado; ligado para qualquer origem, o IP poderia ser forjado para escapar do limite de login.
+
 - `JWT_SEGREDO`: valor aleatório longo. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 - `ADMIN_EMAIL` / `ADMIN_SENHA`: primeiro administrador, criado na primeira subida se não existir nenhum.
 - `MQTT_URL`, `MQTT_RAIZ`: broker e raiz de tópicos. Precisam ser **iguais** aos do firmware (`MQTT_BROKER` e `TOPICO_RAIZ`).
 - `PUSH_HABILITADO`: `true` envia push pelo Expo Push Service (precisa do APK configurado, veja [apk.md](apk.md)).
 - `BOTOEIRA_OFFLINE_MINUTOS`: minutos offline antes de avisar a gestão (RF13).
+- `SALA_SEM_CHAMADO_MINUTOS` (padrão 2): se a botoeira fica "aguardando" por mais que isso e o sistema não tem nenhum chamado da sala, a gestão é avisada (o chamado se perdeu no caminho; vá até a sala).
 
 O backend aplica as migrações do banco sozinho ao iniciar (`backend/migrations/*.sql`).
 
@@ -24,6 +33,8 @@ O backend aplica as migrações do banco sozinho ao iniciar (`backend/migrations
 
 ```bash
 docker compose -f infra/docker-compose.yml up -d     # banco
+# Porta 5432 ocupada por outro Postgres? Use outra e ajuste a DATABASE_URL:
+#   POSTGRES_PORTA=5433 docker compose -f infra/docker-compose.yml up -d
 cd backend && npm run dev                            # desenvolvimento (recarrega ao salvar)
 # ou, modo "produção":
 cd backend && npm run build && npm start
@@ -99,10 +110,13 @@ Copie os `.dump` para fora do notebook (pendrive, nuvem). Backup que só existe 
 | Banco corrompido ou notebook trocado | Suba o Docker, rode `./infra/restaurar.sh BACKUP --producao`, depois o backend |
 | Esqueceram a senha do admin | Outro administrador redefine em Cadastros. Se não houver nenhum: `docker compose -f infra/docker-compose.yml exec postgres psql -U botoeira -c "DELETE FROM usuarios WHERE perfil='administrador'"` e reinicie o backend (recria a partir de `ADMIN_EMAIL`/`ADMIN_SENHA`) |
 | Botoeira não muda de estado após "A caminho" | Veja `/saude` (mqtt), a raiz de tópicos e o painel **Botoeiras**. O detalhe do chamado avisa quando a botoeira não foi avisada |
+| Chamado com o selo "Botoeira não acompanha mais" | A botoeira reiniciou ou a sala fez outro pedido. O chamado continua valendo: vá até a sala ou confirme com ela, e conclua ou deixe a sala cancelar. "A caminho" e "Concluir" não aparecem na tela da botoeira |
+| Aviso "sala aguardando, mas o chamado não chegou" | A botoeira está esperando atendimento, mas o chamado não chegou ao sistema (backend ou broker fora do ar na hora do pedido). Vá até a sala |
 
 ## 8. Problemas comuns
 
 - **Celular não conecta:** confira o IP, o firewall (passo 3) e se o celular está no mesmo Wi-Fi. O app mostra "Sem conexão com o servidor (endereço)".
 - **Push não chega:** só funciona no APK (não no Expo Go nem na web) e depende do FCM configurado ([apk.md](apk.md)). Em Ajustes, "Verificar notificações" mostra o motivo.
-- **`npm test` falha com erro de conexão:** o PostgreSQL do Docker precisa estar rodando. O banco `botoeira_teste` é criado na primeira subida do container.
+- **`npm test` falha com erro de conexão:** o PostgreSQL do Docker precisa estar rodando. O banco `botoeira_teste` é criado na primeira subida do container. Com o banco em outra porta, informe `TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste`.
+- **`npm test` recusa o banco:** os testes apagam o banco antes de rodar e só aceitam um banco cujo nome termine em `_teste`. Confira a `TEST_DATABASE_URL`.
 - **OneDrive:** o projeto está numa pasta do OneDrive, e as pastas `node_modules` têm milhares de arquivos. Se a sincronização pesar, exclua `node_modules` da sincronização ou mova o projeto para fora do OneDrive.

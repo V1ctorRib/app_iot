@@ -11,7 +11,9 @@ export interface EventoTempoReal {
     | 'aviso.sem_rota'
     | 'aviso.botoeira_offline'
     | 'aviso.broker'
-    | 'aviso.novo_usuario';
+    | 'aviso.novo_usuario'
+    | 'aviso.botoeira_desvinculada'
+    | 'aviso.sala_sem_chamado';
   dados: unknown;
 }
 
