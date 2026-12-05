@@ -16,7 +16,7 @@ services:
       POSTGRES_PASSWORD: botoeira
       POSTGRES_DB: botoeira
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORTA:-5432}:5432"   # POSTGRES_PORTA=5433 se a 5432 ja estiver em uso
     volumes:
       - dados_postgres:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro

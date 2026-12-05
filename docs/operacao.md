@@ -4,7 +4,7 @@
 
 | Componente | Como roda | Porta |
 |---|---|---|
-| PostgreSQL | Docker (`infra/docker-compose.yml`) | 5432 |
+| PostgreSQL | Docker (`infra/docker-compose.yml`) | 5432 (ou `POSTGRES_PORTA`) |
 | Backend (API, WebSocket, app web em `/app`) | `npm run dev` ou `npm run build && npm start` em `backend/` | 3000 |
 | Broker MQTT | PoC: público `broker.hivemq.com`. Piloto: Mosquitto privado (`--profile broker`) | 1883 / 8883 |
 
@@ -24,6 +24,8 @@ O backend aplica as migrações do banco sozinho ao iniciar (`backend/migrations
 
 ```bash
 docker compose -f infra/docker-compose.yml up -d     # banco
+# Porta 5432 ocupada por outro Postgres? Use outra e ajuste a DATABASE_URL:
+#   POSTGRES_PORTA=5433 docker compose -f infra/docker-compose.yml up -d
 cd backend && npm run dev                            # desenvolvimento (recarrega ao salvar)
 # ou, modo "produção":
 cd backend && npm run build && npm start
@@ -104,5 +106,6 @@ Copie os `.dump` para fora do notebook (pendrive, nuvem). Backup que só existe 
 
 - **Celular não conecta:** confira o IP, o firewall (passo 3) e se o celular está no mesmo Wi-Fi. O app mostra "Sem conexão com o servidor (endereço)".
 - **Push não chega:** só funciona no APK (não no Expo Go nem na web) e depende do FCM configurado ([apk.md](apk.md)). Em Ajustes, "Verificar notificações" mostra o motivo.
-- **`npm test` falha com erro de conexão:** o PostgreSQL do Docker precisa estar rodando. O banco `botoeira_teste` é criado na primeira subida do container.
+- **`npm test` falha com erro de conexão:** o PostgreSQL do Docker precisa estar rodando. O banco `botoeira_teste` é criado na primeira subida do container. Com o banco em outra porta, informe `TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste`.
+- **`npm test` recusa o banco:** os testes apagam o banco antes de rodar e só aceitam um banco cujo nome termine em `_teste`. Confira a `TEST_DATABASE_URL`.
 - **OneDrive:** o projeto está numa pasta do OneDrive, e as pastas `node_modules` têm milhares de arquivos. Se a sincronização pesar, exclua `node_modules` da sincronização ou mova o projeto para fora do OneDrive.

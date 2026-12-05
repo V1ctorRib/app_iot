@@ -9,6 +9,23 @@ import type { EnviadorPush, MensagemPush } from '../src/modulos/notificacoes/pus
 export const URL_TESTE =
   process.env.TEST_DATABASE_URL ?? 'postgres://botoeira:botoeira@localhost:5432/botoeira_teste';
 
+/**
+ * Os testes apagam o banco inteiro (DROP SCHEMA). So aceitam um banco cujo nome termina em
+ * "_teste", para que uma TEST_DATABASE_URL errada nunca apague o banco de desenvolvimento.
+ */
+export function garantirBancoDeTeste(url: string): void {
+  let nome: string;
+  try {
+    nome = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
+  } catch {
+    throw new Error('TEST_DATABASE_URL invalida.');
+  }
+  if (!nome.endsWith('_teste'))
+    throw new Error(
+      `Os testes apagam o banco inteiro e so rodam num banco terminado em "_teste" (recebido: "${nome || '(vazio)'}"). Confira a TEST_DATABASE_URL.`,
+    );
+}
+
 export class PublicadorFalso implements PublicadorBotoeira {
   respostas: { sala: string; status: string }[] = [];
   online = true;
@@ -41,6 +58,7 @@ export interface Ambiente {
 const SENHA = 'SenhaForte@123';
 
 export async function criarAmbiente(): Promise<Ambiente> {
+  garantirBancoDeTeste(URL_TESTE);
   const db = criarPool(URL_TESTE);
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrar(db);
