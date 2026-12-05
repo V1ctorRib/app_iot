@@ -1,0 +1,65 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { criarApp } from './app/criarApp.js';
+import { carregarConfig } from './compartilhado/config.js';
+import { criarPool } from './compartilhado/db.js';
+import { migrar } from './compartilhado/migrar.js';
+import { IntegracaoMqtt } from './integracoes/mqtt/cliente.js';
+import { gerarHashSenha } from './modulos/autenticacao/senhas.js';
+import { EnviadorDesligado, EnviadorExpo } from './modulos/notificacoes/push.js';
+
+const config = carregarConfig();
+const db = criarPool(config.DATABASE_URL);
+
+await migrar(db, (m) => console.log(m));
+
+// Primeiro administrador (so se ainda nao existe nenhum)
+if (config.ADMIN_EMAIL && config.ADMIN_SENHA) {
+  const { rowCount } = await db.query(`SELECT 1 FROM usuarios WHERE perfil = 'administrador' LIMIT 1`);
+  if (!rowCount) {
+    await db.query(
+      `INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ($1, $2, $3, 'administrador')`,
+      [config.ADMIN_NOME, config.ADMIN_EMAIL.toLowerCase(), await gerarHashSenha(config.ADMIN_SENHA)],
+    );
+    console.log(`administrador criado: ${config.ADMIN_EMAIL} (troque a senha no primeiro acesso)`);
+  }
+}
+
+let mqtt: IntegracaoMqtt | undefined;
+const app = await criarApp({
+  config,
+  db,
+  enviadorPush: config.PUSH_HABILITADO === false ? new EnviadorDesligado() : new EnviadorExpo(config.EXPO_ACCESS_TOKEN),
+  publicador: () => mqtt!,
+  mqttConectado: () => mqtt?.conectado ?? false,
+  // build web do app: npm run build:web (na pasta frontend)
+  pastaWeb: config.WEB_DIR
+    ? resolve(config.WEB_DIR)
+    : resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'frontend', 'dist'),
+});
+
+const log = {
+  info: (m: string) => app.http.log.info(m),
+  warn: (m: string) => app.http.log.warn(m),
+  error: (m: string) => app.http.log.error(m),
+};
+mqtt = new IntegracaoMqtt(config, app.chamados, app.botoeiras, app.hub, log);
+
+await app.http.listen({ port: config.PORTA, host: config.HOST });
+mqtt.conectar();
+
+// RF13: aviso de botoeira offline por tempo prolongado
+const monitor = setInterval(() => {
+  app.botoeiras.avisarOfflineProlongado(config.BOTOEIRA_OFFLINE_MINUTOS).catch((e) => log.error(String(e)));
+}, 60_000);
+
+async function encerrar(sinal: string) {
+  log.info(`recebido ${sinal}, encerrando...`);
+  clearInterval(monitor);
+  await mqtt?.encerrar().catch(() => undefined);
+  await app.http.close();
+  await db.end();
+  process.exit(0);
+}
+process.on('SIGINT', () => void encerrar('SIGINT'));
+process.on('SIGTERM', () => void encerrar('SIGTERM'));

@@ -1,0 +1,132 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
+import fastifyJwt from '@fastify/jwt';
+import websocket from '@fastify/websocket';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { ZodError } from 'zod';
+import type { Config } from '../compartilhado/config.js';
+import type { Db } from '../compartilhado/db.js';
+import { ErroHttp } from '../compartilhado/erros.js';
+import { registrarAutenticacao } from '../modulos/autenticacao/plugin.js';
+import { rotasAutenticacao } from '../modulos/autenticacao/rotas.js';
+import { ServicoAutenticacao } from '../modulos/autenticacao/servico.js';
+import { rotasAreas } from '../modulos/areas/rotas.js';
+import { rotasRelatorios } from '../modulos/chamados/relatorios.js';
+import { rotasChamados } from '../modulos/chamados/rotas.js';
+import { ServicoChamados, type PublicadorBotoeira } from '../modulos/chamados/servico.js';
+import { HubTempoReal } from '../modulos/notificacoes/hub.js';
+import { type EnviadorPush, ServicoPush } from '../modulos/notificacoes/push.js';
+import { rotasTempoReal } from '../modulos/notificacoes/rotas.js';
+import { rotasSalas } from '../modulos/salas/rotas.js';
+import { ServicoBotoeiras } from '../modulos/salas/servico.js';
+import { rotasUsuarios } from '../modulos/usuarios/rotas.js';
+
+export interface DependenciasApp {
+  config: Pick<Config, 'JWT_SEGREDO' | 'ACESSO_MINUTOS' | 'RENOVACAO_DIAS' | 'CORS_ORIGENS'>
+    & Partial<Pick<Config, 'CADASTRO_ABERTO' | 'CADASTRO_DOMINIOS'>>;
+  db: Db;
+  enviadorPush: EnviadorPush;
+  /** Quem avisa a botoeira (MQTT). Resolvido tarde para quebrar a dependencia circular. */
+  publicador: () => PublicadorBotoeira;
+  /** Estado do MQTT para o /saude */
+  mqttConectado?: () => boolean;
+  /** Pasta com o build web do app (frontend/dist). Opcional. */
+  pastaWeb?: string;
+  logger?: boolean;
+}
+
+export interface App {
+  http: FastifyInstance;
+  hub: HubTempoReal;
+  chamados: ServicoChamados;
+  botoeiras: ServicoBotoeiras;
+  auth: ServicoAutenticacao;
+}
+
+/** Monta o servidor (raiz de composicao). Usado pelo main.ts e pelos testes. */
+export async function criarApp(d: DependenciasApp): Promise<App> {
+  const http = Fastify({
+    logger: d.logger === false ? false : {
+      level: 'info',
+      // nunca registrar o token do WebSocket (vai na query string)
+      serializers: { req: (r) => ({ method: r.method, url: r.url.split('?')[0] }) },
+    },
+    trustProxy: true,
+  });
+
+  await http.register(cors, {
+    origin: d.config.CORS_ORIGENS === '*' ? true : d.config.CORS_ORIGENS.split(',').map((s) => s.trim()),
+  });
+  await http.register(fastifyJwt, {
+    secret: d.config.JWT_SEGREDO,
+    sign: { expiresIn: `${d.config.ACESSO_MINUTOS}m` },
+  });
+  await http.register(websocket);
+
+  http.setErrorHandler((erro, req, rep) => {
+    if (erro instanceof ErroHttp)
+      return rep.code(erro.status).send({ codigo: erro.codigo, mensagem: erro.message, ...erro.extra });
+    if (erro instanceof ZodError)
+      return rep.code(400).send({
+        codigo: 'invalido',
+        mensagem: erro.issues[0]?.message ?? 'Dados inválidos',
+        campos: erro.issues.map((i) => ({ campo: i.path.join('.'), mensagem: i.message })),
+      });
+    const status = (erro as { statusCode?: number }).statusCode;
+    if (status && status < 500)
+      return rep.code(status).send({ codigo: 'requisicao_invalida', mensagem: (erro as Error).message });
+    req.log.error(erro);
+    return rep.code(500).send({ codigo: 'erro_interno', mensagem: 'Erro interno. Tente novamente.' });
+  });
+
+  const log = {
+    info: (m: string) => http.log.info(m),
+    warn: (m: string) => http.log.warn(m),
+    error: (m: string) => http.log.error(m),
+  };
+
+  const hub = new HubTempoReal();
+  const push = new ServicoPush(d.db, d.enviadorPush);
+  const auth = new ServicoAutenticacao(d.db, (p) => http.jwt.sign(p), d.config.ACESSO_MINUTOS, d.config.RENOVACAO_DIAS);
+  const botoeiras = new ServicoBotoeiras(d.db, hub, push);
+  const chamados = new ServicoChamados(
+    d.db, hub, push,
+    { responder: (sala, status) => d.publicador().responder(sala, status) },
+    log,
+  );
+
+  registrarAutenticacao(http, d.db);
+  rotasAutenticacao(http, d.db, auth, hub, push, {
+    cadastroAberto: d.config.CADASTRO_ABERTO !== false,
+    dominiosPermitidos: (d.config.CADASTRO_DOMINIOS ?? '').split(',').map((x) => x.trim().toLowerCase().replace(/^@/, '')).filter(Boolean),
+  });
+  rotasChamados(http, chamados);
+  rotasRelatorios(http, d.db);
+  rotasUsuarios(http, d.db, auth, hub);
+  rotasAreas(http, d.db);
+  rotasSalas(http, d.db, botoeiras);
+  rotasTempoReal(http, d.db, hub);
+
+  // App web (build do frontend) servido em /app, na mesma origem da API
+  if (d.pastaWeb && existsSync(join(d.pastaWeb, 'index.html'))) {
+    await http.register(fastifyStatic, { root: d.pastaWeb, prefix: '/app/', wildcard: true, index: 'index.html' });
+    http.get('/', (_req, rep) => rep.redirect('/app/'));
+    http.get('/app', (_req, rep) => rep.redirect('/app/'));
+    // SPA: rotas do app (ex.: /app/fila) devolvem o index.html
+    http.setNotFoundHandler((req, rep) => {
+      if (req.method === 'GET' && req.url.startsWith('/app/')) return rep.sendFile('index.html');
+      return rep.code(404).send({ codigo: 'nao_encontrado', mensagem: 'Rota não encontrada' });
+    });
+  }
+
+  // Operabilidade: endpoint de saude (banco + broker)
+  http.get('/saude', async (_req, rep) => {
+    const banco = await d.db.query('SELECT 1').then(() => true, () => false);
+    const mqtt = d.mqttConectado?.() ?? false;
+    return rep.code(banco ? 200 : 503).send({ ok: banco && mqtt, banco, mqtt, conexoesTempoReal: hub.total });
+  });
+
+  return { http, hub, chamados, botoeiras, auth };
+}
