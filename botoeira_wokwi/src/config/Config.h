@@ -35,10 +35,20 @@ constexpr uint32_t REPETE_INICIO_MS    = 500;    // segurar CIMA/BAIXO rola a li
 constexpr uint32_t REPETE_INTERVALO_MS = 180;
 constexpr uint32_t ANTI_SPAM_MS        = 2000;
 constexpr uint32_t TEMPO_REENVIO_MS    = 30000;  // reenvia se ninguem responder
-constexpr uint8_t  MAX_TENTATIVAS      = 3;
+constexpr uint8_t  MAX_TENTATIVAS      = 3;      // reenvios rapidos; depois, "Sem resposta... aguarde"
+// Depois das tentativas rapidas, continua reenviando com intervalo maior, sem limite, ate alguem
+// responder ou a sala cancelar: o chamado nunca se perde se o servidor estiver fora do ar (D3).
+constexpr uint32_t TEMPO_REENVIO_LONGO_MS = 120000;
+constexpr uint8_t  TENTATIVAS_TETO     = 99;     // o numero da tentativa para de subir aqui
 constexpr uint32_t TEMPO_ATENDIDO_MS   = 8000;
 constexpr uint32_t TEMPO_MSG_MS        = 1500;
 constexpr uint32_t INATIVIDADE_MS      = 30000;  // volta ao menu inicial
+
+// ======================= DEPURACAO =======================================
+// Segurar CIMA e BAIXO juntos por TEMPO_REINICIO_MS reinicia a placa (ESP.restart()), para testar
+// no Wokwi que o chamado volta da flash. Desligue (0) na botoeira do piloto.
+#define REINICIO_DEPURACAO 1
+constexpr uint32_t TEMPO_REINICIO_MS   = 5000;
 
 // ======================= INTERFACE =======================================
 constexpr uint8_t  LINHAS_MENU         = 6;      // opcoes visiveis por vez (tela em pe)

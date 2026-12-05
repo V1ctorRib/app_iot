@@ -15,7 +15,7 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]')
 
 # Includes de plataforma/biblioteca proibidos dentro do nucleo (dominio/aplicacao).
-PLATAFORMA = ("Arduino.h", "WiFi", "PubSubClient", "Adafruit", "Wire.h", "SPI.h", "Fonts/")
+PLATAFORMA = ("Arduino.h", "WiFi", "PubSubClient", "Adafruit", "Wire.h", "SPI.h", "Fonts/", "Preferences", "nvs")
 
 # modulo -> modulos de src/ que ele PODE incluir (alem dele mesmo)
 PERMITIDO = {

@@ -14,11 +14,25 @@ ContextoTela MenuController::contexto() const {
 void MenuController::desenhar() {
   if (relogio_.agoraMs() < msgAte_) return;     // mensagem temporaria na tela
   ContextoTela c = contexto();
-  if (tela_ == TELA_MENU) view_.desenharMenu(c);
-  else                    view_.desenharStatus(c);
+  if (tela_ == TELA_MENU)                            view_.desenharMenu(c);
+  else if (tela_ == TELA_CONFIRMA && pedidoConfirmar_) view_.desenharConfirmacao(c, *pedidoConfirmar_, cursorConfirma_, false);
+  else                                               view_.desenharStatus(c);
 }
 
-void MenuController::iniciar() { desenhar(); }
+void MenuController::voltarAoMenu() {
+  tela_ = TELA_MENU;
+  pedidoConfirmar_ = nullptr;
+  nav_.reiniciar();
+}
+
+// Primeiro desenho. Se um chamado voltou da flash (reinicio), a sala ve o andamento dele.
+void MenuController::iniciar() {
+  if (chamados_.ativo()) {
+    tela_ = TELA_STATUS;
+    cursorStatus_ = 1;
+  }
+  desenhar();
+}
 
 // ======================= NAVEGACAO =======================================
 void MenuController::aoMover(int8_t dir) {
@@ -37,6 +51,9 @@ void MenuController::aoMover(int8_t dir) {
     } else {
       view_.desenharListaMenu(c);
     }
+  } else if (tela_ == TELA_CONFIRMA) {
+    cursorConfirma_ = 1 - cursorConfirma_;
+    if (pedidoConfirmar_) view_.desenharConfirmacao(contexto(), *pedidoConfirmar_, cursorConfirma_, true);
   } else if (chamados_.estado() != ATENDIDO) {
     cursorStatus_ = 1 - cursorStatus_;
     view_.desenharBotoesStatus(contexto());
@@ -51,11 +68,22 @@ void MenuController::aoSelecionar() {
 
   if (tela_ == TELA_STATUS) {
     if (chamados_.estado() == ATENDIDO || cursorStatus_ == 1) {
-      tela_ = TELA_MENU;
-      nav_.reiniciar();
+      voltarAoMenu();
       desenhar();
     } else {
       chamados_.cancelar();
+    }
+    return;
+  }
+
+  if (tela_ == TELA_CONFIRMA) {
+    const Item* novo = pedidoConfirmar_;
+    pedidoConfirmar_ = nullptr;
+    if (cursorConfirma_ == 1 && novo && chamados_.ativo()) {
+      chamados_.substituir(*novo);          // cancela o atual e abre o novo (D5)
+    } else {
+      tela_ = TELA_MENU;                     // "Nao": continua no menu onde estava
+      desenhar();
     }
     return;
   }
@@ -76,7 +104,15 @@ void MenuController::aoSelecionar() {
       desenhar();
       break;
     case PEDIDO:
-      chamados_.iniciar(it);
+      // Com outro pedido em andamento, pergunta antes de trocar (D5). A emergencia nao pergunta.
+      if (chamados_.ativo() && chamados_.pedidoAtual() != &it && !ehPrioridadeAlta(it)) {
+        pedidoConfirmar_ = &it;
+        cursorConfirma_ = 0;
+        tela_ = TELA_CONFIRMA;
+        desenhar();
+      } else {
+        chamados_.iniciar(it);
+      }
       break;
   }
 }
@@ -84,11 +120,11 @@ void MenuController::aoSelecionar() {
 void MenuController::atualizar() {
   uint32_t agora = relogio_.agoraMs();
 
-  // Inatividade no menu: volta para o inicio
-  if (tela_ == TELA_MENU && (nav_.menuAtual != MENU_PRINCIPAL || nav_.cursor != 0) &&
-      agora - ultimaAtividade_ > INATIVIDADE_MS) {
-    tela_ = TELA_MENU;
-    nav_.reiniciar();
+  // Inatividade no menu ou na pergunta de troca: volta para o inicio (sem trocar nada)
+  bool foraDoInicio = tela_ == TELA_CONFIRMA ||
+                      (tela_ == TELA_MENU && (nav_.menuAtual != MENU_PRINCIPAL || nav_.cursor != 0));
+  if (foraDoInicio && agora - ultimaAtividade_ > INATIVIDADE_MS) {
+    voltarAoMenu();
     desenhar();
   }
 
@@ -124,11 +160,13 @@ void MenuController::aoMensagem(const char* linha1, const char* linha2) {
 
 void MenuController::aoMostrarStatus(bool reiniciarCursor) {
   tela_ = TELA_STATUS;
+  pedidoConfirmar_ = nullptr;
   if (reiniciarCursor) cursorStatus_ = 1;
 }
 
 void MenuController::aoPrepararEnvio() {
   tela_ = TELA_STATUS;
+  pedidoConfirmar_ = nullptr;
   cursorStatus_ = 1;
   msgAte_ = relogio_.agoraMs() + 60000;     // segura o desenho ate o fim do envio
 }
@@ -142,9 +180,6 @@ void MenuController::aoEnvioConcluido(bool pendente, bool urgente) {
   }
 }
 
-void MenuController::aoVoltarMenuInicial() {
-  tela_ = TELA_MENU;
-  nav_.reiniciar();
-}
+void MenuController::aoVoltarMenuInicial() { voltarAoMenu(); }
 
 void MenuController::aoLiberarMensagem() { msgAte_ = 0; }

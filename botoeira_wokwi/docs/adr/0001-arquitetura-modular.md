@@ -50,6 +50,7 @@ docs/legado/               versão monolítica original (referência, não compi
 | Trocar MQTT por outro protocolo/broker | novo adaptador de `IMensageria` em `adaptadores/rede/` |
 | Trocar display (ex.: OLED) | novo adaptador de `ITela` em `adaptadores/saida/` |
 | Outra sala, pinos, tempos, rede | `config/Config.h` |
+| Onde o chamado fica guardado entre reinícios | novo adaptador de `IPersistencia` em `adaptadores/armazenamento/` |
 
 ## Alternativas consideradas
 
@@ -71,6 +72,20 @@ docs/legado/               versão monolítica original (referência, não compi
 
 **Riscos e mitigação**
 - Erosão da arquitetura com o tempo → `python tools/verificar_arquitetura.py` (fitness function) deve rodar no CI/pre-commit e falha se `dominio`/`aplicacao` incluírem plataforma ou se a direção das dependências for violada.
+
+## Nota (Fase 2): memória que sobrevive ao reinício
+
+Para o chamado não se perder numa queda de energia, entrou a porta `IPersistencia`, com o
+adaptador `PersistenciaNvs` (NVS do ESP32, via `Preferences`). Segue a mesma regra das outras
+portas: o `ChamadoService` decide **o que** guardar e **quando** (chamado ativo, cancelamento
+pendente e contador de ids), e o adaptador só grava. Os blocos gravados levam `VERSAO_MEMORIA`:
+mudou o formato, sobe a versão, e a gravação antiga é descartada ao ligar. `Preferences` e `nvs` entraram na lista de plataforma do
+`verificar_arquitetura.py`, então `dominio` e `aplicacao` não podem incluí-los. Os testes nativos
+usam uma `FakePersistencia` (`test/fakes/PortasFalsas.h`) e simulam o reinício criando um
+`ChamadoService` novo sobre a mesma memória falsa.
+
+A NVS distribui as gravações pela flash. No pior caso (reenvio a cada 2 min sem resposta), são
+cerca de 720 gravações por dia, bem dentro do que a NVS suporta.
 
 ## Evolução prevista (não implementar ainda — YAGNI)
 

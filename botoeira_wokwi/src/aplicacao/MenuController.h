@@ -31,12 +31,13 @@ class MenuController : public IChamadoEventos {
   void aoLiberarMensagem() override;
 
   // --- consultas (testes/diagnostico) ---
-  enum Tela : uint8_t { TELA_MENU, TELA_STATUS };
+  enum Tela : uint8_t { TELA_MENU, TELA_STATUS, TELA_CONFIRMA };
   Tela             tela() const { return tela_; }
   const Navegacao& navegacao() const { return nav_; }
 
  private:
   void desenhar();
+  void voltarAoMenu();
   ContextoTela contexto() const;
 
   ChamadoService& chamados_;
@@ -48,6 +49,8 @@ class MenuController : public IChamadoEventos {
   Navegacao nav_;
   Tela      tela_            = TELA_MENU;
   uint8_t   cursorStatus_    = 1;       // 0 = Cancelar, 1 = Menu
+  uint8_t   cursorConfirma_  = 0;       // 0 = Nao, 1 = Sim (comeca no Nao: trocar exige escolha)
+  const Item* pedidoConfirmar_ = nullptr;   // pedido novo esperando a sala confirmar a troca
   uint32_t  msgAte_          = 0;       // enquanto agora < msgAte_, nao redesenha
   uint32_t  ultimaAtividade_ = 0;
   bool      mostrandoMsg_    = false;

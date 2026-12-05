@@ -22,6 +22,7 @@
 #include "aplicacao/ChamadoService.h"
 #include "aplicacao/MenuController.h"
 
+#include "adaptadores/armazenamento/PersistenciaNvs.h"
 #include "adaptadores/entrada/Botao.h"
 #include "adaptadores/rede/Rede.h"
 #include "adaptadores/rede/RelogioNtp.h"
@@ -38,9 +39,10 @@ TelaTft    tela(rede);
 Botao      botaoCima(PIN_BTN_CIMA, true);
 Botao      botaoBaixo(PIN_BTN_BAIXO, true);
 Botao      botaoOk(PIN_BTN_OK, false);
+PersistenciaNvs memoria;
 
 // ---- aplicacao ----
-ChamadoService chamados(rede, relogio, buzzer);
+ChamadoService chamados(rede, relogio, buzzer, memoria);
 MenuController menu(chamados, tela, buzzer, relogio, rede);
 
 void setup() {
@@ -59,18 +61,47 @@ void setup() {
   // liga os modulos (quem avisa quem)
   chamados.definirEventos(&menu);
   rede.definirEventos(&chamados);
+
+  // retoma o chamado salvo na flash ANTES de conectar: ao conectar, o "aguardando" e reenviado
+  memoria.iniciar();
+  chamados.restaurar();
   rede.iniciar();
 
   delay(1200);
   menu.iniciar();
 }
 
+#if REINICIO_DEPURACAO
+// Depuracao: CIMA + BAIXO seguros juntos por TEMPO_REINICIO_MS reiniciam a placa, para conferir que
+// o chamado volta da flash (no Wokwi nao ha botao de reset). Le os pinos direto (INPUT_PULLUP).
+// Devolve true enquanto os dois estao apertados: nesse tempo o menu nao navega (o gesto nao pode
+// deixar o cursor em "Cancelar" ou "Sim" se a pessoa soltar antes dos 5 s).
+static bool verificarReinicioDepuracao() {
+  static uint32_t desde = 0;
+  bool juntos = digitalRead(PIN_BTN_CIMA) == LOW && digitalRead(PIN_BTN_BAIXO) == LOW;
+  if (!juntos) { desde = 0; return false; }
+  if (!desde) desde = millis();
+  if (millis() - desde > TEMPO_REINICIO_MS) {
+    LOG("[DEPURACAO] Reiniciando a placa (CIMA + BAIXO)...");
+    Serial.flush();
+    ESP.restart();
+  }
+  return true;
+}
+#endif
+
 void loop() {
+  bool gestoReinicio = false;
+#if REINICIO_DEPURACAO
+  gestoReinicio = verificarReinicioDepuracao();
+#endif
   rede.atualizar();
   relogio.atualizar();
 
-  if (botaoCima.foiPressionado())  menu.aoMover(-1);
-  if (botaoBaixo.foiPressionado()) menu.aoMover(+1);
+  // Le os botoes sempre (o debounce e a repeticao dependem disso), mas ignora durante o gesto
+  bool cima = botaoCima.foiPressionado(), baixo = botaoBaixo.foiPressionado();
+  if (cima && !gestoReinicio)  menu.aoMover(-1);
+  if (baixo && !gestoReinicio) menu.aoMover(+1);
   if (botaoOk.foiPressionado())    menu.aoSelecionar();
 
   chamados.atualizar();

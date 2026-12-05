@@ -26,5 +26,8 @@ struct Menu {
 extern const Menu MENUS[];
 extern const Item ITEM_VER_CHAMADO;
 
+// Pedido pelo codigo (ex.: "limpeza"), para retomar o chamado salvo na flash. nullptr se nao existe.
+const Item* buscarPedido(const char* codigo);
+
 inline bool ehPrioridadeAlta(const Item& it) { return strcmp(it.prioridade, "alta") == 0; }
 inline bool ehSubmenuEmergencia(const Item& it) { return it.tipo == SUBMENU && it.destino == MENU_EMERG; }
