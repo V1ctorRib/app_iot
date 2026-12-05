@@ -1,0 +1,45 @@
+# Infra local da Botoeira Inteligente (PoC no notebook).
+#
+#   docker compose -f infra/docker-compose.yml up -d                 -> so o PostgreSQL
+#   docker compose -f infra/docker-compose.yml --profile broker up -d -> PostgreSQL + Mosquitto privado
+#
+# O broker privado e opcional no PoC (a botoeira do Wokwi usa o broker publico).
+# Ele e obrigatorio no piloto (mudancas F1/F2 do firmware). Veja docs/operacao.md.
+name: botoeira
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: botoeira
+      POSTGRES_PASSWORD: botoeira
+      POSTGRES_DB: botoeira
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U botoeira -d botoeira"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    profiles: ["broker"]
+    ports:
+      - "1883:1883"   # sem TLS, so para teste local
+      - "8883:8883"   # TLS (precisa de certs/ - veja mosquitto/gerar-certificados.sh)
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ./mosquitto/certs:/mosquitto/certs:ro
+      - dados_mosquitto:/mosquitto/data
+
+volumes:
+  dados_postgres:
+  dados_mosquitto:
