@@ -39,3 +39,13 @@ const Menu MENUS[] = {
 };
 
 const Item ITEM_VER_CHAMADO = {"* Ver meu chamado", VER_CHAMADO, 0, "", "", ""};
+
+const Item* buscarPedido(const char* codigo) {
+  if (!codigo || !codigo[0]) return nullptr;
+  for (uint8_t m = 0; m < sizeof(MENUS) / sizeof(Menu); m++)
+    for (uint8_t i = 0; i < MENUS[m].n; i++) {
+      const Item& it = MENUS[m].itens[i];
+      if (it.tipo == PEDIDO && strcmp(it.codigo, codigo) == 0) return &it;
+    }
+  return nullptr;
+}

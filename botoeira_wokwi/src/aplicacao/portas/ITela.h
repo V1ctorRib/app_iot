@@ -25,6 +25,9 @@ class ITela {
   virtual void desenharLinhaMenu(const ContextoTela& c, uint8_t linha) = 0;
   virtual void desenharStatus(const ContextoTela& c) = 0;
   virtual void desenharBotoesStatus(const ContextoTela& c) = 0;
+  // Pergunta antes de trocar o pedido em andamento (c.pedido) pelo novo. cursor: 0 = Nao, 1 = Sim.
+  // soBotoes = true redesenha so os botoes (a sala so moveu a selecao).
+  virtual void desenharConfirmacao(const ContextoTela& c, const Item& novo, uint8_t cursor, bool soBotoes) = 0;
   virtual void mensagem(const char* linha1, const char* linha2) = 0;
   virtual void atualizarIconeRede() = 0;
 };

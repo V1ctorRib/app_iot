@@ -4,13 +4,28 @@
 #include "config/Config.h"
 #include "config/Log.h"
 
-ChamadoService::ChamadoService(IMensageria& mensageria, IRelogio& relogio, ISom& som)
-    : mensageria_(mensageria), relogio_(relogio), som_(som) {}
+ChamadoService::ChamadoService(IMensageria& mensageria, IRelogio& relogio, ISom& som, IPersistencia& memoria)
+    : mensageria_(mensageria), relogio_(relogio), som_(som), memoria_(memoria) {}
+
+// Grava o chamado ativo na flash; sem chamado ativo, apaga o que estiver gravado.
+void ChamadoService::salvar() {
+  if (!ativo() || !pedido_) {
+    memoria_.apagarChamado();
+    return;
+  }
+  ChamadoSalvo c = {};
+  strncpy(c.codigo, pedido_->codigo, sizeof(c.codigo) - 1);
+  strncpy(c.id, id_, sizeof(c.id) - 1);
+  c.tentativas = tentativas_;
+  c.estado = estado_;
+  memoria_.salvarChamado(c);
+}
 
 void ChamadoService::mudarEstado(Estado novo) {
   bool estavaAtivo = chamadoAtivo(estado_);
   estado_ = novo;
   LOG("[ESTADO] %s", nomeEstado(estado_));
+  if (chamadoAtivo(novo) || estavaAtivo) salvar();
   mensageria_.publicarEstado(nomeEstado(estado_));
   eventos_->aoMudarEstado(estavaAtivo);
 }
@@ -25,7 +40,7 @@ void ChamadoService::enviar() {
   }
 
   const Item& p = *pedido_;
-  tentativas_++;
+  if (tentativas_ < TENTATIVAS_TETO) tentativas_++;
   char hora[12];
   relogio_.hora(hora, sizeof(hora));
   bool urgente = ehPrioridadeAlta(p);
@@ -34,9 +49,33 @@ void ChamadoService::enviar() {
   bool ok = mensageria_.publicarChamado(d);
   envioPendente_ = !ok;
   ultimoEnvio_ = relogio_.agoraMs();
+  salvar();
 
   if (ok) som_.bipe(urgente ? 2000 : 1500, urgente ? 400 : 120);
   eventos_->aoRedesenhar();
+}
+
+void ChamadoService::restaurar() {
+  contador_ = memoria_.lerContador();
+  ChamadoSalvo c;
+  if (!memoria_.lerChamado(c)) return;
+
+  const Item* p = buscarPedido(c.codigo);
+  Estado e = (Estado)c.estado;
+  if (!p || !chamadoAtivo(e) || !c.id[0]) {   // gravacao invalida ou de outra versao do menu
+    memoria_.apagarChamado();
+    return;
+  }
+  pedido_ = p;
+  strncpy(id_, c.id, sizeof(id_) - 1);
+  id_[sizeof(id_) - 1] = '\0';
+  tentativas_ = c.tentativas;
+  estado_ = e;
+  // "Aguardando": ninguem respondeu ainda, entao reenvia (mesmo id) quando o broker conectar.
+  // "A caminho": a equipe ja vem; so espera o "concluido".
+  envioPendente_ = (e == AGUARDANDO);
+  restaurado_ = envioPendente_;
+  LOG("[FLASH] Chamado retomado: %s (%s, %u envio(s))", id_, nomeEstado(e), (unsigned)tentativas_);
 }
 
 void ChamadoService::iniciar(const Item& pedido) {
@@ -47,37 +86,62 @@ void ChamadoService::iniciar(const Item& pedido) {
     eventos_->aoMensagem("  Aguarde um pouco", "  e tente de novo");
     return;
   }
-  if (pedido_ == &pedido && ativo() && tentativas_ < MAX_TENTATIVAS && !urgente) {
+  // O mesmo pedido ja em andamento nao vira outro chamado: a botoeira continua reenviando sozinha.
+  if (pedido_ == &pedido && ativo() && !urgente) {
     eventos_->aoMensagem("  Pedido ja enviado", "  Aguarde a equipe");
     som_.bipe(800, 80);
     eventos_->aoMostrarStatus(true);
     return;
   }
+  comecar(pedido, agora);
+}
 
+// A sala confirmou na tela que quer trocar o pedido atual (D5): cancela o atual no servidor e
+// abre o novo. Sem anti-spam, porque a pergunta ja evitou o toque por engano.
+void ChamadoService::substituir(const Item& pedido) {
+  if (ativo()) {
+    LOG("\n[MENU] Pedido trocado pela sala: %s -> %s", pedido_ ? pedido_->descricao : "?", pedido.descricao);
+    publicarCancelamento();
+  }
+  comecar(pedido, relogio_.agoraMs());
+}
+
+void ChamadoService::comecar(const Item& pedido, uint32_t agora) {
   ultimoAcionamento_ = agora;
   contador_++;
+  memoria_.salvarContador(contador_);   // o id nunca repete o de um chamado antigo, mesmo apos reiniciar
   pedido_ = &pedido;
   snprintf(id_, sizeof(id_), "%s-%lu-%lu", SALA_ID,
            (unsigned long)contador_, (unsigned long)(agora / 1000));
   tentativas_ = 0;
   envioPendente_ = false;
+  restaurado_ = false;
   LOG("\n[MENU] Pedido selecionado: %s", pedido.descricao);
 
   eventos_->aoPrepararEnvio();
   mudarEstado(AGUARDANDO);
   enviar();
-  eventos_->aoEnvioConcluido(envioPendente_, urgente);
+  eventos_->aoEnvioConcluido(envioPendente_, ehPrioridadeAlta(pedido));
+}
+
+void ChamadoService::publicarCancelamento() {
+  if (!pedido_) return;
+  if (!mensageria_.conectado()) {
+    // O servidor fica com o chamado aberto e marca "botoeira nao acompanha mais" (ADR-0002).
+    LOG("[CHAMADO] Sem conexao - cancelamento nao enviado.");
+    return;
+  }
+  char hora[12];
+  relogio_.hora(hora, sizeof(hora));
+  DadosCancelamento d = {id_, pedido_->descricao, hora};
+  mensageria_.publicarCancelamento(d);
 }
 
 void ChamadoService::cancelar() {
   LOG("\n[MENU] Chamado cancelado pela sala");
-  if (mensageria_.conectado() && pedido_) {
-    char hora[12];
-    relogio_.hora(hora, sizeof(hora));
-    DadosCancelamento d = {id_, pedido_->descricao, hora};
-    mensageria_.publicarCancelamento(d);
-  }
+  publicarCancelamento();
   envioPendente_ = false;
+  restaurado_ = false;
   pedido_ = nullptr;
   som_.bipe(600, 150);
   eventos_->aoVoltarMenuInicial();
@@ -88,11 +152,14 @@ void ChamadoService::cancelar() {
 void ChamadoService::atualizar() {
   uint32_t agora = relogio_.agoraMs();
 
-  // Reenvio automatico se a seguranca nao responder
-  if (estado_ == AGUARDANDO && !envioPendente_ && tentativas_ < MAX_TENTATIVAS &&
-      agora - ultimoEnvio_ > TEMPO_REENVIO_MS) {
-    LOG("[CHAMADO] Sem resposta - reenviando...");
-    enviar();
+  // Reenvio automatico enquanto ninguem responde: rapido nas primeiras tentativas, depois com
+  // intervalo maior e sem limite (D3). So para com a resposta ou com o cancelamento da sala.
+  if (estado_ == AGUARDANDO && !envioPendente_) {
+    uint32_t intervalo = tentativas_ < MAX_TENTATIVAS ? TEMPO_REENVIO_MS : TEMPO_REENVIO_LONGO_MS;
+    if (agora - ultimoEnvio_ > intervalo) {
+      LOG("[CHAMADO] Sem resposta - reenviando...");
+      enviar();
+    }
   }
 
   // Depois de atendido, volta ao menu inicial
@@ -109,7 +176,10 @@ void ChamadoService::aoBrokerConectado() {
   if (envioPendente_) {
     LOG("[CHAMADO] Rede voltou - enviando chamado da fila.");
     envioPendente_ = false;
-    tentativas_ = 0;
+    // Chamado retomado da flash: mantem a contagem, para o servidor reconhecer como reenvio
+    // (e nao abrir outro chamado se este ja tiver sido encerrado).
+    if (!restaurado_) tentativas_ = 0;
+    restaurado_ = false;
     enviar();
   }
 }

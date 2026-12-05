@@ -17,6 +17,7 @@ class TelaTft : public ITela {
   void desenharLinhaMenu(const ContextoTela& c, uint8_t linha) override;
   void desenharStatus(const ContextoTela& c) override;
   void desenharBotoesStatus(const ContextoTela& c) override;
+  void desenharConfirmacao(const ContextoTela& c, const Item& novo, uint8_t cursor, bool soBotoes) override;
   void mensagem(const char* linha1, const char* linha2) override;
   void atualizarIconeRede() override;
 

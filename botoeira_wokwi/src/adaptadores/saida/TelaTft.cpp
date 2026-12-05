@@ -227,6 +227,29 @@ void TelaTft::desenharStatus(const ContextoTela& c) {
   desenharBotoesStatus(c);
 }
 
+// Pergunta antes de trocar o pedido em andamento (D5). Comeca no "Nao", para um toque por engano
+// nao cancelar o pedido que ja esta com a equipe.
+void TelaTft::desenharConfirmacao(const ContextoTela& c, const Item& novo, uint8_t cursor, bool soBotoes) {
+  if (!soBotoes) {
+    cabecalho("Trocar o pedido?", C_LARANJA);
+    tft_.fillRect(0, Y_MENU, LARG_TELA, ALT_TELA - Y_MENU, C_FUNDO);
+
+    textoPequeno(16, 50, "Pedido em andamento:", C_SUAVE);
+    tft_.fillRoundRect(12, 62, LARG_TELA - 24, 46, 8, C_CARTAO);
+    tft_.fillRoundRect(12, 62, 8, 46, 4, c.pedido ? corDoItem(*c.pedido) : C_SUAVE);
+    textoCentro(91, c.pedido ? c.pedido->descricao : "", &FreeSansBold9pt7b, C_TEXTO);
+
+    textoPequeno(16, 124, "Trocar por:", C_SUAVE);
+    tft_.fillRoundRect(12, 136, LARG_TELA - 24, 46, 8, C_CARTAO);
+    tft_.fillRoundRect(12, 136, 8, 46, 4, corDoItem(novo));
+    textoCentro(165, novo.descricao, &FreeSansBold9pt7b, C_TEXTO);
+
+    textoCentro(212, "O pedido atual sera cancelado.", &FreeSans9pt7b, C_AMARELO);
+  }
+  botaoTela(12, ALT_TELA - 64, 104, 40, "Nao", cursor == 0, C_TOPO);
+  botaoTela(124, ALT_TELA - 64, 104, 40, "Sim", cursor == 1, C_LARANJA);
+}
+
 void TelaTft::mensagem(const char* linha1, const char* linha2) {
   String l1 = linha1, l2 = linha2;
   l1.trim(); l2.trim();

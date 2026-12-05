@@ -3,38 +3,10 @@
 #include <string.h>
 #include "aplicacao/ChamadoService.h"
 #include "config/Config.h"
+#include "PortasFalsas.h"
 
 // ---------------- portas falsas ----------------
-struct FakeMensageria : IMensageria {
-  bool online = true;
-  bool aceita = true;
-  int chamados = 0, cancelamentos = 0;
-  uint8_t ultimaTentativa = 0;
-  char ultimoCodigo[32] = "";
-  char ultimoEstado[16] = "";
-  bool conectado() override { return online; }
-  bool publicarChamado(const DadosChamado& d) override {
-    if (!aceita) return false;
-    chamados++;
-    ultimaTentativa = d.tentativa;
-    strncpy(ultimoCodigo, d.codigo, sizeof(ultimoCodigo) - 1);
-    return true;
-  }
-  void publicarCancelamento(const DadosCancelamento&) override { cancelamentos++; }
-  void publicarEstado(const char* e) override { strncpy(ultimoEstado, e, sizeof(ultimoEstado) - 1); }
-};
-
-struct FakeRelogio : IRelogio {
-  uint32_t t = 100000;      // longe do anti-spam inicial
-  uint32_t agoraMs() override { return t; }
-  void hora(char* b, size_t n) override { strncpy(b, "12:00:00", n); }
-};
-
-struct FakeSom : ISom {
-  int bipes = 0;
-  void bipe(int, int) override { bipes++; }
-};
-
+// (mensageria, relogio, som e flash ficam em test/fakes/PortasFalsas.h)
 struct FakeEventos : IChamadoEventos {
   int mudancas = 0, mensagens = 0, voltouMenu = 0;
   bool ultimoPendente = false;
@@ -53,14 +25,22 @@ static FakeMensageria msg;
 static FakeRelogio    rel;
 static FakeSom        som;
 static FakeEventos    ev;
+static FakePersistencia mem;
 
 static const Item LIGAR_AR  = {"Ligar", PEDIDO, 0, "ar_ligar",   "Ar-cond.: ligar", "normal"};
 static const Item LIMPEZA   = {"Limpeza", PEDIDO, 0, "limpeza",  "Limpeza da sala", "normal"};
 static const Item EMERGENCIA = {"SIM", PEDIDO, 0, "emergencia",  "EMERGENCIA",      "alta"};
 
 #define NOVO_SERVICO() \
-  msg = FakeMensageria(); rel = FakeRelogio(); som = FakeSom(); ev = FakeEventos(); \
-  ChamadoService s(msg, rel, som); s.definirEventos(&ev)
+  msg = FakeMensageria(); rel = FakeRelogio(); som = FakeSom(); ev = FakeEventos(); mem = FakePersistencia(); \
+  ChamadoService s(msg, rel, som, mem); s.definirEventos(&ev)
+
+// Simula o reinicio da placa: um ChamadoService novo, com a mesma "flash" (mem) e a rede caida
+// ate o broker conectar de novo.
+#define REINICIAR(nome) \
+  msg = FakeMensageria(); msg.online = false; ev = FakeEventos(); \
+  ChamadoService nome(msg, rel, som, mem); nome.definirEventos(&ev); nome.restaurar(); \
+  msg.online = true
 
 void setUp() {}
 void tearDown() {}
@@ -151,15 +131,170 @@ void test_sem_rede_guarda_na_fila_e_envia_ao_reconectar() {
   TEST_ASSERT_EQUAL_UINT8(1, msg.ultimaTentativa);
 }
 
-void test_reenvia_apos_30s_ate_3_tentativas() {
+void test_reenvia_a_cada_30s_nas_primeiras_tentativas() {
   NOVO_SERVICO();
   s.iniciar(LIGAR_AR);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 5; i++) {      // depois da 3a, o proximo reenvio so sai em 2 min
     rel.t += TEMPO_REENVIO_MS + 1;
     s.atualizar();
   }
   TEST_ASSERT_EQUAL_INT(MAX_TENTATIVAS, msg.chamados);
   TEST_ASSERT_EQUAL_UINT8(MAX_TENTATIVAS, s.tentativas());
+}
+
+// D3: sem resposta, nunca desiste; so espera mais entre um envio e outro.
+void test_depois_das_tentativas_rapidas_continua_reenviando_a_cada_2min() {
+  NOVO_SERVICO();
+  s.iniciar(LIGAR_AR);
+  for (int i = 1; i < MAX_TENTATIVAS; i++) { rel.t += TEMPO_REENVIO_MS + 1; s.atualizar(); }
+  TEST_ASSERT_EQUAL_INT(MAX_TENTATIVAS, msg.chamados);
+
+  rel.t += TEMPO_REENVIO_LONGO_MS - 1000;
+  s.atualizar();
+  TEST_ASSERT_EQUAL_INT(MAX_TENTATIVAS, msg.chamados);
+  rel.t += 2000;
+  s.atualizar();
+  TEST_ASSERT_EQUAL_INT(MAX_TENTATIVAS + 1, msg.chamados);
+  rel.t += TEMPO_REENVIO_LONGO_MS + 1;
+  s.atualizar();
+  TEST_ASSERT_EQUAL_INT(MAX_TENTATIVAS + 2, msg.chamados);
+  TEST_ASSERT_EQUAL_STRING("aguardando", msg.ultimoEstado);
+}
+
+void test_numero_da_tentativa_para_em_99() {
+  NOVO_SERVICO();
+  s.iniciar(LIGAR_AR);
+  for (int i = 0; i < 150; i++) { rel.t += TEMPO_REENVIO_LONGO_MS + 1; s.atualizar(); }
+  TEST_ASSERT_EQUAL_INT(151, msg.chamados);
+  TEST_ASSERT_EQUAL_UINT8(TENTATIVAS_TETO, s.tentativas());
+  TEST_ASSERT_EQUAL_UINT8(TENTATIVAS_TETO, msg.ultimaTentativa);
+}
+
+void test_mesmo_pedido_depois_das_tentativas_rapidas_continua_sem_duplicar() {
+  NOVO_SERVICO();
+  s.iniciar(LIGAR_AR);
+  for (int i = 1; i < MAX_TENTATIVAS; i++) { rel.t += TEMPO_REENVIO_MS + 1; s.atualizar(); }
+  char id[40];
+  strncpy(id, s.idAtual(), sizeof(id));
+  rel.t += 5000;
+  s.iniciar(LIGAR_AR);                // antes abria outro chamado aqui
+  TEST_ASSERT_EQUAL_INT(MAX_TENTATIVAS, msg.chamados);
+  TEST_ASSERT_EQUAL_STRING(id, s.idAtual());
+}
+
+// ---------------- chamado na flash (D2) ----------------
+void test_chamado_aguardando_volta_da_flash_e_reenvia_o_mesmo_id() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  char id[40];
+  strncpy(id, s.idAtual(), sizeof(id));
+  TEST_ASSERT_TRUE(mem.temChamado);
+
+  REINICIAR(depois);
+  TEST_ASSERT_EQUAL(AGUARDANDO, depois.estado());
+  TEST_ASSERT_TRUE(depois.envioPendente());
+  TEST_ASSERT_EQUAL_STRING(id, depois.idAtual());
+  TEST_ASSERT_EQUAL_STRING("limpeza", depois.pedidoAtual()->codigo);
+  TEST_ASSERT_EQUAL_INT(0, msg.chamados);       // so envia quando o broker conectar
+
+  depois.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_INT(1, msg.chamados);
+  TEST_ASSERT_EQUAL_STRING(id, msg.ultimoId);
+  TEST_ASSERT_EQUAL_UINT8(2, msg.ultimaTentativa);   // > 1: o servidor trata como reenvio
+}
+
+void test_chamado_a_caminho_volta_da_flash_sem_reenviar() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  s.aoRespostaSeguranca("a_caminho");
+
+  REINICIAR(depois);
+  TEST_ASSERT_EQUAL(A_CAMINHO, depois.estado());
+  TEST_ASSERT_FALSE(depois.envioPendente());
+  depois.aoBrokerConectado();
+  rel.t += TEMPO_REENVIO_LONGO_MS * 2;
+  depois.atualizar();
+  TEST_ASSERT_EQUAL_INT(0, msg.chamados);
+  TEST_ASSERT_EQUAL_STRING("a_caminho", msg.ultimoEstado);
+
+  depois.aoRespostaSeguranca("concluido");
+  TEST_ASSERT_EQUAL(ATENDIDO, depois.estado());
+  TEST_ASSERT_FALSE(mem.temChamado);
+}
+
+void test_atendido_e_cancelado_apagam_o_chamado_da_flash() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  s.aoRespostaSeguranca("concluido");
+  TEST_ASSERT_FALSE(mem.temChamado);
+
+  rel.t += 5000;
+  s.iniciar(LIGAR_AR);
+  TEST_ASSERT_TRUE(mem.temChamado);
+  s.cancelar();
+  TEST_ASSERT_FALSE(mem.temChamado);
+
+  REINICIAR(depois);
+  TEST_ASSERT_EQUAL(OCIOSO, depois.estado());
+  TEST_ASSERT_NULL(depois.pedidoAtual());
+}
+
+void test_gravacao_com_pedido_desconhecido_e_descartada() {
+  NOVO_SERVICO();
+  mem.temChamado = true;
+  strncpy(mem.chamado.codigo, "nao_existe", sizeof(mem.chamado.codigo));
+  strncpy(mem.chamado.id, "sala-03-1-100", sizeof(mem.chamado.id));
+  mem.chamado.estado = AGUARDANDO;
+  s.restaurar();
+  TEST_ASSERT_EQUAL(OCIOSO, s.estado());
+  TEST_ASSERT_FALSE(s.envioPendente());
+  TEST_ASSERT_FALSE(mem.temChamado);
+}
+
+void test_contador_sobrevive_ao_reinicio_e_o_id_nao_repete() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  char id[40];
+  strncpy(id, s.idAtual(), sizeof(id));
+  s.cancelar();
+  TEST_ASSERT_EQUAL_UINT32(1, mem.contador);
+
+  REINICIAR(depois);                 // mesmo segundo do relogio: so o contador diferencia
+  depois.iniciar(LIMPEZA);
+  TEST_ASSERT_EQUAL_UINT32(2, mem.contador);
+  TEST_ASSERT_TRUE(strcmp(id, depois.idAtual()) != 0);
+}
+
+// ---------------- troca de pedido (D5) ----------------
+void test_substituir_cancela_o_atual_e_abre_o_novo() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  char id[40];
+  strncpy(id, s.idAtual(), sizeof(id));
+  rel.t += 500;                      // dentro do anti-spam: a confirmacao na tela ja protege
+  s.substituir(LIGAR_AR);
+
+  TEST_ASSERT_EQUAL_STRING("CXC", msg.sequencia);
+  TEST_ASSERT_EQUAL_STRING(id, msg.ultimoCancelado);
+  TEST_ASSERT_EQUAL_STRING("ar_ligar", msg.ultimoCodigo);
+  TEST_ASSERT_TRUE(strcmp(id, msg.ultimoId) != 0);
+  TEST_ASSERT_EQUAL_UINT8(1, msg.ultimaTentativa);
+  TEST_ASSERT_EQUAL(AGUARDANDO, s.estado());
+  TEST_ASSERT_EQUAL_STRING("ar_ligar", mem.chamado.codigo);
+}
+
+void test_substituir_sem_rede_guarda_o_novo_na_fila() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  msg.online = false;
+  rel.t += 5000;
+  s.substituir(LIGAR_AR);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);   // o servidor marca o anterior quando o novo chegar
+  TEST_ASSERT_TRUE(s.envioPendente());
+  msg.online = true;
+  s.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_STRING("ar_ligar", msg.ultimoCodigo);
+  TEST_ASSERT_EQUAL_UINT8(1, msg.ultimaTentativa);
 }
 
 void test_nao_reenvia_antes_de_30s() {
@@ -195,8 +330,18 @@ int main(int, char**) {
   RUN_TEST(test_resposta_desconhecida_e_ignorada);
   RUN_TEST(test_cancelar_publica_cancelamento_e_volta_a_ocioso);
   RUN_TEST(test_sem_rede_guarda_na_fila_e_envia_ao_reconectar);
-  RUN_TEST(test_reenvia_apos_30s_ate_3_tentativas);
+  RUN_TEST(test_reenvia_a_cada_30s_nas_primeiras_tentativas);
+  RUN_TEST(test_depois_das_tentativas_rapidas_continua_reenviando_a_cada_2min);
+  RUN_TEST(test_numero_da_tentativa_para_em_99);
+  RUN_TEST(test_mesmo_pedido_depois_das_tentativas_rapidas_continua_sem_duplicar);
   RUN_TEST(test_nao_reenvia_antes_de_30s);
   RUN_TEST(test_depois_de_atendido_volta_a_ocioso_apos_8s);
+  RUN_TEST(test_chamado_aguardando_volta_da_flash_e_reenvia_o_mesmo_id);
+  RUN_TEST(test_chamado_a_caminho_volta_da_flash_sem_reenviar);
+  RUN_TEST(test_atendido_e_cancelado_apagam_o_chamado_da_flash);
+  RUN_TEST(test_gravacao_com_pedido_desconhecido_e_descartada);
+  RUN_TEST(test_contador_sobrevive_ao_reinicio_e_o_id_nao_repete);
+  RUN_TEST(test_substituir_cancela_o_atual_e_abre_o_novo);
+  RUN_TEST(test_substituir_sem_rede_guarda_o_novo_na_fila);
   return UNITY_END();
 }

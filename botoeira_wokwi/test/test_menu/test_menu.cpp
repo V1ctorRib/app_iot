@@ -1,0 +1,150 @@
+// Testes do MenuController: pergunta antes de trocar o pedido (D5) e tela ao religar com chamado
+// retomado da flash (D2). Rodam no PC: pio test -e native
+#include <unity.h>
+#include <string.h>
+#include "aplicacao/ChamadoService.h"
+#include "aplicacao/MenuController.h"
+#include "config/Config.h"
+#include "PortasFalsas.h"
+
+struct FakeTela : ITela {
+  int confirmacoes = 0, status = 0, menus = 0;
+  uint8_t cursorConfirma = 0xFF;
+  const char* novoPedido = nullptr;
+  void iniciar() override {}
+  void desenharMenu(const ContextoTela&) override { menus++; }
+  void desenharListaMenu(const ContextoTela&) override {}
+  void desenharLinhaMenu(const ContextoTela&, uint8_t) override {}
+  void desenharStatus(const ContextoTela&) override { status++; }
+  void desenharBotoesStatus(const ContextoTela&) override {}
+  void desenharConfirmacao(const ContextoTela&, const Item& novo, uint8_t cursor, bool) override {
+    confirmacoes++;
+    cursorConfirma = cursor;
+    novoPedido = novo.codigo;
+  }
+  void mensagem(const char*, const char*) override {}
+  void atualizarIconeRede() override {}
+};
+
+static FakeMensageria    msg;
+static FakeRelogio       rel;
+static FakeSom           som;
+static FakePersistencia  mem;
+static FakeConectividade conn;
+static FakeTela          tela;
+
+#define NOVO_MENU() \
+  msg = FakeMensageria(); rel = FakeRelogio(); som = FakeSom(); mem = FakePersistencia(); tela = FakeTela(); \
+  ChamadoService s(msg, rel, som, mem); \
+  MenuController m(s, tela, som, rel, conn); \
+  s.definirEventos(&m); m.iniciar()
+
+// Passa o tempo de uma mensagem temporaria (qualquer botao so a fecharia).
+static void esperar() { rel.t += TEMPO_MSG_MS + 100; }
+
+// Leva o cursor do menu principal ate a linha e aperta OK.
+static void escolher(MenuController& m, uint8_t linha) {
+  esperar();
+  for (uint8_t i = 0; i < linha; i++) m.aoMover(+1);
+  m.aoSelecionar();
+}
+
+// Menu principal sem chamado: 0 Ar >, 1 Apoio, 2 Manut >, 3 Limpeza, 4 TI, 5 Emergencia >
+// Com chamado ativo entra "Ver meu chamado" no topo e tudo desce uma linha.
+static void pedirLimpezaEVoltarAoMenu(MenuController& m) {
+  escolher(m, 3);                       // Limpeza
+  esperar();
+  m.aoSelecionar();                     // na tela de status, "Menu" ja vem selecionado
+}
+
+void setUp() {}
+void tearDown() {}
+
+void test_pedido_diferente_com_chamado_ativo_pergunta_antes_de_trocar() {
+  NOVO_MENU();
+  pedirLimpezaEVoltarAoMenu(m);
+  TEST_ASSERT_EQUAL(MenuController::TELA_MENU, m.tela());
+  TEST_ASSERT_EQUAL_INT(1, msg.chamados);
+
+  escolher(m, 2);                       // Apoio (linha 2 com "Ver meu chamado" no topo)
+  TEST_ASSERT_EQUAL(MenuController::TELA_CONFIRMA, m.tela());
+  TEST_ASSERT_EQUAL_STRING("apoio", tela.novoPedido);
+  TEST_ASSERT_EQUAL_UINT8(0, tela.cursorConfirma);   // comeca no "Nao"
+  TEST_ASSERT_EQUAL_INT(1, msg.chamados);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+}
+
+void test_nao_mantem_o_pedido_atual() {
+  NOVO_MENU();
+  pedirLimpezaEVoltarAoMenu(m);
+  escolher(m, 2);
+  m.aoSelecionar();                     // "Nao"
+  TEST_ASSERT_EQUAL(MenuController::TELA_MENU, m.tela());
+  TEST_ASSERT_EQUAL_STRING("limpeza", s.pedidoAtual()->codigo);
+  TEST_ASSERT_EQUAL_INT(1, msg.chamados);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+}
+
+void test_sim_cancela_o_atual_e_envia_o_novo() {
+  NOVO_MENU();
+  pedirLimpezaEVoltarAoMenu(m);
+  escolher(m, 2);
+  m.aoMover(+1);                        // "Sim"
+  TEST_ASSERT_EQUAL_UINT8(1, tela.cursorConfirma);
+  m.aoSelecionar();
+  TEST_ASSERT_EQUAL_STRING("CXC", msg.sequencia);
+  TEST_ASSERT_EQUAL_STRING("apoio", s.pedidoAtual()->codigo);
+  TEST_ASSERT_EQUAL(AGUARDANDO, s.estado());
+  TEST_ASSERT_EQUAL(MenuController::TELA_STATUS, m.tela());
+}
+
+void test_emergencia_nao_pergunta() {
+  NOVO_MENU();
+  pedirLimpezaEVoltarAoMenu(m);
+  escolher(m, 6);                       // "!! EMERGENCIA !! >"
+  m.aoSelecionar();                     // "SIM, enviar agora"
+  TEST_ASSERT_EQUAL_INT(0, tela.confirmacoes);
+  TEST_ASSERT_EQUAL_INT(2, msg.chamados);
+  TEST_ASSERT_EQUAL_STRING("emergencia", msg.ultimoCodigo);
+}
+
+void test_inatividade_na_pergunta_volta_ao_menu_sem_trocar() {
+  NOVO_MENU();
+  pedirLimpezaEVoltarAoMenu(m);
+  escolher(m, 2);
+  rel.t += INATIVIDADE_MS + 1;
+  m.atualizar();
+  TEST_ASSERT_EQUAL(MenuController::TELA_MENU, m.tela());
+  TEST_ASSERT_EQUAL_UINT8(0, m.navegacao().cursor);
+  TEST_ASSERT_EQUAL_STRING("limpeza", s.pedidoAtual()->codigo);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+}
+
+void test_ao_religar_com_chamado_salvo_mostra_o_andamento() {
+  msg = FakeMensageria(); rel = FakeRelogio(); som = FakeSom(); mem = FakePersistencia(); tela = FakeTela();
+  mem.temChamado = true;
+  strncpy(mem.chamado.codigo, "limpeza", sizeof(mem.chamado.codigo));
+  strncpy(mem.chamado.id, "sala-03-7-100", sizeof(mem.chamado.id));
+  mem.chamado.tentativas = 1;
+  mem.chamado.estado = AGUARDANDO;
+
+  ChamadoService s(msg, rel, som, mem);
+  MenuController m(s, tela, som, rel, conn);
+  s.definirEventos(&m);
+  s.restaurar();
+  m.iniciar();
+  TEST_ASSERT_EQUAL(MenuController::TELA_STATUS, m.tela());
+  TEST_ASSERT_EQUAL_INT(1, tela.status);
+  TEST_ASSERT_EQUAL_INT(0, tela.menus);
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_pedido_diferente_com_chamado_ativo_pergunta_antes_de_trocar);
+  RUN_TEST(test_nao_mantem_o_pedido_atual);
+  RUN_TEST(test_sim_cancela_o_atual_e_envia_o_novo);
+  RUN_TEST(test_emergencia_nao_pergunta);
+  RUN_TEST(test_inatividade_na_pergunta_volta_ao_menu_sem_trocar);
+  RUN_TEST(test_ao_religar_com_chamado_salvo_mostra_o_andamento);
+  return UNITY_END();
+}

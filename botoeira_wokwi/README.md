@@ -17,7 +17,9 @@ src/
     entrada/        Botao
     saida/          TelaTft, Leds, Buzzer
     rede/           Rede (Wi-Fi + MQTT), RelogioNtp
-test/               testes no PC (Unity): test_navegacao, test_chamado
+    armazenamento/  PersistenciaNvs (chamado e contador na flash)
+test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu
+  fakes/            portas falsas compartilhadas (mensageria, relogio, flash...)
 tools/              verificar_arquitetura.py
 docs/               adr/ (decisões), legado/ (versão monolítica original)
 platformio.ini  diagram.json  wokwi.toml  libraries.txt
@@ -56,7 +58,43 @@ Se mudar um pino em `Config.h`, atualize também o `diagram.json`.
 pio test -e native
 ```
 
-Compila só `dominio/` + `aplicacao/` no PC, com portas falsas (sem rede, sem tela).
+Compila só `dominio/` + `aplicacao/` no PC, com portas falsas (sem rede, sem tela, sem flash).
+
+## O chamado não se perde
+
+Regras da Fase 2 (decisões D2, D3 e D5 em `docs/propostas/decisoes-pendentes.md` na raiz do repositório, que chega com a branch `chore/robustez`):
+
+- **Chamado na flash.** O chamado em andamento (pedido, id, tentativas e estado) fica gravado na
+  NVS do ESP32 (`Preferences`, namespace `botoeira`) e é apagado quando é atendido ou cancelado.
+  Ao religar:
+  - em **Aguardando**, a tela volta no andamento e a botoeira reenvia o **mesmo id**, com o número
+    da tentativa maior que 1, assim que o broker conectar. O servidor trata como reenvio e não
+    abre outro chamado;
+  - em **A caminho**, a tela volta no andamento e só espera o "concluído".
+
+  O contador de chamados também fica na flash, então o id nunca repete o de um chamado antigo.
+- **Reenvio sem limite.** Sem resposta, reenvia a cada 30 s nas 3 primeiras tentativas e depois a
+  cada 2 min (`TEMPO_REENVIO_LONGO_MS`), até alguém responder ou a sala cancelar. O número da
+  tentativa para de subir em 99. A tela mostra "Sem resposta... aguarde".
+- **Pergunta antes de trocar.** Com um pedido em andamento, escolher outro pedido abre a tela
+  "Trocar o pedido?", que começa no **Não**. No **Sim**, a botoeira cancela o pedido atual e envia
+  o novo. Sem rede, o cancelamento não sai; o servidor marca o pedido anterior quando o novo chega
+  (ADR-0002 do repositório). A **emergência** nunca pergunta. Sem toque por 30 s, a pergunta fecha
+  sem trocar nada.
+
+### Testar o reinício no Wokwi
+
+Com `REINICIO_DEPURACAO 1` em `Config.h`, segurar **CIMA e BAIXO juntos por 5 s** reinicia a placa
+(`ESP.restart()`), já que o simulador não tem botão de reset. Roteiro:
+
+1. Peça "Limpeza" e não responda.
+2. Segure CIMA + BAIXO por 5 s.
+3. A tela deve voltar em "Aguardando", e o Serial mostra `[FLASH] Chamado retomado`.
+4. No backend, o chamado continua um só, com o reenvio registrado.
+
+Se a tela voltar no menu, a NVS do simulador não sobreviveu ao reinício. Nesse caso, a
+persistência fica coberta só pelos testes nativos até a botoeira física. Desligue
+`REINICIO_DEPURACAO` (0) na botoeira do piloto.
 
 ## Testar a resposta da segurança
 
