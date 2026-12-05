@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createAudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Vibration } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { api } from '../api/cliente';
 import type { Chamado } from '../api/tipos';
 import { notificarChamadoLocal } from '../notificacoes/push';
@@ -24,7 +24,6 @@ function avisarChamadoNovo(c: Chamado) {
   const emergencia = c.prioridade === 'alta';
   if (Platform.OS !== 'web') {
     if (emergencia || p.som || p.vibracao) void notificarChamadoLocal(c);
-    else if (p.vibracao) Vibration.vibrate(400);
     return;
   }
   if (p.som && !emergencia) {
