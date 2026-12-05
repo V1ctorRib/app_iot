@@ -30,6 +30,8 @@ export interface Chamado {
   assumidoEm: string | null;
   concluidoEm: string | null;
   canceladoEm: string | null;
+  /** A botoeira deixou de acompanhar o chamado (reiniciou ou a sala fez outro pedido). Ele continua valendo. */
+  botoeiraDesvinculadaEm: string | null;
 }
 
 export interface EventoChamado {

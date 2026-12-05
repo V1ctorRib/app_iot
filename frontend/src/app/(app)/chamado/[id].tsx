@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErroRequisicao, mensagemDeErro } from '../../../api/cliente';
 import { useAcaoChamado, useAreas, useChamado, type ResultadoAcao } from '../../../api/consultas';
-import { decorrido, dataHora, EVENTO, hora, STATUS, useAgora } from '../../../componentes/formatos';
+import { decorrido, dataHora, EVENTO, hora, MOTIVO_DESVINCULO, SELO_DESVINCULADO, STATUS, useAgora } from '../../../componentes/formatos';
 import { Botao, Cartao, Icone, Medalhao, Mensagem, Selo, Vazio, estilos } from '../../../componentes/ui';
 import { useSessao, veTodasAsAreas } from '../../../sessao/SessaoContext';
 import { cores, espaco, fonte, iconePedido, useLayout, visualArea, type NomeIcone } from '../../../tema';
@@ -31,6 +31,7 @@ export default function DetalheChamado() {
   const area = visualArea(c.areas[0]?.codigo);
   const souQuemAssumiu = c.assumidoPor?.id === usuario?.id;
   const podeConcluir = c.status === 'a_caminho' && (souQuemAssumiu || veTodasAsAreas(usuario));
+  const desvinculado = (c.status === 'aguardando' || c.status === 'a_caminho') && !!c.botoeiraDesvinculadaEm;
 
   async function executar(fn: () => Promise<ResultadoAcao>, ok: string) {
     setMsg(null);
@@ -38,7 +39,7 @@ export default function DetalheChamado() {
       const r = await fn();
       setMsg(r.respostaEnviada
         ? { texto: ok, tipo: 'sucesso' }
-        : { texto: 'Registrado, mas a botoeira não foi avisada (sem conexão com o broker ou existe um chamado mais recente na sala).', tipo: 'aviso' });
+        : { texto: 'Registrado, mas a botoeira não foi avisada (sem conexão com o broker, ou ela não acompanha mais este chamado).', tipo: 'aviso' });
     } catch (e) {
       setMsg({ texto: mensagemDeErro(e), tipo: 'erro' });
     }
@@ -69,7 +70,13 @@ export default function DetalheChamado() {
         <Selo texto={st.rotulo} icone={st.icone} cor={st.cor} fundo={st.fundo} />
         {c.areas.map((a) => { const v = visualArea(a.codigo); return <Selo key={a.id} texto={a.nome} icone={v.icone} cor={v.cor} fundo={v.fundo} />; })}
         {c.tentativas > 1 && <Selo texto={`${c.tentativas} tentativas`} icone="repeat" cor={cores.aviso} fundo={cores.avisoFundo} />}
+        {desvinculado && <Selo {...SELO_DESVINCULADO} />}
       </View>
+      {desvinculado && (
+        <Mensagem tipo="aviso" texto={
+          'A botoeira da sala não acompanha mais este chamado. Ele continua valendo: vá até a sala ou confirme com ela. '
+          + '"A caminho" e "Concluir" ficam registrados aqui, mas não aparecem na tela da botoeira.'} />
+      )}
       <View style={s.grade}>
         <Info icone="time-outline" rotulo="Recebido" valor={`${hora(c.recebidoEm)} • há ${decorrido(c.recebidoEm, agora)}`} />
         <Info icone="person-outline" rotulo="Quem assumiu" valor={c.assumidoPor ? `${c.assumidoPor.nome} (${hora(c.assumidoEm)})` : 'Ninguém ainda'} />
@@ -129,6 +136,8 @@ export default function DetalheChamado() {
                 {ev.rotulo}
                 {e.tipo === 'reenviado' && e.detalhe?.tentativa ? ` (tentativa ${String(e.detalhe.tentativa)})` : ''}
                 {e.tipo === 'transferido' && e.area ? ` para ${e.area.nome}` : ''}
+                {e.tipo === 'botoeira_desvinculada' && typeof e.detalhe?.motivo === 'string' && MOTIVO_DESVINCULO[e.detalhe.motivo]
+                  ? ` (${MOTIVO_DESVINCULO[e.detalhe.motivo]})` : ''}
               </Text>
               <Text style={estilos.textoSuave}>{dataHora(e.criadoEm)}{e.usuario ? ` • ${e.usuario.nome}` : ''}</Text>
             </View>
