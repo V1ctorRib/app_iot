@@ -11,6 +11,8 @@ import type { Config } from "../compartilhado/config.js";
 import type { Db } from "../compartilhado/db.js";
 import { instalarZod, registrarEndpoint } from "../compartilhado/endpoint.js";
 import { ErroHttp } from "../compartilhado/erros.js";
+import { rotasAuditoria } from "../modulos/auditoria/rotas.js";
+import { ServicoAuditoria } from "../modulos/auditoria/servico.js";
 import { registrarAutenticacao } from "../modulos/autenticacao/plugin.js";
 import { rotasAutenticacao } from "../modulos/autenticacao/rotas.js";
 import { ServicoAutenticacao } from "../modulos/autenticacao/servico.js";
@@ -47,6 +49,7 @@ export interface App {
   chamados: ServicoChamados;
   botoeiras: ServicoBotoeiras;
   auth: ServicoAutenticacao;
+  auditoria: ServicoAuditoria;
 }
 
 /** TRUST_PROXY ("10.0.0.5,172.16.0.0/12") -> lista para o Fastify; vazio -> false. */
@@ -129,6 +132,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   };
 
   const hub = new HubTempoReal();
+  const auditoria = new ServicoAuditoria(d.db);
   const push = new ServicoPush(d.db, d.enviadorPush);
   const auth = new ServicoAutenticacao(
     d.db,
@@ -155,9 +159,10 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   });
   rotasChamados(http, chamados);
   rotasRelatorios(http, d.db);
-  rotasUsuarios(http, d.db, auth, hub);
-  rotasAreas(http, d.db);
-  rotasSalas(http, d.db, botoeiras);
+  rotasUsuarios(http, d.db, auth, hub, auditoria);
+  rotasAreas(http, d.db, auditoria);
+  rotasSalas(http, d.db, botoeiras, auditoria);
+  rotasAuditoria(http, auditoria);
   rotasTempoReal(http, d.db, hub);
 
   // App web (build do apps/agente) servido em /app, na mesma origem da API
@@ -191,5 +196,5 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     return rep.code(banco ? 200 : 503).send({ ok: banco && mqtt, banco, mqtt });
   });
 
-  return { http, hub, chamados, botoeiras, auth };
+  return { http, hub, chamados, botoeiras, auth, auditoria };
 }

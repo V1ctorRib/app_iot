@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MotivoOpcional } from "./auditoria.js";
 import { AreaResumo, DataHora, Prioridade } from "./comum.js";
 
 export const SalaDto = z.object({
@@ -24,11 +25,13 @@ export const NovaSala = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9_-]{2,40}$/, "Igual ao SALA_ID do firmware, ex.: sala-03"),
   nome: z.string().trim().min(1).max(8, "O nome exibido na botoeira tem no máximo 8 caracteres"),
+  motivo: MotivoOpcional,
 });
 
 export const AlteracaoSala = z.object({
   nome: z.string().trim().min(1).max(8).optional(),
   ativa: z.boolean().optional(),
+  motivo: MotivoOpcional,
 });
 
 // ---- Áreas e rotas ----
@@ -43,11 +46,13 @@ export const NovaArea = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9_-]{2,30}$/, "Use letras minúsculas, números, _ ou -"),
   nome: z.string().trim().min(2),
+  motivo: MotivoOpcional,
 });
 
 export const AlteracaoArea = z.object({
   nome: z.string().trim().min(2).optional(),
   ativa: z.boolean().optional(),
+  motivo: MotivoOpcional,
 });
 
 export const RotaDto = z.object({
@@ -66,6 +71,7 @@ export const NovaRota = z.object({
     .regex(/^[a-z0-9_]+\*?$/, "Use o código exato (ex.: limpeza) ou prefixo com * (ex.: manut_*)"),
   areaId: z.string().uuid(),
   prioridadeMinima: Prioridade.nullable().default(null),
+  motivo: MotivoOpcional,
 });
 
 export const SaudeDto = z.object({ ok: z.boolean(), banco: z.boolean(), mqtt: z.boolean() });

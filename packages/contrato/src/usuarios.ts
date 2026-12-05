@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MotivoOpcional } from "./auditoria.js";
 import { AreaResumo, Perfil } from "./comum.js";
 
 export const UsuarioDto = z.object({
@@ -17,6 +18,7 @@ export const NovoUsuario = z.object({
   senha: z.string(),
   perfil: Perfil,
   areaIds: z.array(z.string().uuid()).default([]),
+  motivo: MotivoOpcional,
 });
 
 export const AlteracaoUsuario = z.object({
@@ -25,4 +27,5 @@ export const AlteracaoUsuario = z.object({
   areaIds: z.array(z.string().uuid()).optional(),
   ativo: z.boolean().optional(),
   senha: z.string().optional(),
+  motivo: MotivoOpcional,
 });

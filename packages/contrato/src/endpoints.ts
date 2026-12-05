@@ -30,6 +30,7 @@ import {
   SaudeDto,
 } from "./salas.js";
 import { AlteracaoUsuario, NovoUsuario, UsuarioDto } from "./usuarios.js";
+import { AuditoriaDto, CorpoMotivo, FiltrosAuditoria } from "./auditoria.js";
 
 export type Metodo = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
@@ -265,6 +266,31 @@ export const endpoints = {
     params: ComId,
     corpo: AlteracaoUsuario,
     resposta: UsuarioDto,
+  }),
+
+  // ---- Auditoria ----
+  listarAuditoria: definir({
+    metodo: "GET",
+    url: "/admin/auditoria",
+    acesso: "auditoria.ver",
+    consulta: FiltrosAuditoria,
+    resposta: z.array(AuditoriaDto),
+  }),
+  /** CSV (text/csv) com os mesmos filtros da lista. */
+  exportarAuditoria: definir({
+    metodo: "GET",
+    url: "/admin/auditoria/csv",
+    acesso: "auditoria.ver",
+    consulta: FiltrosAuditoria,
+    status: 200,
+  }),
+  desfazerAuditoria: definir({
+    metodo: "POST",
+    url: "/admin/auditoria/:id/desfazer",
+    acesso: ["auditoria.ver", "config.gerir"] as const,
+    params: ComId,
+    corpo: CorpoMotivo,
+    resposta: AuditoriaDto,
   }),
 
   // ---- Operação ----
