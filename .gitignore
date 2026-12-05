@@ -179,3 +179,23 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+# Claude skills (local, not versioned)
+skills/
+
+# PlatformIO / Wokwi build
+.pio/
+.vscode/.browse.c_cpp.db*
+
+# Node / builds do backend e do app
+node_modules/
+backend/dist/
+frontend/dist/
+frontend/.expo/
+
+# Segredos e dados locais (nunca versionar)
+backend/.env
+frontend/.env
+frontend/.env*.local
+infra/mosquitto/passwd
+infra/mosquitto/certs/
+infra/backups/
