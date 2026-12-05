@@ -10,13 +10,13 @@ Botoeira (ESP32) ──MQTT──▶ Broker ──▶ Backend (Node.js) ──RE
 
 ## Estrutura
 
-| Pasta                             | O que é                                                                                  |
-| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| Pasta                              | O que é                                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
 | [backend/](backend/)               | API + WebSocket + integração MQTT (Node.js, TypeScript, Fastify, PostgreSQL)            |
-| [frontend/](frontend/)             | App móvel Android + web (Expo / React Native, TypeScript)                                |
+| [frontend/](frontend/)             | App móvel Android + web (Expo / React Native, TypeScript)                               |
 | [infra/](infra/)                   | Docker Compose (PostgreSQL, broker Mosquitto privado com ACL/TLS), backup e restauração |
-| [botoeira_wokwi/](botoeira_wokwi/) | Firmware da botoeira (ESP32) para o simulador Wokwi                                       |
-| [docs/](docs/)                     | Operação, APK, testes de aceite e decisões de arquitetura                              |
+| [botoeira_wokwi/](botoeira_wokwi/) | Firmware da botoeira (ESP32) para o simulador Wokwi                                     |
+| [docs/](docs/)                     | Operação, APK, testes de aceite e decisões de arquitetura                               |
 
 ## Subir tudo no notebook (PoC)
 

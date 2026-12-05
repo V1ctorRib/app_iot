@@ -1,5 +1,5 @@
 // Android/iOS: tokens no armazenamento seguro do sistema (Keystore/Keychain) - secao 8.
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from "expo-secure-store";
 
 export const armazenamento = {
   ler: (chave: string) => SecureStore.getItemAsync(chave),

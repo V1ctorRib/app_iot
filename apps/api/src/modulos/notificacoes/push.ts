@@ -1,8 +1,8 @@
-import type { Db } from '../../compartilhado/db.js';
+import type { Db } from "../../compartilhado/db.js";
 
 export interface MensagemPush {
-  titulo: string;          // so o essencial: sala
-  corpo: string;           // e pedido (secao 8, item 4)
+  titulo: string; // so o essencial: sala
+  corpo: string; // e pedido (secao 8, item 4)
   dados?: Record<string, string>;
   emergencia?: boolean;
 }
@@ -14,7 +14,10 @@ export interface EnviadorPush {
 
 /** Expo Push Service (usa FCM por baixo no Android). Sem SDK: so HTTP. */
 export class EnviadorExpo implements EnviadorPush {
-  constructor(private accessToken?: string, private log: (m: string) => void = () => undefined) {}
+  constructor(
+    private accessToken?: string,
+    private log: (m: string) => void = () => undefined,
+  ) {}
 
   async enviar(tokens: string[], msg: MensagemPush): Promise<{ tokensInvalidos: string[] }> {
     const tokensInvalidos: string[] = [];
@@ -25,24 +28,27 @@ export class EnviadorExpo implements EnviadorPush {
         title: msg.titulo,
         body: msg.corpo,
         data: msg.dados ?? {},
-        sound: 'default',
-        priority: 'high',
-        channelId: msg.emergencia ? 'emergencia_v2' : 'chamados_v2',   // mesmos ids dos canais do app
-        ...(msg.emergencia ? { interruptionLevel: 'critical' } : {}),
+        sound: "default",
+        priority: "high",
+        channelId: msg.emergencia ? "emergencia_v2" : "chamados_v2", // mesmos ids dos canais do app
+        ...(msg.emergencia ? { interruptionLevel: "critical" } : {}),
       }));
       try {
-        const r = await fetch('https://exp.host/--/api/v2/push/send', {
-          method: 'POST',
+        const r = await fetch("https://exp.host/--/api/v2/push/send", {
+          method: "POST",
           headers: {
-            'content-type': 'application/json',
-            accept: 'application/json',
+            "content-type": "application/json",
+            accept: "application/json",
             ...(this.accessToken ? { authorization: `Bearer ${this.accessToken}` } : {}),
           },
           body: JSON.stringify(corpo),
         });
-        const json = (await r.json()) as { data?: { status: string; details?: { error?: string } }[] };
+        const json = (await r.json()) as {
+          data?: { status: string; details?: { error?: string } }[];
+        };
         json.data?.forEach((t, idx) => {
-          if (t.status === 'error' && t.details?.error === 'DeviceNotRegistered') tokensInvalidos.push(lote[idx]!);
+          if (t.status === "error" && t.details?.error === "DeviceNotRegistered")
+            tokensInvalidos.push(lote[idx]!);
         });
       } catch (e) {
         this.log(`falha ao enviar push: ${(e as Error).message}`);
@@ -60,7 +66,10 @@ export class EnviadorDesligado implements EnviadorPush {
 
 /** Escolhe os aparelhos NO SERVIDOR (o app nunca escolhe topico de push). */
 export class ServicoPush {
-  constructor(private db: Db, private enviador: EnviadorPush) {}
+  constructor(
+    private db: Db,
+    private enviador: EnviadorPush,
+  ) {}
 
   /** Usuarios ativos cadastrados em alguma das areas. */
   async paraAreas(areaIds: string[], msg: MensagemPush): Promise<void> {
@@ -71,7 +80,10 @@ export class ServicoPush {
         WHERE ua.area_id = ANY($1::uuid[])`,
       [areaIds],
     );
-    await this.disparar(rows.map((r) => r.token), msg);
+    await this.disparar(
+      rows.map((r) => r.token),
+      msg,
+    );
   }
 
   /** Usuarios ativos com perfil gestor/administrador. */
@@ -80,7 +92,10 @@ export class ServicoPush {
       `SELECT DISTINCT d.token FROM dispositivos_push d
          JOIN usuarios u ON u.id = d.usuario_id AND u.ativo AND u.perfil <> 'agente'`,
     );
-    await this.disparar(rows.map((r) => r.token), msg);
+    await this.disparar(
+      rows.map((r) => r.token),
+      msg,
+    );
   }
 
   /** Usuarios ativos das areas e a gestao, sem mandar duas vezes para o mesmo aparelho. */
@@ -92,13 +107,16 @@ export class ServicoPush {
            OR EXISTS (SELECT 1 FROM usuario_areas ua WHERE ua.usuario_id = u.id AND ua.area_id = ANY($1::uuid[]))`,
       [areaIds],
     );
-    await this.disparar(rows.map((r) => r.token), msg);
+    await this.disparar(
+      rows.map((r) => r.token),
+      msg,
+    );
   }
 
   private async disparar(tokens: string[], msg: MensagemPush): Promise<void> {
     if (tokens.length === 0) return;
     const { tokensInvalidos } = await this.enviador.enviar(tokens, msg);
     if (tokensInvalidos.length)
-      await this.db.query('DELETE FROM dispositivos_push WHERE token = ANY($1)', [tokensInvalidos]);
+      await this.db.query("DELETE FROM dispositivos_push WHERE token = ANY($1)", [tokensInvalidos]);
   }
 }

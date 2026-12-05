@@ -2,38 +2,38 @@
 
 Automáticos: `cd backend && npm test` (precisa do PostgreSQL do Docker). Arquivo: [backend/tests/integration/aceite.test.ts](../backend/tests/integration/aceite.test.ts).
 
-| ID | Cenário | Como é verificado | Situação |
-|---|---|---|---|
-| T01 | Chamado normal `ar_ligar` | Automático (fila da Segurança, push, respostas `a_caminho`/`concluido` publicadas) + manual com a botoeira no Wokwi | ✅ automático |
-| T02 | Isolamento: `limpeza` só para a Limpeza | Automático (lista e push) + validado de ponta a ponta pelo WebSocket | ✅ automático |
-| T03 | Reenvio da botoeira | Automático (3 tentativas → 1 chamado, tentativa 3) | ✅ automático |
-| T04 | Cancelamento pela sala | Automático | ✅ automático |
-| T05 | Emergência | Automático (Segurança + Gestão, push de emergência). **Manual:** alerta com o app fechado, em 2 aparelhos | ✅ backend / ⏳ aparelho |
-| T06 | Botoeira desligada (Last Will) | Automático (status `offline` no painel) + manual: parar a simulação no Wokwi | ✅ automático |
-| T07 | Backend reinicia com chamado aberto | Automático (persistência). O `ocioso` retido marca o chamado, sem cancelar (T15) | ✅ automático |
-| T08 | Abrir chamado de outra área por ID | Automático (404 + registro em `auditoria_acessos`) | ✅ automático |
-| T09 | Código desconhecido → Triagem | Automático (Triagem + aviso à Gestão) | ✅ automático |
-| T10 | Ação em chamado de outra área | Automático (negado, nada publicado na botoeira, auditoria) | ✅ automático |
-| T11 | Dois agentes tocam "A caminho" juntos | Automático (um 200, outro 409 "Em atendimento por…") | ✅ automático |
-| T12 | Usuário desativado / logout | Automático (token e refresh recusados, push removido; WebSocket derrubado pelo servidor) | ✅ automático |
-| T13 | Botoeira assina a resposta de outra sala | **Manual** com o broker privado (`--profile broker`): `mosquitto_sub -u sala-03 -P ... -t 'RAIZ/sala-04/resposta'` deve ser negado | ⏳ piloto |
-| T14 | Várias botoeiras ao mesmo tempo | Automático (12 salas, cada mensagem 2x, sem perda nem duplicação) | ✅ automático |
+| ID  | Cenário                                  | Como é verificado                                                                                                                  | Situação                 |
+| --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| T01 | Chamado normal `ar_ligar`                | Automático (fila da Segurança, push, respostas `a_caminho`/`concluido` publicadas) + manual com a botoeira no Wokwi                | ✅ automático            |
+| T02 | Isolamento: `limpeza` só para a Limpeza  | Automático (lista e push) + validado de ponta a ponta pelo WebSocket                                                               | ✅ automático            |
+| T03 | Reenvio da botoeira                      | Automático (3 tentativas → 1 chamado, tentativa 3)                                                                                 | ✅ automático            |
+| T04 | Cancelamento pela sala                   | Automático                                                                                                                         | ✅ automático            |
+| T05 | Emergência                               | Automático (Segurança + Gestão, push de emergência). **Manual:** alerta com o app fechado, em 2 aparelhos                          | ✅ backend / ⏳ aparelho |
+| T06 | Botoeira desligada (Last Will)           | Automático (status `offline` no painel) + manual: parar a simulação no Wokwi                                                       | ✅ automático            |
+| T07 | Backend reinicia com chamado aberto      | Automático (persistência). O `ocioso` retido marca o chamado, sem cancelar (T15)                                                   | ✅ automático            |
+| T08 | Abrir chamado de outra área por ID       | Automático (404 + registro em `auditoria_acessos`)                                                                                 | ✅ automático            |
+| T09 | Código desconhecido → Triagem            | Automático (Triagem + aviso à Gestão)                                                                                              | ✅ automático            |
+| T10 | Ação em chamado de outra área            | Automático (negado, nada publicado na botoeira, auditoria)                                                                         | ✅ automático            |
+| T11 | Dois agentes tocam "A caminho" juntos    | Automático (um 200, outro 409 "Em atendimento por…")                                                                               | ✅ automático            |
+| T12 | Usuário desativado / logout              | Automático (token e refresh recusados, push removido; WebSocket derrubado pelo servidor)                                           | ✅ automático            |
+| T13 | Botoeira assina a resposta de outra sala | **Manual** com o broker privado (`--profile broker`): `mosquitto_sub -u sala-03 -P ... -t 'RAIZ/sala-04/resposta'` deve ser negado | ⏳ piloto                |
+| T14 | Várias botoeiras ao mesmo tempo          | Automático (12 salas, cada mensagem 2x, sem perda nem duplicação)                                                                  | ✅ automático            |
 
 ## Ciclo de vida do chamado (Fase 2, [ADR-0002](adr/0002-ciclo-de-vida-do-chamado.md))
 
 O sistema nunca encerra um chamado sozinho: marca, avisa e deixa uma pessoa decidir.
 
-| ID | Cenário | Como é verificado | Situação |
-|---|---|---|---|
-| T15 | A botoeira reinicia e volta `ocioso` (retido ou não) | Automático: o chamado continua aberto e marcado "botoeira não acompanha mais", a Gestão é avisada (emergência também por push) e "A caminho" não publica na botoeira | ✅ automático |
-| T15b | A botoeira retoma o chamado (reenvio com o mesmo id) | Automático: a marcação sai, não duplica, e ela volta a receber a resposta | ✅ automático |
-| T16 | Sala `aguardando` sem chamado no sistema | Automático: aviso único à Gestão (WebSocket e push) depois de `SALA_SEM_CHAMADO_MINUTOS`, e um novo aviso a cada episódio | ✅ automático |
-| T17 | Pedido novo com outro aberto | Automático: os dois valem, o anterior fica marcado e só o novo recebe a resposta | ✅ automático |
-| T18 | Transferir uma emergência | Automático: a Gestão continua no chamado (também quando quem transfere é agente da Gestão), e só o destino recebe o push | ✅ automático |
-| T19 | A botoeira não soube do fim (resposta perdida) | Automático: o reenvio de um chamado concluído, mesmo horas depois, não abre outro e a botoeira recebe `concluido`; o de um cancelado não abre outro; a botoeira em `a_caminho` com o chamado concluído recebe `concluido` | ✅ automático |
-| T20 | "A caminho" ao mesmo tempo que um chamado novo da sala | Automático: a ação espera a trava da sala, e a botoeira não recebe a resposta do chamado anterior | ✅ automático |
-| — | Ordem das mensagens de uma sala | Automático: `ocioso` + `cancelamento` e `ocioso` + chamado novo são tratados na ordem publicada (os dois falham sem a fila por sala) | ✅ automático |
-| — | Reinício real da botoeira | **Manual no Wokwi** (branch `feat/firmware-robustez`): pedir limpeza, reiniciar com CIMA+BAIXO por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica | ⏳ firmware |
+| ID   | Cenário                                                | Como é verificado                                                                                                                                                                                                         | Situação      |
+| ---- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| T15  | A botoeira reinicia e volta `ocioso` (retido ou não)   | Automático: o chamado continua aberto e marcado "botoeira não acompanha mais", a Gestão é avisada (emergência também por push) e "A caminho" não publica na botoeira                                                      | ✅ automático |
+| T15b | A botoeira retoma o chamado (reenvio com o mesmo id)   | Automático: a marcação sai, não duplica, e ela volta a receber a resposta                                                                                                                                                 | ✅ automático |
+| T16  | Sala `aguardando` sem chamado no sistema               | Automático: aviso único à Gestão (WebSocket e push) depois de `SALA_SEM_CHAMADO_MINUTOS`, e um novo aviso a cada episódio                                                                                                 | ✅ automático |
+| T17  | Pedido novo com outro aberto                           | Automático: os dois valem, o anterior fica marcado e só o novo recebe a resposta                                                                                                                                          | ✅ automático |
+| T18  | Transferir uma emergência                              | Automático: a Gestão continua no chamado (também quando quem transfere é agente da Gestão), e só o destino recebe o push                                                                                                  | ✅ automático |
+| T19  | A botoeira não soube do fim (resposta perdida)         | Automático: o reenvio de um chamado concluído, mesmo horas depois, não abre outro e a botoeira recebe `concluido`; o de um cancelado não abre outro; a botoeira em `a_caminho` com o chamado concluído recebe `concluido` | ✅ automático |
+| T20  | "A caminho" ao mesmo tempo que um chamado novo da sala | Automático: a ação espera a trava da sala, e a botoeira não recebe a resposta do chamado anterior                                                                                                                         | ✅ automático |
+| —    | Ordem das mensagens de uma sala                        | Automático: `ocioso` + `cancelamento` e `ocioso` + chamado novo são tratados na ordem publicada (os dois falham sem a fila por sala)                                                                                      | ✅ automático |
+| —    | Reinício real da botoeira                              | **Manual no Wokwi** (branch `feat/firmware-robustez`): pedir limpeza, reiniciar com CIMA+BAIXO por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica                                                | ⏳ firmware   |
 
 ## Roteiro manual (secao 12, "Como validar o isolamento")
 

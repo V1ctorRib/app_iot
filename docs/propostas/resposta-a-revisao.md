@@ -6,15 +6,15 @@ estão em [decisoes-pendentes.md](decisoes-pendentes.md).
 
 ## O que mudou nas propostas por causa da revisão
 
-| Ponto da revisão | O que fizemos |
-|---|---|
-| D1: o autocadastro contradiz uma decisão já tomada | **Fica como está, para a demonstração.** A 1.1 recusa subir fora do `local` com o autocadastro aberto sem `CADASTRO_DOMINIOS`, e o grupo volta ao tema antes do piloto. O meio-termo sugerido (aprovação só para Segurança e Gestão) foi registrado como opção na [1.2](fase-1-brechas-de-seguranca.md#12-autocadastro). |
-| Versões exatas podem esperar | Saíram da Fase 0. O lockfile e o `npm ci` já travam as versões. |
-| OpenAPI (3.6) e E2E (3.5) podem esperar | Ficam na Fase 3, fora do plano atual. |
-| Limite de login no banco é exagero para uma instância | Concordamos. A contagem fica na memória, corrigida (veja abaixo), e o banco fica para a Fase 4. |
-| Faltou HTTPS para a API | Entrou como item [3.10](fase-3-piloto.md#310-https-da-api), com o `usesCleartextTraffic` desligado no build de produção. |
-| 36 testes, não 30 | Corrigido na Fase 0. |
-| O alarme de emergência já tem canal próprio | Corrigido no 3.4, que continua valendo para o app fechado. |
+| Ponto da revisão                                      | O que fizemos                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1: o autocadastro contradiz uma decisão já tomada    | **Fica como está, para a demonstração.** A 1.1 recusa subir fora do `local` com o autocadastro aberto sem `CADASTRO_DOMINIOS`, e o grupo volta ao tema antes do piloto. O meio-termo sugerido (aprovação só para Segurança e Gestão) foi registrado como opção na [1.2](fase-1-brechas-de-seguranca.md#12-autocadastro). |
+| Versões exatas podem esperar                          | Saíram da Fase 0. O lockfile e o `npm ci` já travam as versões.                                                                                                                                                                                                                                                          |
+| OpenAPI (3.6) e E2E (3.5) podem esperar               | Ficam na Fase 3, fora do plano atual.                                                                                                                                                                                                                                                                                    |
+| Limite de login no banco é exagero para uma instância | Concordamos. A contagem fica na memória, corrigida (veja abaixo), e o banco fica para a Fase 4.                                                                                                                                                                                                                          |
+| Faltou HTTPS para a API                               | Entrou como item [3.10](fase-3-piloto.md#310-https-da-api), com o `usesCleartextTraffic` desligado no build de produção.                                                                                                                                                                                                 |
+| 36 testes, não 30                                     | Corrigido na Fase 0.                                                                                                                                                                                                                                                                                                     |
+| O alarme de emergência já tem canal próprio           | Corrigido no 3.4, que continua valendo para o app fechado.                                                                                                                                                                                                                                                               |
 
 ## Onde mantivemos a nossa posição
 
@@ -59,9 +59,9 @@ a configuração da demonstração de ir ao piloto por esquecimento. Ela também
 
 ## Ordem de execução
 
-| Lote | O que entra | Branch |
-|---|---|---|
-| 0 | Estes documentos atualizados | `chore/robustez` |
-| 1 | Fase 0 (trava do banco, porta do Postgres, CI, `CLAUDE.md`) e as correções da Fase 1: 1.4, 1.3, 1.6, 1.1 e 1.5 | `chore/robustez` |
-| 2 | Fase 2 no backend e no app | `chore/robustez` |
-| 3 | Fase 2 no firmware (flash, reenvio sem limite, pergunta antes de trocar de pedido) | `feat/firmware-robustez`, com PR próprio para a sua revisão |
+| Lote | O que entra                                                                                                    | Branch                                                      |
+| ---- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 0    | Estes documentos atualizados                                                                                   | `chore/robustez`                                            |
+| 1    | Fase 0 (trava do banco, porta do Postgres, CI, `CLAUDE.md`) e as correções da Fase 1: 1.4, 1.3, 1.6, 1.1 e 1.5 | `chore/robustez`                                            |
+| 2    | Fase 2 no backend e no app                                                                                     | `chore/robustez`                                            |
+| 3    | Fase 2 no firmware (flash, reenvio sem limite, pergunta antes de trocar de pedido)                             | `feat/firmware-robustez`, com PR próprio para a sua revisão |

@@ -26,11 +26,11 @@ Toda tela nova que mostra dados usa uma rota que filtra no servidor.
 
 ### Os perfis quase não se diferenciam
 
-| Perfil | O que tem hoje | O que falta |
-|---|---|---|
-| **Agente** | Fila da área, alerta de emergência, "A caminho", "Concluir", transferir, histórico | Saber o que ele mesmo assumiu, dizer se está em serviço, registrar o que fez |
-| **Gestor** | Tudo o que o agente tem, em todas as áreas; a situação das botoeiras; uma tabela de médias por área com CSV | Ver **onde** está o problema e **por quê**: tendência, pico, sala recorrente, carga da equipe |
-| **Administrador** | Tudo o que o gestor tem, mais a aba **Cadastros**: quatro listas simples (usuários, áreas, salas, rotas) | Controle de verdade sobre as pessoas, os acessos, os dispositivos e o próprio sistema |
+| Perfil            | O que tem hoje                                                                                              | O que falta                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Agente**        | Fila da área, alerta de emergência, "A caminho", "Concluir", transferir, histórico                          | Saber o que ele mesmo assumiu, dizer se está em serviço, registrar o que fez                  |
+| **Gestor**        | Tudo o que o agente tem, em todas as áreas; a situação das botoeiras; uma tabela de médias por área com CSV | Ver **onde** está o problema e **por quê**: tendência, pico, sala recorrente, carga da equipe |
+| **Administrador** | Tudo o que o gestor tem, mais a aba **Cadastros**: quatro listas simples (usuários, áreas, salas, rotas)    | Controle de verdade sobre as pessoas, os acessos, os dispositivos e o próprio sistema         |
 
 **Hoje o administrador é um gestor com um formulário a mais**
 (`frontend/src/app/(app)/(abas)/_layout.tsx:16-17`, `exigirPerfil('administrador')` nas rotas de
@@ -74,13 +74,13 @@ cadastro).
 
 Cada perfil tem um trabalho diferente e ganha um lugar diferente no produto.
 
-| Perfil | Trabalho | Onde trabalha | Vê |
-|---|---|---|---|
-| **Agente** | Atender rápido | Celular (app Android; web como plano B) | A fila das suas áreas e os chamados dele |
-| **Líder de área** *(novo, decisão P1)* | Garantir que a sua equipe dê conta | Celular e computador | A fila, a equipe e os indicadores **só das áreas dele** |
-| **Gestor** | Achar e resolver gargalos da operação | Computador (console web); celular para emergências e avisos | Tudo, em leitura e operação, e as análises |
-| **Administrador** | Manter pessoas, acessos, salas e o sistema funcionando | Computador (console) | O console de administração e a auditoria. Não precisa ser operador. |
-| **Painel** *(novo)* | Mostrar a fila numa TV | TV da guarita ou central | Só leitura, das áreas configuradas |
+| Perfil                                 | Trabalho                                               | Onde trabalha                                               | Vê                                                                  |
+| -------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| **Agente**                             | Atender rápido                                         | Celular (app Android; web como plano B)                     | A fila das suas áreas e os chamados dele                            |
+| **Líder de área** _(novo, decisão P1)_ | Garantir que a sua equipe dê conta                     | Celular e computador                                        | A fila, a equipe e os indicadores **só das áreas dele**             |
+| **Gestor**                             | Achar e resolver gargalos da operação                  | Computador (console web); celular para emergências e avisos | Tudo, em leitura e operação, e as análises                          |
+| **Administrador**                      | Manter pessoas, acessos, salas e o sistema funcionando | Computador (console)                                        | O console de administração e a auditoria. Não precisa ser operador. |
+| **Painel** _(novo)_                    | Mostrar a fila numa TV                                 | TV da guarita ou central                                    | Só leitura, das áreas configuradas                                  |
 
 **Permissões por capacidade, e não por nome de perfil.** No backend, os perfis viram conjuntos de
 permissões (`chamados.atender`, `analise.ver`, `usuarios.gerir`, `auditoria.ver`, `sistema.ver` e
@@ -225,17 +225,17 @@ botoeira ──► recebido ──► alguém assume ("A caminho") ──► con
 
 ### 5.1 Painéis
 
-| Painel | Pergunta que responde | Como mostra |
-|---|---|---|
-| **Visão geral** | Estamos dentro da meta? Melhorando ou piorando? | Percentual dentro da meta, mediana e p90 de espera e de atendimento, volume; cada número comparado com o período anterior |
-| **Quando** | Em que horários a operação não dá conta? | Mapa de calor dia da semana × hora, com o volume e a espera mediana; a linha de chamados abertos ao mesmo tempo |
-| **Capacidade** | Falta gente ou falta organização? | Por área e hora: chamados recebidos × pessoas em serviço (do interruptor da seção 3), e espera por chamado/pessoa |
-| **Onde** | Que salas e pedidos geram trabalho repetido? | Ranking de salas e pedidos; reincidência ("o projetor da Sala 03 pediu manutenção 5 vezes em 14 dias") vira candidato à manutenção preventiva |
-| **Roteamento** | O pedido chega na área certa? | Transferências por par de áreas, chamados na Triagem e o tempo perdido nelas |
-| **Desistência** | Quanto a demora custa? | Chamados cancelados pela sala e o tempo que ela esperou antes de desistir, por área e horário; mostra a demora que nenhuma média mostra |
-| **Equipe** | A carga está bem distribuída? | Chamados por pessoa e por turno; a concentração ("2 de 6 pessoas fazem 70%"). Serve para equilibrar, não para punir (decisão P3). |
-| **Confiabilidade** | A tecnologia atrapalha? | Botoeiras offline, reinícios, reenvios, chamados que a botoeira deixou de acompanhar, falhas de push |
-| **Emergências** | Toda emergência foi bem atendida? | A lista de cada uma, com a linha do tempo completa e o tempo de cada etapa |
+| Painel             | Pergunta que responde                           | Como mostra                                                                                                                                   |
+| ------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Visão geral**    | Estamos dentro da meta? Melhorando ou piorando? | Percentual dentro da meta, mediana e p90 de espera e de atendimento, volume; cada número comparado com o período anterior                     |
+| **Quando**         | Em que horários a operação não dá conta?        | Mapa de calor dia da semana × hora, com o volume e a espera mediana; a linha de chamados abertos ao mesmo tempo                               |
+| **Capacidade**     | Falta gente ou falta organização?               | Por área e hora: chamados recebidos × pessoas em serviço (do interruptor da seção 3), e espera por chamado/pessoa                             |
+| **Onde**           | Que salas e pedidos geram trabalho repetido?    | Ranking de salas e pedidos; reincidência ("o projetor da Sala 03 pediu manutenção 5 vezes em 14 dias") vira candidato à manutenção preventiva |
+| **Roteamento**     | O pedido chega na área certa?                   | Transferências por par de áreas, chamados na Triagem e o tempo perdido nelas                                                                  |
+| **Desistência**    | Quanto a demora custa?                          | Chamados cancelados pela sala e o tempo que ela esperou antes de desistir, por área e horário; mostra a demora que nenhuma média mostra       |
+| **Equipe**         | A carga está bem distribuída?                   | Chamados por pessoa e por turno; a concentração ("2 de 6 pessoas fazem 70%"). Serve para equilibrar, não para punir (decisão P3).             |
+| **Confiabilidade** | A tecnologia atrapalha?                         | Botoeiras offline, reinícios, reenvios, chamados que a botoeira deixou de acompanhar, falhas de push                                          |
+| **Emergências**    | Toda emergência foi bem atendida?               | A lista de cada uma, com a linha do tempo completa e o tempo de cada etapa                                                                    |
 
 ### 5.2 Achados automáticos
 
@@ -279,15 +279,15 @@ aparece.
 
 **Regras da primeira versão:**
 
-| Tipo | Condição | Dado mínimo |
-|---|---|---|
-| Capacidade | Espera mediana de uma área numa faixa de dia e hora acima de 1,5× a meta, com mais de 2 chamados por pessoa em serviço | 10 chamados na faixa em 4 semanas |
-| Reincidência | Uma sala com o dobro de pedidos da segunda colocada, ou o mesmo pedido repetido em menos de 24 h | 5 pedidos da sala em 7 dias |
-| Rota faltando | Um pedido chegou sem rota e foi transferido sempre para a mesma área | 3 ocorrências |
-| Transferência | Um par de áreas concentra 40% ou mais das transferências | 5 transferências no período |
-| Desistência | Mais de 20% de cancelamentos pela sala numa faixa de espera | 10 chamados na faixa |
-| Ninguém em serviço | Chamados recebidos numa área sem nenhuma pessoa em serviço | 3 ocorrências na semana |
-| Botoeira instável | Reinícios ou tempo offline acima do normal das outras | 3 reinícios ou 1 h offline na semana |
+| Tipo               | Condição                                                                                                               | Dado mínimo                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Capacidade         | Espera mediana de uma área numa faixa de dia e hora acima de 1,5× a meta, com mais de 2 chamados por pessoa em serviço | 10 chamados na faixa em 4 semanas    |
+| Reincidência       | Uma sala com o dobro de pedidos da segunda colocada, ou o mesmo pedido repetido em menos de 24 h                       | 5 pedidos da sala em 7 dias          |
+| Rota faltando      | Um pedido chegou sem rota e foi transferido sempre para a mesma área                                                   | 3 ocorrências                        |
+| Transferência      | Um par de áreas concentra 40% ou mais das transferências                                                               | 5 transferências no período          |
+| Desistência        | Mais de 20% de cancelamentos pela sala numa faixa de espera                                                            | 10 chamados na faixa                 |
+| Ninguém em serviço | Chamados recebidos numa área sem nenhuma pessoa em serviço                                                             | 3 ocorrências na semana              |
+| Botoeira instável  | Reinícios ou tempo offline acima do normal das outras                                                                  | 3 reinícios ou 1 h offline na semana |
 
 Os limites são pontos de partida e passam a ser ajustáveis em Configurações depois do piloto.
 
@@ -308,15 +308,15 @@ Isso entra quando houver alguns meses de observações acumuladas.
 
 ### 5.3 Dados novos que a análise precisa
 
-| Dado | Por quê | Como |
-|---|---|---|
-| Em serviço / fora de serviço | Capacidade | Tabela `turnos` (início e fim por pessoa) |
-| Observação ao concluir e motivo ao transferir | Entender a recorrência e o roteamento | No `detalhe` (jsonb) do evento, que já existe |
-| Quem cancelou e depois de quanto tempo | Desistência | Já existe (`cancelado_em`, evento) |
-| Histórico online/offline das botoeiras | Confiabilidade | Tabela `botoeira_eventos` |
-| Andar e bloco da sala | Agrupar e calcular deslocamento | Colunas em `salas` |
-| Achados automáticos | Guardar, atualizar e fechar cada achado | Tabela `achados` (seção 5.2) |
-| *(opcional, decisão P2)* "Cheguei na sala" | Separar o deslocamento do serviço | Um toque a mais para o agente; só se a gestão precisar dessa resposta |
+| Dado                                          | Por quê                                 | Como                                                                  |
+| --------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- |
+| Em serviço / fora de serviço                  | Capacidade                              | Tabela `turnos` (início e fim por pessoa)                             |
+| Observação ao concluir e motivo ao transferir | Entender a recorrência e o roteamento   | No `detalhe` (jsonb) do evento, que já existe                         |
+| Quem cancelou e depois de quanto tempo        | Desistência                             | Já existe (`cancelado_em`, evento)                                    |
+| Histórico online/offline das botoeiras        | Confiabilidade                          | Tabela `botoeira_eventos`                                             |
+| Andar e bloco da sala                         | Agrupar e calcular deslocamento         | Colunas em `salas`                                                    |
+| Achados automáticos                           | Guardar, atualizar e fechar cada achado | Tabela `achados` (seção 5.2)                                          |
+| _(opcional, decisão P2)_ "Cheguei na sala"    | Separar o deslocamento do serviço       | Um toque a mais para o agente; só se a gestão precisar dessa resposta |
 
 **Todas as consultas agregam no servidor.** O líder de área recebe os mesmos painéis já filtrados
 pelas áreas dele. Cada rota tem o teste "fora da área → 404".
@@ -369,14 +369,14 @@ o gestor e o administrador usam no computador uma tela pensada para o celular.
 
 **Daqui em diante, dois produtos, cada um para um lugar:**
 
-| | App do agente | Console |
-|---|---|---|
-| **Para quem** | Agente e líder de área, em campo | Gestor, líder de área, administrador e a TV |
-| **Onde** | Celular. O APK é o principal. | Computador, no navegador |
-| **Para quê** | Receber o chamado, ir até a sala, concluir | Acompanhar a operação, achar gargalos, administrar |
-| **Telas** | Fila, Meus chamados, Detalhe, Emergência, Perfil | Agora, Salas, Avisos, Histórico, Análise, Administração e Painel de parede |
-| **Tecnologia** | Expo, como hoje | App web próprio, em React com Vite |
-| **Endereço** | APK; web em `/app` | `/console` |
+|                | App do agente                                    | Console                                                                    |
+| -------------- | ------------------------------------------------ | -------------------------------------------------------------------------- |
+| **Para quem**  | Agente e líder de área, em campo                 | Gestor, líder de área, administrador e a TV                                |
+| **Onde**       | Celular. O APK é o principal.                    | Computador, no navegador                                                   |
+| **Para quê**   | Receber o chamado, ir até a sala, concluir       | Acompanhar a operação, achar gargalos, administrar                         |
+| **Telas**      | Fila, Meus chamados, Detalhe, Emergência, Perfil | Agora, Salas, Avisos, Histórico, Análise, Administração e Painel de parede |
+| **Tecnologia** | Expo, como hoje                                  | App web próprio, em React com Vite                                         |
+| **Endereço**   | APK; web em `/app`                               | `/console`                                                                 |
 
 **O agente acessa pela web?** Sim, mas como plano B, não como o caminho normal:
 
@@ -455,27 +455,27 @@ Cada item vira um teste de ponta a ponta (a 3.5 da Fase 3) **antes** da troca de
 
 ## 8. Decisões
 
-| # | Pergunta | Recomendação |
-|---|---|---|
-| P1 | Existe a figura do líder de área no Hub? | **Decidido:** Criar o perfil. Se não existir, a permissão fica pronta e o perfil é ativado depois. |
-| P2 | Vale pedir "Cheguei na sala" ao agente? | **Decidido:** Não no início. Medir só espera e atendimento, e acrescentar se a gestão precisar separar o deslocamento. |
-| P3 | Os painéis mostram pessoas por nome? | **Decidido:** Para a Gestão, sim, com o aviso de uso para equilíbrio da carga. Para o líder de área, só a equipe dele. Registrar na política de privacidade (Fase 3, 3.9). |
-| P4 | Os consoles web ficam no Expo web ou num app web separado (Vite + React)? | **Decidido:** app web separado (`apps/console`). O Expo fica só com o app do agente. A API, os tipos (`packages/contrato`) e o design system (`design-system/`) são compartilhados. Ver "Onde cada perfil trabalha" e "Organização do repositório" na seção 6. |
-| P5 | Vai ter TV na guarita ou central no piloto? | **Decidido:** Se tiver, o painel de parede entra na primeira entrega. |
-| P6 | Metas por área | **Decidido:** 5 min para Segurança e 10 min para as demais, ajustadas com os dados do piloto. |
+| #   | Pergunta                                                                  | Recomendação                                                                                                                                                                                                                                                   |
+| --- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | Existe a figura do líder de área no Hub?                                  | **Decidido:** Criar o perfil. Se não existir, a permissão fica pronta e o perfil é ativado depois.                                                                                                                                                             |
+| P2  | Vale pedir "Cheguei na sala" ao agente?                                   | **Decidido:** Não no início. Medir só espera e atendimento, e acrescentar se a gestão precisar separar o deslocamento.                                                                                                                                         |
+| P3  | Os painéis mostram pessoas por nome?                                      | **Decidido:** Para a Gestão, sim, com o aviso de uso para equilíbrio da carga. Para o líder de área, só a equipe dele. Registrar na política de privacidade (Fase 3, 3.9).                                                                                     |
+| P4  | Os consoles web ficam no Expo web ou num app web separado (Vite + React)? | **Decidido:** app web separado (`apps/console`). O Expo fica só com o app do agente. A API, os tipos (`packages/contrato`) e o design system (`design-system/`) são compartilhados. Ver "Onde cada perfil trabalha" e "Organização do repositório" na seção 6. |
+| P5  | Vai ter TV na guarita ou central no piloto?                               | **Decidido:** Se tiver, o painel de parede entra na primeira entrega.                                                                                                                                                                                          |
+| P6  | Metas por área                                                            | **Decidido:** 5 min para Segurança e 10 min para as demais, ajustadas com os dados do piloto.                                                                                                                                                                  |
 
 ---
 
 ## 9. Roteiro
 
-| Etapa | Entrega | Estimativa |
-|---|---|---|
-| 0 | Reorganização do repositório (só estrutura, PR para a `dev`); lista de paridade virando testes E2E; protótipos das telas principais para validar com quem usa | 1 a 2 semanas |
-| 1 | Backend: permissões por capacidade, auditoria administrativa, avisos persistidos, turnos | 1 a 2 semanas |
-| 2 | Console de administração: Pessoas (convite, aprovação, sessões, desbloqueio), Acessos, Auditoria | 2 semanas |
-| 3 | Novo app do agente e console da operação (Agora, Salas, Avisos) | 3 semanas |
-| 4 | Análise: visão geral, quando, onde, desistência, roteamento, confiabilidade; depois capacidade e equipe, quando houver turnos registrados | 2 a 3 semanas |
-| 5 | Configurações (metas, escalonamento, expediente), saúde do sistema, painel de parede | 1 a 2 semanas |
+| Etapa | Entrega                                                                                                                                                       | Estimativa    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 0     | Reorganização do repositório (só estrutura, PR para a `dev`); lista de paridade virando testes E2E; protótipos das telas principais para validar com quem usa | 1 a 2 semanas |
+| 1     | Backend: permissões por capacidade, auditoria administrativa, avisos persistidos, turnos                                                                      | 1 a 2 semanas |
+| 2     | Console de administração: Pessoas (convite, aprovação, sessões, desbloqueio), Acessos, Auditoria                                                              | 2 semanas     |
+| 3     | Novo app do agente e console da operação (Agora, Salas, Avisos)                                                                                               | 3 semanas     |
+| 4     | Análise: visão geral, quando, onde, desistência, roteamento, confiabilidade; depois capacidade e equipe, quando houver turnos registrados                     | 2 a 3 semanas |
+| 5     | Configurações (metas, escalonamento, expediente), saúde do sistema, painel de parede                                                                          | 1 a 2 semanas |
 
 A troca do app antigo pelo novo só acontece com a lista de paridade toda verde.
 

@@ -47,6 +47,7 @@ O backend envia o push pelo Expo Push Service (`PUSH_HABILITADO=true` no `backen
 ### Alerta de emergência com o app fechado
 
 Com o app aberto, a emergência ocupa a tela inteira e toca o alarme até alguém tocar "Estou a caminho". Com o app fechado, chega um push de prioridade máxima. Ao tocar nele, o app abre e mostra o alerta em tela cheia. Para não perder emergências, peça a cada agente que:
+
 - permita as notificações do app;
 - desative a **economia de bateria** para o app (Configurações → Apps → Botoeira Hub Goiás → Bateria → Sem restrições);
 - não silencie o canal "Emergências".

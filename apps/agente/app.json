@@ -41,9 +41,7 @@
         "expo-notifications",
         {
           "color": "#0E5C6E",
-          "sounds": [
-            "./assets/sons/alarme.wav"
-          ]
+          "sounds": ["./assets/sons/alarme.wav"]
         }
       ],
       [

@@ -6,17 +6,17 @@ arquitetura em [docs/adr/](docs/adr/).
 
 ## Mapa
 
-| Pasta | O que é |
-|---|---|
-| `backend/` | API, WebSocket e integração MQTT (Node.js, TypeScript, Fastify 5, PostgreSQL, Zod) |
-| `backend/src/modulos/` | Um módulo por assunto: `autenticacao`, `chamados`, `areas`, `salas`, `usuarios`, `notificacoes` |
-| `backend/src/integracoes/mqtt/` | Contrato com a botoeira (`contrato.ts`) e cliente MQTT (`cliente.ts`) |
-| `backend/migrations/` | SQL aplicado ao iniciar, em ordem. Nunca edite uma migration já publicada: crie outra |
-| `backend/tests/` | `integration/aceite.test.ts` (T01 a T14+), `integration/cadastro.test.ts` e `unit/` |
-| `frontend/` | App Expo (Android e web). Leia [frontend/AGENTS.md](frontend/AGENTS.md) antes de mexer |
-| `botoeira_wokwi/` | Firmware do ESP32 em portas e adaptadores (`dominio`, `aplicacao`, `adaptadores`, `config`) |
-| `infra/` | `docker-compose.yml` (Postgres e Mosquitto), backup e restauração |
-| `docs/` | Operação, APK, testes de aceite, ADRs e [propostas/](docs/propostas/) de robustez |
+| Pasta                           | O que é                                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `backend/`                      | API, WebSocket e integração MQTT (Node.js, TypeScript, Fastify 5, PostgreSQL, Zod)              |
+| `backend/src/modulos/`          | Um módulo por assunto: `autenticacao`, `chamados`, `areas`, `salas`, `usuarios`, `notificacoes` |
+| `backend/src/integracoes/mqtt/` | Contrato com a botoeira (`contrato.ts`) e cliente MQTT (`cliente.ts`)                           |
+| `backend/migrations/`           | SQL aplicado ao iniciar, em ordem. Nunca edite uma migration já publicada: crie outra           |
+| `backend/tests/`                | `integration/aceite.test.ts` (T01 a T14+), `integration/cadastro.test.ts` e `unit/`             |
+| `frontend/`                     | App Expo (Android e web). Leia [frontend/AGENTS.md](frontend/AGENTS.md) antes de mexer          |
+| `botoeira_wokwi/`               | Firmware do ESP32 em portas e adaptadores (`dominio`, `aplicacao`, `adaptadores`, `config`)     |
+| `infra/`                        | `docker-compose.yml` (Postgres e Mosquitto), backup e restauração                               |
+| `docs/`                         | Operação, APK, testes de aceite, ADRs e [propostas/](docs/propostas/) de robustez               |
 
 ## Antes de fechar qualquer tarefa
 

@@ -51,11 +51,11 @@ central, e ninguém fica sabendo.
 
 **Proposta:** um workflow em `.github/workflows/ci.yml` que roda em todo PR:
 
-| Job | O que roda |
-|---|---|
-| Backend | Postgres como serviço do CI, `npm ci`, typecheck e testes (inclui T02, T08 e T10, que a especificação exige a cada mudança) |
-| Frontend | `npm ci`, typecheck e `build:web` |
-| Firmware | `pio test -e native` e `verificar_arquitetura.py` |
+| Job      | O que roda                                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | Postgres como serviço do CI, `npm ci`, typecheck e testes (inclui T02, T08 e T10, que a especificação exige a cada mudança) |
+| Frontend | `npm ci`, typecheck e `build:web`                                                                                           |
+| Firmware | `pio test -e native` e `verificar_arquitetura.py`                                                                           |
 
 Detalhes que vêm do smart-soccer-hub:
 

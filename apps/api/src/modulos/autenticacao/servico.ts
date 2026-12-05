@@ -1,9 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { ehViolacaoUnica, type Db } from '../../compartilhado/db.js';
-import { ErroHttp, naoAutenticado } from '../../compartilhado/erros.js';
-import type { Perfil } from '../../compartilhado/tipos.js';
-import { buscarUsuario, type UsuarioDto } from '../usuarios/repositorio.js';
-import { gerarHashSenha, senhaConfere } from './senhas.js';
+import { createHash, randomBytes } from "node:crypto";
+import { ehViolacaoUnica, type Db } from "../../compartilhado/db.js";
+import { ErroHttp, naoAutenticado } from "../../compartilhado/erros.js";
+import type { Perfil } from "../../compartilhado/tipos.js";
+import { buscarUsuario, type UsuarioDto } from "../usuarios/repositorio.js";
+import { gerarHashSenha, senhaConfere } from "./senhas.js";
 
 const MAX_FALHAS = 5;
 const BLOQUEIO_MINUTOS = 15;
@@ -17,7 +17,7 @@ export interface ParDeTokens {
 
 export type AssinarToken = (payload: { sub: string; perfil: Perfil; areas: string[] }) => string;
 
-const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
+const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 
 // Hash de referencia para gastar o mesmo tempo quando o e-mail nao existe (evita enumeracao).
 let hashFalso: Promise<string> | undefined;
@@ -43,22 +43,27 @@ export class ServicoAutenticacao {
       );
       return this.emitir(rows[0]!.id);
     } catch (e) {
-      if (ehViolacaoUnica(e)) throw new ErroHttp(409, 'email_em_uso', 'Já existe uma conta com este e-mail. Use "Entrar".');
+      if (ehViolacaoUnica(e))
+        throw new ErroHttp(
+          409,
+          "email_em_uso",
+          'Já existe uma conta com este e-mail. Use "Entrar".',
+        );
       throw e;
     }
   }
 
   async login(email: string, senha: string): Promise<ParDeTokens> {
     const { rows } = await this.db.query<{
-      id: string; senha_hash: string; ativo: boolean;
-    }>('SELECT id, senha_hash, ativo FROM usuarios WHERE email = $1', [
-      email.trim().toLowerCase(),
-    ]);
+      id: string;
+      senha_hash: string;
+      ativo: boolean;
+    }>("SELECT id, senha_hash, ativo FROM usuarios WHERE email = $1", [email.trim().toLowerCase()]);
     const u = rows[0];
-    const invalidas = new ErroHttp(401, 'credenciais_invalidas', 'E-mail ou senha incorretos');
+    const invalidas = new ErroHttp(401, "credenciais_invalidas", "E-mail ou senha incorretos");
 
     if (!u) {
-      hashFalso ??= gerarHashSenha('senha-que-nao-existe');
+      hashFalso ??= gerarHashSenha("senha-que-nao-existe");
       await senhaConfere(await hashFalso, senha);
       throw invalidas;
     }
@@ -75,12 +80,19 @@ export class ServicoAutenticacao {
       [u.id, MAX_FALHAS, BLOQUEIO_MINUTOS],
     );
     if (reserva.rowCount === 0)
-      throw new ErroHttp(429, 'bloqueado', 'Muitas tentativas erradas. Tente de novo em alguns minutos.');
+      throw new ErroHttp(
+        429,
+        "bloqueado",
+        "Muitas tentativas erradas. Tente de novo em alguns minutos.",
+      );
 
     if (!(await senhaConfere(u.senha_hash, senha))) throw invalidas;
-    if (!u.ativo) throw invalidas;   // usuario inativo nao entra (RF01)
+    if (!u.ativo) throw invalidas; // usuario inativo nao entra (RF01)
 
-    await this.db.query('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $1', [u.id]);
+    await this.db.query(
+      "UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $1",
+      [u.id],
+    );
     return this.emitir(u.id);
   }
 
@@ -106,7 +118,7 @@ export class ServicoAutenticacao {
    */
   async logout(tokenRenovacao: string): Promise<string | null> {
     const { rows } = await this.db.query<{ usuario_id: string }>(
-      'UPDATE sessoes SET revogada_em = COALESCE(revogada_em, now()) WHERE token_hash = $1 RETURNING usuario_id',
+      "UPDATE sessoes SET revogada_em = COALESCE(revogada_em, now()) WHERE token_hash = $1 RETURNING usuario_id",
       [hashToken(tokenRenovacao)],
     );
     return rows[0]?.usuario_id ?? null;
@@ -114,22 +126,27 @@ export class ServicoAutenticacao {
 
   /** Desativacao/troca de senha: revoga todas as sessoes e remove os aparelhos de push. */
   async revogarTudo(usuarioId: string): Promise<void> {
-    await this.db.query('UPDATE sessoes SET revogada_em = now() WHERE usuario_id = $1 AND revogada_em IS NULL', [
-      usuarioId,
-    ]);
-    await this.db.query('DELETE FROM dispositivos_push WHERE usuario_id = $1', [usuarioId]);
+    await this.db.query(
+      "UPDATE sessoes SET revogada_em = now() WHERE usuario_id = $1 AND revogada_em IS NULL",
+      [usuarioId],
+    );
+    await this.db.query("DELETE FROM dispositivos_push WHERE usuario_id = $1", [usuarioId]);
   }
 
   private async emitir(usuarioId: string): Promise<ParDeTokens> {
     const usuario = await buscarUsuario(this.db, usuarioId);
     if (!usuario) throw naoAutenticado();
-    const tokenRenovacao = randomBytes(32).toString('base64url');
+    const tokenRenovacao = randomBytes(32).toString("base64url");
     await this.db.query(
       `INSERT INTO sessoes (usuario_id, token_hash, expira_em)
        VALUES ($1, $2, now() + make_interval(days => $3))`,
       [usuarioId, hashToken(tokenRenovacao), this.renovacaoDias],
     );
-    const tokenAcesso = this.assinar({ sub: usuarioId, perfil: usuario.perfil, areas: usuario.areas.map((a) => a.id) });
+    const tokenAcesso = this.assinar({
+      sub: usuarioId,
+      perfil: usuario.perfil,
+      areas: usuario.areas.map((a) => a.id),
+    });
     return { tokenAcesso, tokenRenovacao, expiraEmSegundos: this.acessoMinutos * 60, usuario };
   }
 }

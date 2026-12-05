@@ -1,28 +1,34 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { Db } from '../../compartilhado/db.js';
-import { naoAutenticado, proibido } from '../../compartilhado/erros.js';
-import type { Perfil, UsuarioAtual } from '../../compartilhado/tipos.js';
-import { carregarUsuarioAtual } from '../usuarios/repositorio.js';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Db } from "../../compartilhado/db.js";
+import { naoAutenticado, proibido } from "../../compartilhado/erros.js";
+import type { Perfil, UsuarioAtual } from "../../compartilhado/tipos.js";
+import { carregarUsuarioAtual } from "../usuarios/repositorio.js";
 
-declare module '@fastify/jwt' {
+declare module "@fastify/jwt" {
   interface FastifyJWT {
     payload: { sub: string; perfil: Perfil; areas: string[] };
     user: { sub: string; perfil: Perfil; areas: string[] };
   }
 }
 
-declare module 'fastify' {
+declare module "fastify" {
   interface FastifyRequest {
     usuario: UsuarioAtual;
   }
   interface FastifyInstance {
     autenticar: (req: FastifyRequest, rep: FastifyReply) => Promise<void>;
-    exigirPerfil: (...perfis: Perfil[]) => (req: FastifyRequest, rep: FastifyReply) => Promise<void>;
+    exigirPerfil: (
+      ...perfis: Perfil[]
+    ) => (req: FastifyRequest, rep: FastifyReply) => Promise<void>;
   }
 }
 
 /** Valida o token e recarrega o usuario do banco: usuario desativado perde o acesso na hora (T12). */
-export async function usuarioDoToken(app: FastifyInstance, db: Db, token: string): Promise<UsuarioAtual> {
+export async function usuarioDoToken(
+  app: FastifyInstance,
+  db: Db,
+  token: string,
+): Promise<UsuarioAtual> {
   let sub: string;
   try {
     sub = app.jwt.verify<{ sub: string }>(token).sub;
@@ -35,16 +41,20 @@ export async function usuarioDoToken(app: FastifyInstance, db: Db, token: string
 }
 
 export function registrarAutenticacao(app: FastifyInstance, db: Db): void {
-  app.decorateRequest('usuario', null as unknown as UsuarioAtual);
+  app.decorateRequest("usuario", null as unknown as UsuarioAtual);
 
-  app.decorate('autenticar', async (req: FastifyRequest) => {
+  app.decorate("autenticar", async (req: FastifyRequest) => {
     const cab = req.headers.authorization;
-    if (!cab?.startsWith('Bearer ')) throw naoAutenticado();
+    if (!cab?.startsWith("Bearer ")) throw naoAutenticado();
     req.usuario = await usuarioDoToken(app, db, cab.slice(7));
   });
 
-  app.decorate('exigirPerfil', (...perfis: Perfil[]) => async (req: FastifyRequest, rep: FastifyReply) => {
-    await app.autenticar(req, rep);
-    if (!perfis.includes(req.usuario.perfil)) throw proibido();
-  });
+  app.decorate(
+    "exigirPerfil",
+    (...perfis: Perfil[]) =>
+      async (req: FastifyRequest, rep: FastifyReply) => {
+        await app.autenticar(req, rep);
+        if (!perfis.includes(req.usuario.perfil)) throw proibido();
+      },
+  );
 }

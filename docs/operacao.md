@@ -2,11 +2,11 @@
 
 ## 1. Componentes e portas
 
-| Componente | Como roda | Porta |
-|---|---|---|
-| PostgreSQL | Docker (`infra/docker-compose.yml`) | 5432 (ou `POSTGRES_PORTA`) |
-| Backend (API, WebSocket, app web em `/app`) | `npm run dev` ou `npm run build && npm start` em `backend/` | 3000 |
-| Broker MQTT | PoC: público `broker.hivemq.com`. Piloto: Mosquitto privado (`--profile broker`) | 1883 / 8883 |
+| Componente                                  | Como roda                                                                        | Porta                      |
+| ------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------- |
+| PostgreSQL                                  | Docker (`infra/docker-compose.yml`)                                              | 5432 (ou `POSTGRES_PORTA`) |
+| Backend (API, WebSocket, app web em `/app`) | `npm run dev` ou `npm run build && npm start` em `backend/`                      | 3000                       |
+| Broker MQTT                                 | PoC: público `broker.hivemq.com`. Piloto: Mosquitto privado (`--profile broker`) | 1883 / 8883                |
 
 ## 2. Configuração (`backend/.env`)
 
@@ -17,7 +17,7 @@ Copie `backend/.env.example` para `backend/.env`. Os campos mais importantes:
   - `CORS_ORIGENS` com `*` ou com alguma origem que não comece com `https://`;
   - `MQTT_URL` vazia, sem `mqtts://` ou apontando para um broker público (`broker.hivemq.com`, `test.mosquitto.org`, `broker.emqx.io`);
   - autocadastro aberto (`CADASTRO_ABERTO` vazio ou `true`) sem `CADASTRO_DOMINIOS`.
-  No `local` o backend sobe assim mesmo (é a demonstração), mas escreve no log um aviso `ATENCAO: APP_ENV=local aceita N configuracao(oes) insegura(s)` com a mesma lista. Se esse aviso aparecer num servidor, falta `APP_ENV=piloto`.
+    No `local` o backend sobe assim mesmo (é a demonstração), mas escreve no log um aviso `ATENCAO: APP_ENV=local aceita N configuracao(oes) insegura(s)` com a mesma lista. Se esse aviso aparecer num servidor, falta `APP_ENV=piloto`.
 - `TRUST_PROXY`: só com proxy reverso (HTTPS) na frente da API. Informe o IP ou a faixa do proxy (ex.: `127.0.0.1` ou `10.0.0.0/8`). Vazio, o `X-Forwarded-For` é ignorado; ligado para qualquer origem, o IP poderia ser forjado para escapar do limite de login.
 
 - `JWT_SEGREDO`: valor aleatório longo. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
@@ -67,6 +67,7 @@ Qualquer pessoa com o app pode tocar em **"Criar conta"** no login (nome, e-mail
 ## 5. Usuários, áreas, salas e rotas
 
 Tudo pela aba **Cadastros** do app, como administrador, sem mexer no código (RF10):
+
 - **Usuários:** perfil (agente, gestor ou administrador) e áreas atendidas. Desativar um usuário corta o acesso na hora (tokens revogados, push removido, WebSocket derrubado).
 - **Rotas:** ligam o código do pedido (`limpeza`) ou um prefixo (`manut_*`) a uma ou mais áreas. Um pedido sem rota vai para a **Triagem**, e a gestão é avisada.
 - **Salas:** o código precisa ser igual ao `SALA_ID` do firmware. Uma sala desconhecida que enviar chamado é criada automaticamente, para o chamado não se perder.
@@ -104,14 +105,14 @@ Copie os `.dump` para fora do notebook (pendrive, nuvem). Backup que só existe 
 
 ### Recuperação
 
-| Situação | O que fazer |
-|---|---|
-| Backend caiu | Rode `npm start` de novo. Nada se perde: tudo é gravado no banco antes de notificar, e chamados abertos continuam na fila (T07). |
-| Banco corrompido ou notebook trocado | Suba o Docker, rode `./infra/restaurar.sh BACKUP --producao`, depois o backend |
-| Esqueceram a senha do admin | Outro administrador redefine em Cadastros. Se não houver nenhum: `docker compose -f infra/docker-compose.yml exec postgres psql -U botoeira -c "DELETE FROM usuarios WHERE perfil='administrador'"` e reinicie o backend (recria a partir de `ADMIN_EMAIL`/`ADMIN_SENHA`) |
-| Botoeira não muda de estado após "A caminho" | Veja `/saude` (mqtt), a raiz de tópicos e o painel **Botoeiras**. O detalhe do chamado avisa quando a botoeira não foi avisada |
-| Chamado com o selo "Botoeira não acompanha mais" | A botoeira reiniciou ou a sala fez outro pedido. O chamado continua valendo: vá até a sala ou confirme com ela, e conclua ou deixe a sala cancelar. "A caminho" e "Concluir" não aparecem na tela da botoeira |
-| Aviso "sala aguardando, mas o chamado não chegou" | A botoeira está esperando atendimento, mas o chamado não chegou ao sistema (backend ou broker fora do ar na hora do pedido). Vá até a sala |
+| Situação                                          | O que fazer                                                                                                                                                                                                                                                               |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend caiu                                      | Rode `npm start` de novo. Nada se perde: tudo é gravado no banco antes de notificar, e chamados abertos continuam na fila (T07).                                                                                                                                          |
+| Banco corrompido ou notebook trocado              | Suba o Docker, rode `./infra/restaurar.sh BACKUP --producao`, depois o backend                                                                                                                                                                                            |
+| Esqueceram a senha do admin                       | Outro administrador redefine em Cadastros. Se não houver nenhum: `docker compose -f infra/docker-compose.yml exec postgres psql -U botoeira -c "DELETE FROM usuarios WHERE perfil='administrador'"` e reinicie o backend (recria a partir de `ADMIN_EMAIL`/`ADMIN_SENHA`) |
+| Botoeira não muda de estado após "A caminho"      | Veja `/saude` (mqtt), a raiz de tópicos e o painel **Botoeiras**. O detalhe do chamado avisa quando a botoeira não foi avisada                                                                                                                                            |
+| Chamado com o selo "Botoeira não acompanha mais"  | A botoeira reiniciou ou a sala fez outro pedido. O chamado continua valendo: vá até a sala ou confirme com ela, e conclua ou deixe a sala cancelar. "A caminho" e "Concluir" não aparecem na tela da botoeira                                                             |
+| Aviso "sala aguardando, mas o chamado não chegou" | A botoeira está esperando atendimento, mas o chamado não chegou ao sistema (backend ou broker fora do ar na hora do pedido). Vá até a sala                                                                                                                                |
 
 ## 8. Problemas comuns
 

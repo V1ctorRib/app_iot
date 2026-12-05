@@ -1,8 +1,12 @@
 // Tipos do contrato da API do backend.
-export type Perfil = 'agente' | 'gestor' | 'administrador';
-export type StatusChamado = 'aguardando' | 'a_caminho' | 'atendido' | 'cancelado';
+export type Perfil = "agente" | "gestor" | "administrador";
+export type StatusChamado = "aguardando" | "a_caminho" | "atendido" | "cancelado";
 
-export interface AreaResumo { id: string; codigo: string; nome: string }
+export interface AreaResumo {
+  id: string;
+  codigo: string;
+  nome: string;
+}
 
 export interface Usuario {
   id: string;
@@ -19,7 +23,7 @@ export interface Chamado {
   sala: { codigo: string; nome: string };
   pedido: string;
   descricao: string;
-  prioridade: 'normal' | 'alta';
+  prioridade: "normal" | "alta";
   status: StatusChamado;
   tentativas: number;
   horaBotoeira: string | null;
@@ -46,7 +50,7 @@ export type ChamadoDetalhe = Chamado & { eventos: EventoChamado[] };
 
 export interface Botoeira {
   sala: { id: string; codigo: string; nome: string; ativa: boolean };
-  status: 'online' | 'offline' | 'desconhecido';
+  status: "online" | "offline" | "desconhecido";
   estado: string | null;
   ultimoSinalEm: string | null;
 }
@@ -54,8 +58,12 @@ export interface Botoeira {
 export interface Sessao {
   tokenAcesso: string;
   tokenRenovacao: string;
-  expiraEm: number;          // epoch ms do token de acesso
+  expiraEm: number; // epoch ms do token de acesso
   usuario: Usuario;
 }
 
-export interface ErroApi { codigo: string; mensagem: string; assumidoPor?: { nome: string } }
+export interface ErroApi {
+  codigo: string;
+  mensagem: string;
+  assumidoPor?: { nome: string };
+}

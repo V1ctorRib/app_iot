@@ -1,5 +1,5 @@
-import type { Executor } from '../../compartilhado/db.js';
-import type { Perfil, UsuarioAtual } from '../../compartilhado/tipos.js';
+import type { Executor } from "../../compartilhado/db.js";
+import type { Perfil, UsuarioAtual } from "../../compartilhado/tipos.js";
 
 export interface UsuarioDto {
   id: string;
@@ -24,13 +24,21 @@ export async function listarUsuarios(db: Executor): Promise<UsuarioDto[]> {
 }
 
 export async function buscarUsuario(db: Executor, id: string): Promise<UsuarioDto | null> {
-  const { rows } = await db.query<UsuarioDto>(`${SELECT_USUARIO} WHERE u.id = $1 GROUP BY u.id`, [id]);
+  const { rows } = await db.query<UsuarioDto>(`${SELECT_USUARIO} WHERE u.id = $1 GROUP BY u.id`, [
+    id,
+  ]);
   return rows[0] ?? null;
 }
 
 /** Usuario ativo com as areas atuais; null se nao existe ou esta inativo. */
 export async function carregarUsuarioAtual(db: Executor, id: string): Promise<UsuarioAtual | null> {
-  const { rows } = await db.query<{ id: string; nome: string; email: string; perfil: Perfil; area_ids: string[] }>(
+  const { rows } = await db.query<{
+    id: string;
+    nome: string;
+    email: string;
+    perfil: Perfil;
+    area_ids: string[];
+  }>(
     `SELECT u.id, u.nome, u.email, u.perfil,
             COALESCE(array_agg(ua.area_id) FILTER (WHERE ua.area_id IS NOT NULL), '{}') AS area_ids
        FROM usuarios u
@@ -40,14 +48,20 @@ export async function carregarUsuarioAtual(db: Executor, id: string): Promise<Us
     [id],
   );
   const r = rows[0];
-  return r ? { id: r.id, nome: r.nome, email: r.email, perfil: r.perfil, areaIds: r.area_ids } : null;
+  return r
+    ? { id: r.id, nome: r.nome, email: r.email, perfil: r.perfil, areaIds: r.area_ids }
+    : null;
 }
 
-export async function definirAreas(db: Executor, usuarioId: string, areaIds: string[]): Promise<void> {
-  await db.query('DELETE FROM usuario_areas WHERE usuario_id = $1', [usuarioId]);
+export async function definirAreas(
+  db: Executor,
+  usuarioId: string,
+  areaIds: string[],
+): Promise<void> {
+  await db.query("DELETE FROM usuario_areas WHERE usuario_id = $1", [usuarioId]);
   if (areaIds.length)
     await db.query(
-      'INSERT INTO usuario_areas (usuario_id, area_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING',
+      "INSERT INTO usuario_areas (usuario_id, area_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
       [usuarioId, areaIds],
     );
 }

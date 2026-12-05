@@ -26,7 +26,7 @@ Em vez de um status novo, a proposta é uma **marcação** no chamado:
 
 - **O status diz em que pé está o atendimento** (aguardando, a caminho, atendido, cancelado). Saber
   se a botoeira ainda acompanha o chamado é outra informação. Um chamado pode estar "a caminho"
-  *e* com a botoeira desvinculada. Com um status novo, a informação "alguém já está indo" se
+  _e_ com a botoeira desvinculada. Com um status novo, a informação "alguém já está indo" se
   perderia.
 - **Um status novo mexeria em muitos lugares:** a restrição da tabela, o índice que evita chamado
   duplicado, a lista de status abertos, as abas do app e os relatórios. A marcação é uma coluna e
@@ -34,8 +34,8 @@ Em vez de um status novo, a proposta é uma **marcação** no chamado:
 
 **O que a marcação faz:**
 
-- O cartão e o detalhe do chamado mostram um selo: *"A botoeira da sala não acompanha mais este
-  pedido. Ele continua valendo, mas a tela da sala não vai atualizar."*
+- O cartão e o detalhe do chamado mostram um selo: _"A botoeira da sala não acompanha mais este
+  pedido. Ele continua valendo, mas a tela da sala não vai atualizar."_
 - A Gestão recebe um aviso no app. Se for emergência, também recebe push.
 - O backend **não manda resposta para a botoeira** sobre um chamado desvinculado, porque a botoeira
   aplicaria a resposta a outro pedido.
@@ -110,7 +110,7 @@ Esta é a correção definitiva, porque a botoeira deixa de esquecer o pedido.
 - Ao ligar, a botoeira lê o que estiver gravado, volta para "Aguardando" ou "A caminho" e reenvia o
   chamado **com o mesmo id** assim que conecta no broker. O backend já trata reenvio sem duplicar.
 - **O contador de chamados também fica gravado.** Hoje o id é `sala-contador-segundos desde que
-  ligou` ([ChamadoService.cpp:60](../../botoeira_wokwi/src/aplicacao/ChamadoService.cpp)), e os
+ligou` ([ChamadoService.cpp:60](../../botoeira_wokwi/src/aplicacao/ChamadoService.cpp)), e os
   dois números recomeçam quando a botoeira reinicia. Um id novo pode repetir o de um chamado antigo
   ainda aberto, e o backend juntaria os dois como se fossem um reenvio.
 - Com essa mudança, a botoeira volta publicando `aguardando`, e não `ocioso`, e a marcação do
@@ -157,17 +157,17 @@ Esta é a correção definitiva, porque a botoeira deixa de esquecer o pedido.
   sessão persistente. O broker não guarda nada para quem estava desconectado.
 - As 3 tentativas ([Config.h:37-38](../../botoeira_wokwi/src/config/Config.h)) cobrem só cerca de
   1 minuto.
-- Isso fere a regra *"nenhum chamado pode se perder"* da especificação. O teste T07 cobre só o
+- Isso fere a regra _"nenhum chamado pode se perder"_ da especificação. O teste T07 cobre só o
   chamado que já estava aberto antes de o backend cair.
 
 **Proposta — backend:** usar o monitor que já roda a cada minuto
 ([main.ts:52](../../backend/src/main.ts)). Se uma sala estiver em `aguardando` **há mais de 2
 minutos sem nenhum chamado aberto**, a Gestão recebe um aviso no app e um push, uma única vez:
-*"Sala 03 está aguardando atendimento, mas o pedido não chegou ao sistema."* Não dá para saber o que
+_"Sala 03 está aguardando atendimento, mas o pedido não chegou ao sistema."_ Não dá para saber o que
 foi pedido, mas alguém vai até a sala.
 
 - Precisa de uma coluna `estado_desde` na tabela de botoeiras.
-- **Por que esperar 2 minutos:** a botoeira publica `aguardando` *antes* de enviar o chamado
+- **Por que esperar 2 minutos:** a botoeira publica `aguardando` _antes_ de enviar o chamado
   ([ChamadoService.cpp:67-68](../../botoeira_wokwi/src/aplicacao/ChamadoService.cpp)). Uma checagem
   imediata daria alarme falso em todo chamado normal.
 
@@ -216,18 +216,18 @@ problema com menos mudança.
 
 **Opções (decisão D4):**
 
-| Opção | O que acontece | Onde muda |
-|---|---|---|
-| **A) Os dois continuam valendo; o anterior é marcado como desvinculado** (recomendada) | O chamado antigo continua na fila, com o selo "a botoeira não acompanha mais" (motivo `pedido_novo`). Quem atende decide. | Só backend |
-| B) O novo substitui o anterior | O antigo é cancelado automaticamente | Só backend |
-| C) A botoeira acompanha vários chamados | A tela mostra e atualiza todos | Firmware (grande) + resposta com id (F4) |
+| Opção                                                                                  | O que acontece                                                                                                            | Onde muda                                |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **A) Os dois continuam valendo; o anterior é marcado como desvinculado** (recomendada) | O chamado antigo continua na fila, com o selo "a botoeira não acompanha mais" (motivo `pedido_novo`). Quem atende decide. | Só backend                               |
+| B) O novo substitui o anterior                                                         | O antigo é cancelado automaticamente                                                                                      | Só backend                               |
+| C) A botoeira acompanha vários chamados                                                | A tela mostra e atualiza todos                                                                                            | Firmware (grande) + resposta com id (F4) |
 
 **Por que recomendamos a opção A:** é o princípio desta fase. A sala pode precisar das duas coisas
 (a limpeza continua necessária depois da emergência). Cancelar sozinho arrisca deixar alguém sem
 atendimento.
 
 **Complemento opcional no firmware (decisão D5):** ao escolher um pedido diferente com outro ativo,
-a botoeira pergunta *"Já existe um pedido em andamento. Cancelar e pedir este?"*.
+a botoeira pergunta _"Já existe um pedido em andamento. Cancelar e pedir este?"_.
 
 - Se a pessoa confirma, a botoeira publica o cancelamento do anterior antes do novo, e o backend
   fica sabendo a intenção da sala.
@@ -256,7 +256,7 @@ a botoeira pergunta *"Já existe um pedido em andamento. Cancelar e pedir este?"
   deixam de receber push.
 - No relatório por área, a emergência deixa de contar para a Gestão.
 
-**Por que acontece:** a regra 7 da especificação diz que o chamado *"some da fila de origem"*, mas
+**Por que acontece:** a regra 7 da especificação diz que o chamado _"some da fila de origem"_, mas
 não diz qual é a origem quando o chamado está em duas áreas.
 
 **Opções (decisão D6):**
@@ -275,13 +275,13 @@ não diz qual é a origem quando o chamado está em duas áreas.
 
 ## Resumo da fase
 
-| Item | Backend | Firmware | Decisão |
-|---|---|---|---|
-| 2.0 Ordem por sala | Fila por sala para todas as mensagens | — | — |
-| 2.1 Botoeira reinicia | Marcação `reinicio`, nunca cancela | Guarda o chamado e o contador na flash | D2 |
-| 2.2 Backend fora | Aviso de sala aguardando sem chamado | Reenvio sem limite, com intervalo maior | D3 |
-| 2.3 Pedido novo | Marcação `pedido_novo` | Pergunta antes de trocar de pedido (opcional) | D4, D5 |
-| 2.4 Transferência de emergência | Troca só a área de quem transferiu | — | D6 |
+| Item                            | Backend                               | Firmware                                      | Decisão |
+| ------------------------------- | ------------------------------------- | --------------------------------------------- | ------- |
+| 2.0 Ordem por sala              | Fila por sala para todas as mensagens | —                                             | —       |
+| 2.1 Botoeira reinicia           | Marcação `reinicio`, nunca cancela    | Guarda o chamado e o contador na flash        | D2      |
+| 2.2 Backend fora                | Aviso de sala aguardando sem chamado  | Reenvio sem limite, com intervalo maior       | D3      |
+| 2.3 Pedido novo                 | Marcação `pedido_novo`                | Pergunta antes de trocar de pedido (opcional) | D4, D5  |
+| 2.4 Transferência de emergência | Troca só a área de quem transferiu    | —                                             | D6      |
 
 ## Pronto quando
 

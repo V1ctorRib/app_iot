@@ -1,17 +1,26 @@
 // Ajustes locais do aparelho: som e vibracao dos avisos de chamado normal.
 // (O alerta de emergencia SEMPRE toca e vibra - RF07.)
-import { useEffect, useState } from 'react';
-import { armazenamento } from './armazenamento';
+import { useEffect, useState } from "react";
+import { armazenamento } from "./armazenamento";
 
-export interface Preferencias { som: boolean; vibracao: boolean }
+export interface Preferencias {
+  som: boolean;
+  vibracao: boolean;
+}
 
-const CHAVE = 'botoeira.preferencias';
+const CHAVE = "botoeira.preferencias";
 let atual: Preferencias = { som: true, vibracao: true };
 const ouvintes = new Set<(p: Preferencias) => void>();
 
-armazenamento.ler(CHAVE).then((v) => {
-  if (v) { atual = { ...atual, ...JSON.parse(v) }; ouvintes.forEach((fn) => fn(atual)); }
-}).catch(() => undefined);
+armazenamento
+  .ler(CHAVE)
+  .then((v) => {
+    if (v) {
+      atual = { ...atual, ...JSON.parse(v) };
+      ouvintes.forEach((fn) => fn(atual));
+    }
+  })
+  .catch(() => undefined);
 
 export const preferencias = () => atual;
 
@@ -25,7 +34,9 @@ export function usePreferencias(): Preferencias {
   const [p, setP] = useState(atual);
   useEffect(() => {
     ouvintes.add(setP);
-    return () => { ouvintes.delete(setP); };
+    return () => {
+      ouvintes.delete(setP);
+    };
   }, []);
   return p;
 }

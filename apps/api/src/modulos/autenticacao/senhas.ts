@@ -1,4 +1,4 @@
-import { hash, verify } from '@node-rs/argon2';
+import { hash, verify } from "@node-rs/argon2";
 
 // argon2id (padrao da biblioteca) com parametros recomendados pela OWASP.
 const OPCOES = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
@@ -15,6 +15,6 @@ export async function senhaConfere(senhaHash: string, senha: string): Promise<bo
 
 /** Regras minimas de senha para cadastro. */
 export function validarForcaSenha(senha: string): string | null {
-  if (senha.length < 8) return 'A senha precisa ter pelo menos 8 caracteres';
+  if (senha.length < 8) return "A senha precisa ter pelo menos 8 caracteres";
   return null;
 }

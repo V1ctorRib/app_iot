@@ -1,21 +1,26 @@
 // Cliente HTTP do backend: token no cabecalho, renovacao automatica e erros padronizados.
 // O app NUNCA fala MQTT: tudo passa por aqui (secao 8).
-import { armazenamento } from '../sessao/armazenamento';
-import type { ErroApi, Sessao } from './tipos';
+import { armazenamento } from "../sessao/armazenamento";
+import type { ErroApi, Sessao } from "./tipos";
 
-const CHAVE_SESSAO = 'botoeira.sessao';
-const CHAVE_SERVIDOR = 'botoeira.servidor';
+const CHAVE_SESSAO = "botoeira.sessao";
+const CHAVE_SERVIDOR = "botoeira.servidor";
 
 // Na web servida pelo proprio backend (http://IP:3000/app), a API esta na mesma origem.
 const webServidaPeloBackend =
-  typeof window !== 'undefined' && typeof window.location !== 'undefined' && window.location.pathname.startsWith('/app');
+  typeof window !== "undefined" &&
+  typeof window.location !== "undefined" &&
+  window.location.pathname.startsWith("/app");
 
 export const SERVIDOR_PADRAO = webServidaPeloBackend
   ? window.location.origin
-  : process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+  : (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000");
 
 export class ErroRequisicao extends Error {
-  constructor(public status: number, public dados: ErroApi) {
+  constructor(
+    public status: number,
+    public dados: ErroApi,
+  ) {
     super(dados.mensagem);
   }
 }
@@ -35,11 +40,15 @@ class ClienteApi {
     return this.sessao;
   }
 
-  get urlServidor() { return this.servidor; }
-  get sessaoAtual() { return this.sessao; }
+  get urlServidor() {
+    return this.servidor;
+  }
+  get sessaoAtual() {
+    return this.sessao;
+  }
 
   async definirServidor(url: string) {
-    this.servidor = url.trim().replace(/\/+$/, '');
+    this.servidor = url.trim().replace(/\/+$/, "");
     await armazenamento.gravar(CHAVE_SERVIDOR, this.servidor);
   }
 
@@ -55,12 +64,27 @@ class ClienteApi {
     this.ouvintes.forEach((fn) => fn(s));
   }
 
-  private paraSessao(r: { tokenAcesso: string; tokenRenovacao: string; expiraEmSegundos: number; usuario: Sessao['usuario'] }): Sessao {
-    return { tokenAcesso: r.tokenAcesso, tokenRenovacao: r.tokenRenovacao, expiraEm: Date.now() + r.expiraEmSegundos * 1000, usuario: r.usuario };
+  private paraSessao(r: {
+    tokenAcesso: string;
+    tokenRenovacao: string;
+    expiraEmSegundos: number;
+    usuario: Sessao["usuario"];
+  }): Sessao {
+    return {
+      tokenAcesso: r.tokenAcesso,
+      tokenRenovacao: r.tokenRenovacao,
+      expiraEm: Date.now() + r.expiraEmSegundos * 1000,
+      usuario: r.usuario,
+    };
   }
 
   async login(email: string, senha: string): Promise<Sessao> {
-    const r = await this.requisicao<Parameters<ClienteApi['paraSessao']>[0]>('POST', '/auth/login', { email, senha }, false);
+    const r = await this.requisicao<Parameters<ClienteApi["paraSessao"]>[0]>(
+      "POST",
+      "/auth/login",
+      { email, senha },
+      false,
+    );
     const s = this.paraSessao(r);
     await this.salvar(s);
     return s;
@@ -68,21 +92,32 @@ class ClienteApi {
 
   /** Autocadastro: cria a conta (agente, ainda sem area) e ja entra. */
   async cadastrar(nome: string, email: string, senha: string): Promise<Sessao> {
-    const r = await this.requisicao<Parameters<ClienteApi['paraSessao']>[0]>('POST', '/auth/cadastro', { nome, email, senha }, false);
+    const r = await this.requisicao<Parameters<ClienteApi["paraSessao"]>[0]>(
+      "POST",
+      "/auth/cadastro",
+      { nome, email, senha },
+      false,
+    );
     const s = this.paraSessao(r);
     await this.salvar(s);
     return s;
   }
 
   /** Atualiza os dados do usuario guardados na sessao (ex.: depois do questionario). */
-  async atualizarUsuario(usuario: Sessao['usuario']) {
+  async atualizarUsuario(usuario: Sessao["usuario"]) {
     if (this.sessao) await this.salvar({ ...this.sessao, usuario });
   }
 
   async logout(tokenPush?: string | null) {
     const s = this.sessao;
     await this.salvar(null);
-    if (s) await this.requisicao('POST', '/auth/logout', { tokenRenovacao: s.tokenRenovacao, tokenPush: tokenPush ?? undefined }, false).catch(() => undefined);
+    if (s)
+      await this.requisicao(
+        "POST",
+        "/auth/logout",
+        { tokenRenovacao: s.tokenRenovacao, tokenPush: tokenPush ?? undefined },
+        false,
+      ).catch(() => undefined);
   }
 
   /** Token de acesso valido (renova se faltar menos de 1 minuto). */
@@ -98,7 +133,12 @@ class ClienteApi {
       this.renovando = (async () => {
         if (!atual) return null;
         try {
-          const r = await this.requisicao<Parameters<ClienteApi['paraSessao']>[0]>('POST', '/auth/refresh', { tokenRenovacao: atual.tokenRenovacao }, false);
+          const r = await this.requisicao<Parameters<ClienteApi["paraSessao"]>[0]>(
+            "POST",
+            "/auth/refresh",
+            { tokenRenovacao: atual.tokenRenovacao },
+            false,
+          );
           const s = this.paraSessao(r);
           await this.salvar(s);
           return s;
@@ -107,30 +147,57 @@ class ClienteApi {
           if (e instanceof ErroRequisicao && e.status === 401) await this.salvar(null);
           return null;
         }
-      })().finally(() => { this.renovando = null; });
+      })().finally(() => {
+        this.renovando = null;
+      });
     }
     return this.renovando;
   }
 
-  get<T>(caminho: string) { return this.requisicao<T>('GET', caminho); }
-  post<T>(caminho: string, corpo?: unknown) { return this.requisicao<T>('POST', caminho, corpo); }
-  patch<T>(caminho: string, corpo?: unknown) { return this.requisicao<T>('PATCH', caminho, corpo); }
-  delete<T>(caminho: string) { return this.requisicao<T>('DELETE', caminho); }
+  get<T>(caminho: string) {
+    return this.requisicao<T>("GET", caminho);
+  }
+  post<T>(caminho: string, corpo?: unknown) {
+    return this.requisicao<T>("POST", caminho, corpo);
+  }
+  patch<T>(caminho: string, corpo?: unknown) {
+    return this.requisicao<T>("PATCH", caminho, corpo);
+  }
+  delete<T>(caminho: string) {
+    return this.requisicao<T>("DELETE", caminho);
+  }
 
-  async requisicao<T>(metodo: string, caminho: string, corpo?: unknown, autenticar = true, repetindo = false): Promise<T> {
-    const cab: Record<string, string> = { accept: 'application/json' };
-    if (corpo !== undefined) cab['content-type'] = 'application/json';
+  async requisicao<T>(
+    metodo: string,
+    caminho: string,
+    corpo?: unknown,
+    autenticar = true,
+    repetindo = false,
+  ): Promise<T> {
+    const cab: Record<string, string> = { accept: "application/json" };
+    if (corpo !== undefined) cab["content-type"] = "application/json";
     if (autenticar) {
       const t = await this.tokenValido();
-      if (!t) throw new ErroRequisicao(401, { codigo: 'nao_autenticado', mensagem: 'Sessão expirada. Entre novamente.' });
+      if (!t)
+        throw new ErroRequisicao(401, {
+          codigo: "nao_autenticado",
+          mensagem: "Sessão expirada. Entre novamente.",
+        });
       cab.authorization = `Bearer ${t}`;
     }
 
     let r: Response;
     try {
-      r = await fetch(`${this.servidor}${caminho}`, { method: metodo, headers: cab, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+      r = await fetch(`${this.servidor}${caminho}`, {
+        method: metodo,
+        headers: cab,
+        body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      });
     } catch {
-      throw new ErroRequisicao(0, { codigo: 'sem_conexao', mensagem: `Sem conexão com o servidor (${this.servidor}).` });
+      throw new ErroRequisicao(0, {
+        codigo: "sem_conexao",
+        mensagem: `Sem conexão com o servidor (${this.servidor}).`,
+      });
     }
 
     if (r.status === 401 && autenticar && !repetindo && (await this.renovar()))
@@ -139,18 +206,23 @@ class ClienteApi {
 
     const texto = await r.text();
     const dados = texto ? JSON.parse(texto) : undefined;
-    if (!r.ok) throw new ErroRequisicao(r.status, dados ?? { codigo: 'erro', mensagem: `Erro ${r.status}` });
+    if (!r.ok)
+      throw new ErroRequisicao(r.status, dados ?? { codigo: "erro", mensagem: `Erro ${r.status}` });
     return dados as T;
   }
 
   /** URL do WebSocket com o token atual. */
   async urlTempoReal(): Promise<string | null> {
     const t = await this.tokenValido();
-    return t ? `${this.servidor.replace(/^http/, 'ws')}/ws?token=${encodeURIComponent(t)}` : null;
+    return t ? `${this.servidor.replace(/^http/, "ws")}/ws?token=${encodeURIComponent(t)}` : null;
   }
 }
 
 export const api = new ClienteApi();
 
 export const mensagemDeErro = (e: unknown) =>
-  e instanceof ErroRequisicao ? e.dados.mensagem : e instanceof Error ? e.message : 'Erro inesperado';
+  e instanceof ErroRequisicao
+    ? e.dados.mensagem
+    : e instanceof Error
+      ? e.message
+      : "Erro inesperado";

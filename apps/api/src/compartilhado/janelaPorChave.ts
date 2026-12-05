@@ -15,7 +15,7 @@ export class JanelaPorChave {
     private readonly agora: () => number = Date.now,
   ) {
     this.limpeza = setInterval(() => this.limparVencidas(), janelaMs);
-    this.limpeza.unref();   // nao segura o processo aberto
+    this.limpeza.unref(); // nao segura o processo aberto
   }
 
   /** Quantas ocorrencias a chave tem na janela atual. */
@@ -45,7 +45,8 @@ export class JanelaPorChave {
 
   limparVencidas(): void {
     const agora = this.agora();
-    for (const [chave, c] of this.contagens) if (agora - c.desde >= this.janelaMs) this.contagens.delete(chave);
+    for (const [chave, c] of this.contagens)
+      if (agora - c.desde >= this.janelaMs) this.contagens.delete(chave);
   }
 
   get tamanho(): number {

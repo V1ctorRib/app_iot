@@ -1,6 +1,6 @@
-import type { Db, Executor } from '../../compartilhado/db.js';
-import type { HubTempoReal } from '../notificacoes/hub.js';
-import type { ServicoPush } from '../notificacoes/push.js';
+import type { Db, Executor } from "../../compartilhado/db.js";
+import type { HubTempoReal } from "../notificacoes/hub.js";
+import type { ServicoPush } from "../notificacoes/push.js";
 
 export interface BotoeiraDto {
   sala: { id: string; codigo: string; nome: string; ativa: boolean };
@@ -18,7 +18,7 @@ export async function garantirSala(db: Executor, codigo: string, nome?: string):
     [codigo, nome?.trim() || codigo],
   );
   const id = rows[0]!.id;
-  await db.query('INSERT INTO botoeiras (sala_id) VALUES ($1) ON CONFLICT DO NOTHING', [id]);
+  await db.query("INSERT INTO botoeiras (sala_id) VALUES ($1) ON CONFLICT DO NOTHING", [id]);
   return id;
 }
 
@@ -26,10 +26,18 @@ const SELECT_BOTOEIRA = `
   SELECT s.id, s.codigo, s.nome, s.ativa, b.status, b.estado, b.ultimo_sinal_em
     FROM salas s LEFT JOIN botoeiras b ON b.sala_id = s.id`;
 
-type Linha = { id: string; codigo: string; nome: string; ativa: boolean; status: string | null; estado: string | null; ultimo_sinal_em: Date | null };
+type Linha = {
+  id: string;
+  codigo: string;
+  nome: string;
+  ativa: boolean;
+  status: string | null;
+  estado: string | null;
+  ultimo_sinal_em: Date | null;
+};
 const paraDto = (r: Linha): BotoeiraDto => ({
   sala: { id: r.id, codigo: r.codigo, nome: r.nome, ativa: r.ativa },
-  status: r.status ?? 'desconhecido',
+  status: r.status ?? "desconhecido",
   estado: r.estado,
   ultimoSinalEm: r.ultimo_sinal_em?.toISOString() ?? null,
 });
@@ -48,7 +56,7 @@ export class ServicoBotoeiras {
   }
 
   /** Topico <raiz>/<sala>/status: "online" ou "offline" (Last Will). */
-  async atualizarStatus(salaCodigo: string, status: 'online' | 'offline'): Promise<void> {
+  async atualizarStatus(salaCodigo: string, status: "online" | "offline"): Promise<void> {
     const salaId = await garantirSala(this.db, salaCodigo);
     await this.db.query(
       `UPDATE botoeiras SET status = $2,
@@ -85,11 +93,16 @@ export class ServicoBotoeiras {
       [minutos],
     );
     for (const s of rows) {
-      this.hub.enviarParaGestao({ tipo: 'aviso.botoeira_offline', dados: { sala: s } });
+      this.hub.enviarParaGestao({ tipo: "aviso.botoeira_offline", dados: { sala: s } });
       // Push em segundo plano: uma falha aqui (banco, rede) nunca pode derrubar o processo.
       void this.push
-        .paraGestao({ titulo: 'Botoeira offline', corpo: `${s.nome} está sem conexão há mais de ${minutos} min` })
-        .catch((e) => this.logErro(`falha no push de botoeira offline (${s.codigo}): ${(e as Error).message}`));
+        .paraGestao({
+          titulo: "Botoeira offline",
+          corpo: `${s.nome} está sem conexão há mais de ${minutos} min`,
+        })
+        .catch((e) =>
+          this.logErro(`falha no push de botoeira offline (${s.codigo}): ${(e as Error).message}`),
+        );
     }
     return rows.length;
   }
@@ -113,16 +126,22 @@ export class ServicoBotoeiras {
       [minutos],
     );
     for (const s of rows) {
-      this.hub.enviarParaGestao({ tipo: 'aviso.sala_sem_chamado', dados: { sala: s, minutos } });
+      this.hub.enviarParaGestao({ tipo: "aviso.sala_sem_chamado", dados: { sala: s, minutos } });
       void this.push
-        .paraGestao({ titulo: 'Sala aguardando sem chamado', corpo: `${s.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.` })
-        .catch((e) => this.logErro(`falha no push de sala sem chamado (${s.codigo}): ${(e as Error).message}`));
+        .paraGestao({
+          titulo: "Sala aguardando sem chamado",
+          corpo: `${s.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.`,
+        })
+        .catch((e) =>
+          this.logErro(`falha no push de sala sem chamado (${s.codigo}): ${(e as Error).message}`),
+        );
     }
     return rows.length;
   }
 
   private async notificar(salaId: string): Promise<void> {
     const { rows } = await this.db.query<Linha>(`${SELECT_BOTOEIRA} WHERE s.id = $1`, [salaId]);
-    if (rows[0]) this.hub.enviarParaGestao({ tipo: 'botoeira.atualizada', dados: paraDto(rows[0]) });
+    if (rows[0])
+      this.hub.enviarParaGestao({ tipo: "botoeira.atualizada", dados: paraDto(rows[0]) });
   }
 }

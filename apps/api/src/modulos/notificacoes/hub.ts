@@ -1,19 +1,19 @@
-import type { Perfil } from '../../compartilhado/tipos.js';
+import type { Perfil } from "../../compartilhado/tipos.js";
 
 /** Evento enviado ao app pelo WebSocket. */
 export interface EventoTempoReal {
   tipo:
-    | 'chamado.novo'
-    | 'chamado.atualizado'
-    | 'chamado.cancelado'
-    | 'chamado.removido'
-    | 'botoeira.atualizada'
-    | 'aviso.sem_rota'
-    | 'aviso.botoeira_offline'
-    | 'aviso.broker'
-    | 'aviso.novo_usuario'
-    | 'aviso.botoeira_desvinculada'
-    | 'aviso.sala_sem_chamado';
+    | "chamado.novo"
+    | "chamado.atualizado"
+    | "chamado.cancelado"
+    | "chamado.removido"
+    | "botoeira.atualizada"
+    | "aviso.sem_rota"
+    | "aviso.botoeira_offline"
+    | "aviso.broker"
+    | "aviso.novo_usuario"
+    | "aviso.botoeira_desvinculada"
+    | "aviso.sala_sem_chamado";
   dados: unknown;
 }
 
@@ -39,7 +39,12 @@ const ABERTO = 1;
 export class HubTempoReal {
   private conexoes = new Set<Conexao>();
 
-  registrar(usuarioId: string, perfil: Perfil, areaIds: string[], socket: SocketMinimo): () => void {
+  registrar(
+    usuarioId: string,
+    perfil: Perfil,
+    areaIds: string[],
+    socket: SocketMinimo,
+  ): () => void {
     const c: Conexao = { usuarioId, perfil, areaIds: new Set(areaIds), socket };
     this.conexoes.add(c);
     return () => this.conexoes.delete(c);
@@ -49,18 +54,18 @@ export class HubTempoReal {
   enviarParaAreas(areaIds: string[], evento: EventoTempoReal): void {
     const msg = JSON.stringify(evento);
     for (const c of this.conexoes) {
-      if (c.perfil !== 'agente' || areaIds.some((a) => c.areaIds.has(a))) this.enviar(c, msg);
+      if (c.perfil !== "agente" || areaIds.some((a) => c.areaIds.has(a))) this.enviar(c, msg);
     }
   }
 
   /** Envia so para quem tem perfil gestor/administrador. */
   enviarParaGestao(evento: EventoTempoReal): void {
     const msg = JSON.stringify(evento);
-    for (const c of this.conexoes) if (c.perfil !== 'agente') this.enviar(c, msg);
+    for (const c of this.conexoes) if (c.perfil !== "agente") this.enviar(c, msg);
   }
 
   /** Derruba as conexoes do usuario (logout, desativacao, mudanca de areas). */
-  desconectarUsuario(usuarioId: string, motivo = 'sessao_encerrada'): void {
+  desconectarUsuario(usuarioId: string, motivo = "sessao_encerrada"): void {
     for (const c of this.conexoes) {
       if (c.usuarioId === usuarioId) {
         c.socket.close(4001, motivo);

@@ -25,14 +25,14 @@ esquecido.
    `agendador_execucoes`, registra o erro em `eventos_sistema` e não derruba o processo. O relógio é
    injetado, e os testes chamam `agendador.executar(nome, agora)`.
 
-| Tarefa | Quando |
-|---|---|
-| `monitor.botoeiras` | 60 s |
-| `escalonamento` | 60 s |
-| `turnos.expirar` | 15 min |
-| `achados.hora` | de hora em hora |
-| `achados.completo` | às 3h |
-| `retencao` | às 4h |
+| Tarefa              | Quando          |
+| ------------------- | --------------- |
+| `monitor.botoeiras` | 60 s            |
+| `escalonamento`     | 60 s            |
+| `turnos.expirar`    | 15 min          |
+| `achados.hora`      | de hora em hora |
+| `achados.completo`  | às 3h           |
+| `retencao`          | às 4h           |
 
 4. Os limites (`BOTOEIRA_OFFLINE_MINUTOS`, `SALA_SEM_CHAMADO_MINUTOS`) passam para a tabela
    `configuracoes`. Entram `FUSO_HORARIO` e `PAINEL_RENOVACAO_DIAS` no ambiente.

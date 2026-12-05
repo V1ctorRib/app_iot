@@ -1,12 +1,12 @@
-import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import mqtt, { type MqttClient } from 'mqtt';
-import type { Config } from '../../compartilhado/config.js';
-import { FilaPorChave } from '../../compartilhado/filaPorChave.js';
-import type { PublicadorBotoeira, ServicoChamados } from '../../modulos/chamados/servico.js';
-import type { HubTempoReal } from '../../modulos/notificacoes/hub.js';
-import type { ServicoBotoeiras } from '../../modulos/salas/servico.js';
-import { ESTADOS, interpretarTopico, mensagemDaBotoeira } from './contrato.js';
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import mqtt, { type MqttClient } from "mqtt";
+import type { Config } from "../../compartilhado/config.js";
+import { FilaPorChave } from "../../compartilhado/filaPorChave.js";
+import type { PublicadorBotoeira, ServicoChamados } from "../../modulos/chamados/servico.js";
+import type { HubTempoReal } from "../../modulos/notificacoes/hub.js";
+import type { ServicoBotoeiras } from "../../modulos/salas/servico.js";
+import { ESTADOS, interpretarTopico, mensagemDaBotoeira } from "./contrato.js";
 
 type Log = { info(m: string): void; warn(m: string): void; error(m: string): void };
 
@@ -21,7 +21,10 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
   private readonly filaPorSala = new FilaPorChave();
 
   constructor(
-    private cfg: Pick<Config, 'MQTT_URL' | 'MQTT_USUARIO' | 'MQTT_SENHA' | 'MQTT_CA_ARQUIVO' | 'MQTT_RAIZ'>,
+    private cfg: Pick<
+      Config,
+      "MQTT_URL" | "MQTT_USUARIO" | "MQTT_SENHA" | "MQTT_CA_ARQUIVO" | "MQTT_RAIZ"
+    >,
     private chamados: ServicoChamados,
     private botoeiras: ServicoBotoeiras,
     private hub: HubTempoReal,
@@ -34,12 +37,12 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
 
   conectar(): void {
     if (!this.cfg.MQTT_URL) {
-      this.log.warn('MQTT_URL vazio: backend sem integracao com as botoeiras');
+      this.log.warn("MQTT_URL vazio: backend sem integracao com as botoeiras");
       return;
     }
     const raiz = this.cfg.MQTT_RAIZ;
     this.cliente = mqtt.connect(this.cfg.MQTT_URL, {
-      clientId: `botoeira-backend-${randomBytes(4).toString('hex')}`,
+      clientId: `botoeira-backend-${randomBytes(4).toString("hex")}`,
       username: this.cfg.MQTT_USUARIO || undefined,
       password: this.cfg.MQTT_SENHA || undefined,
       ca: this.cfg.MQTT_CA_ARQUIVO ? readFileSync(this.cfg.MQTT_CA_ARQUIVO) : undefined,
@@ -48,28 +51,34 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
       clean: true,
     });
 
-    this.cliente.on('connect', () => {
+    this.cliente.on("connect", () => {
       this.log.info(`MQTT conectado em ${this.cfg.MQTT_URL} (raiz ${raiz})`);
-      this.cliente!.subscribe([`${raiz}/chamados`, `${raiz}/+/status`, `${raiz}/+/estado`], { qos: 1 }, (e) => {
-        if (e) this.log.error(`falha ao assinar topicos: ${e.message}`);
-      });
-      if (!this.estavaConectado) this.hub.enviarParaGestao({ tipo: 'aviso.broker', dados: { conectado: true } });
+      this.cliente!.subscribe(
+        [`${raiz}/chamados`, `${raiz}/+/status`, `${raiz}/+/estado`],
+        { qos: 1 },
+        (e) => {
+          if (e) this.log.error(`falha ao assinar topicos: ${e.message}`);
+        },
+      );
+      if (!this.estavaConectado)
+        this.hub.enviarParaGestao({ tipo: "aviso.broker", dados: { conectado: true } });
       this.estavaConectado = true;
     });
 
-    this.cliente.on('close', () => {
+    this.cliente.on("close", () => {
       if (this.estavaConectado) {
         // Operabilidade: alerta quando o backend perde o broker
-        this.log.error('MQTT desconectado - tentando reconectar');
-        this.hub.enviarParaGestao({ tipo: 'aviso.broker', dados: { conectado: false } });
+        this.log.error("MQTT desconectado - tentando reconectar");
+        this.hub.enviarParaGestao({ tipo: "aviso.broker", dados: { conectado: false } });
       }
       this.estavaConectado = false;
     });
-    this.cliente.on('error', (e) => this.log.error(`MQTT: ${e.message}`));
+    this.cliente.on("error", (e) => this.log.error(`MQTT: ${e.message}`));
 
-    this.cliente.on('message', (topico, payload, pacote) => {
-      this.tratar(topico, payload.toString('utf8'), pacote.retain).catch((e) =>
-        this.log.error(`erro ao tratar ${topico}: ${(e as Error).message}`));
+    this.cliente.on("message", (topico, payload, pacote) => {
+      this.tratar(topico, payload.toString("utf8"), pacote.retain).catch((e) =>
+        this.log.error(`erro ao tratar ${topico}: ${(e as Error).message}`),
+      );
     });
   }
 
@@ -80,9 +89,9 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
    */
   async tratar(topico: string, texto: string, _retido: boolean): Promise<void> {
     const t = interpretarTopico(this.cfg.MQTT_RAIZ, topico);
-    if (t.tipo === 'ignorar') return;
+    if (t.tipo === "ignorar") return;
 
-    if (t.tipo === 'chamados') {
+    if (t.tipo === "chamados") {
       let json: unknown;
       try {
         json = JSON.parse(texto);
@@ -97,7 +106,7 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
       }
       const m = msg.data;
       await this.filaPorSala.executar(m.sala, async () => {
-        if (m.tipo === 'chamado') await this.chamados.receberChamado(m);
+        if (m.tipo === "chamado") await this.chamados.receberChamado(m);
         else await this.chamados.receberCancelamento(m);
       });
       return;
@@ -106,22 +115,23 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
     const valor = texto.trim().toLowerCase();
     const sala = t.sala;
     await this.filaPorSala.executar(sala, async () => {
-      if (t.tipo === 'status') {
-        if (valor === 'online' || valor === 'offline') await this.botoeiras.atualizarStatus(sala, valor);
+      if (t.tipo === "status") {
+        if (valor === "online" || valor === "offline")
+          await this.botoeiras.atualizarStatus(sala, valor);
         return;
       }
       if (!(ESTADOS as readonly string[]).includes(valor)) return;
       await this.botoeiras.atualizarEstado(sala, valor);
       // "ocioso" (retido ou nao): a botoeira nao acompanha mais nenhum chamado da sala, por
       // exemplo porque reiniciou. Os abertos ficam marcados e a gestao e avisada; nada e cancelado.
-      if (valor === 'ocioso') await this.chamados.desvincularDaSala(sala, 'reinicio');
+      if (valor === "ocioso") await this.chamados.desvincularDaSala(sala, "reinicio");
       // "a caminho" com o chamado ja concluido: o "concluido" se perdeu; a botoeira recebe de novo.
-      if (valor === 'a_caminho') await this.chamados.conferirBotoeiraACaminho(sala);
+      if (valor === "a_caminho") await this.chamados.conferirBotoeiraACaminho(sala);
     });
   }
 
   /** Resposta para a botoeira: texto simples, QoS 1, NUNCA retida (secao 5, item 5). */
-  async responder(salaCodigo: string, status: 'a_caminho' | 'concluido'): Promise<boolean> {
+  async responder(salaCodigo: string, status: "a_caminho" | "concluido"): Promise<boolean> {
     const c = this.cliente;
     if (!c?.connected) return false;
     const topico = `${this.cfg.MQTT_RAIZ}/${salaCodigo}/resposta`;

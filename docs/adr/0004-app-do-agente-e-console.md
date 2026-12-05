@@ -13,12 +13,12 @@ e um console com menu lateral, tabelas e gráficos, para quem fica na mesa.
 
 ## Decisão
 
-| | App do agente (`apps/agente`) | Console (`apps/console`) |
-|---|---|---|
-| Quem usa | agente, líder e gestor em campo | líder, gestor, administrador e o painel de TV |
-| Onde | APK Android; web em `/app` como plano B (iPhone, mesa) | navegador do computador, em `/console` |
-| Tecnologia | Expo SDK 58, expo-router | Vite, React 19, React Router, TanStack Query, Tailwind v4 |
-| O que faz | fila, detalhe, emergência, meus chamados, perfil, turno | operação, análise, administração, auditoria, saúde, painel |
+|            | App do agente (`apps/agente`)                           | Console (`apps/console`)                                   |
+| ---------- | ------------------------------------------------------- | ---------------------------------------------------------- |
+| Quem usa   | agente, líder e gestor em campo                         | líder, gestor, administrador e o painel de TV              |
+| Onde       | APK Android; web em `/app` como plano B (iPhone, mesa)  | navegador do computador, em `/console`                     |
+| Tecnologia | Expo SDK 58, expo-router                                | Vite, React 19, React Router, TanStack Query, Tailwind v4  |
+| O que faz  | fila, detalhe, emergência, meus chamados, perfil, turno | operação, análise, administração, auditoria, saúde, painel |
 
 - O backend serve os dois builds: `/app` (agente) e `/console` (console). `/` redireciona para o
   console.

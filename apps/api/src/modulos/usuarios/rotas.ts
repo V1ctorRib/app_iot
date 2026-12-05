@@ -1,14 +1,14 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { emTransacao, ehViolacaoUnica, type Db } from '../../compartilhado/db.js';
-import { conflito, invalido, naoEncontrado } from '../../compartilhado/erros.js';
-import type { ServicoAutenticacao } from '../autenticacao/servico.js';
-import { gerarHashSenha, validarForcaSenha } from '../autenticacao/senhas.js';
-import type { HubTempoReal } from '../notificacoes/hub.js';
-import { buscarUsuario, definirAreas, listarUsuarios } from './repositorio.js';
-import { idDaRota } from '../../compartilhado/idDaRota.js';
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { emTransacao, ehViolacaoUnica, type Db } from "../../compartilhado/db.js";
+import { conflito, invalido, naoEncontrado } from "../../compartilhado/erros.js";
+import type { ServicoAutenticacao } from "../autenticacao/servico.js";
+import { gerarHashSenha, validarForcaSenha } from "../autenticacao/senhas.js";
+import type { HubTempoReal } from "../notificacoes/hub.js";
+import { buscarUsuario, definirAreas, listarUsuarios } from "./repositorio.js";
+import { idDaRota } from "../../compartilhado/idDaRota.js";
 
-const perfil = z.enum(['agente', 'gestor', 'administrador']);
+const perfil = z.enum(["agente", "gestor", "administrador"]);
 const novoUsuario = z.object({
   nome: z.string().trim().min(2),
   email: z.string().trim().toLowerCase().email(),
@@ -25,12 +25,17 @@ const alteracao = z.object({
 });
 
 /** Cadastro de usuarios (RF10) - somente administrador. */
-export function rotasUsuarios(app: FastifyInstance, db: Db, auth: ServicoAutenticacao, hub: HubTempoReal) {
-  const admin = { preHandler: app.exigirPerfil('administrador') };
+export function rotasUsuarios(
+  app: FastifyInstance,
+  db: Db,
+  auth: ServicoAutenticacao,
+  hub: HubTempoReal,
+) {
+  const admin = { preHandler: app.exigirPerfil("administrador") };
 
-  app.get('/admin/usuarios', admin, async () => listarUsuarios(db));
+  app.get("/admin/usuarios", admin, async () => listarUsuarios(db));
 
-  app.post('/admin/usuarios', admin, async (req, rep) => {
+  app.post("/admin/usuarios", admin, async (req, rep) => {
     const d = novoUsuario.parse(req.body);
     const fraca = validarForcaSenha(d.senha);
     if (fraca) throw invalido(fraca);
@@ -38,7 +43,7 @@ export function rotasUsuarios(app: FastifyInstance, db: Db, auth: ServicoAutenti
     try {
       const id = await emTransacao(db, async (c) => {
         const { rows } = await c.query<{ id: string }>(
-          'INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ($1, $2, $3, $4) RETURNING id',
+          "INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ($1, $2, $3, $4) RETURNING id",
           [d.nome, d.email, hash, d.perfil],
         );
         await definirAreas(c, rows[0]!.id, d.areaIds);
@@ -46,18 +51,19 @@ export function rotasUsuarios(app: FastifyInstance, db: Db, auth: ServicoAutenti
       });
       return rep.code(201).send(await buscarUsuario(db, id));
     } catch (e) {
-      if (ehViolacaoUnica(e)) throw conflito('email_em_uso', 'Já existe um usuário com este e-mail');
+      if (ehViolacaoUnica(e))
+        throw conflito("email_em_uso", "Já existe um usuário com este e-mail");
       throw e;
     }
   });
 
-  app.patch('/admin/usuarios/:id', admin, async (req) => {
-    const id = idDaRota(req.params, 'Usuário não encontrado');
+  app.patch("/admin/usuarios/:id", admin, async (req) => {
+    const id = idDaRota(req.params, "Usuário não encontrado");
     const d = alteracao.parse(req.body);
     const atual = await buscarUsuario(db, id);
-    if (!atual) throw naoEncontrado('Usuário não encontrado');
-    if (id === req.usuario.id && (d.ativo === false || (d.perfil && d.perfil !== 'administrador')))
-      throw invalido('Você não pode desativar nem rebaixar o próprio usuário');
+    if (!atual) throw naoEncontrado("Usuário não encontrado");
+    if (id === req.usuario.id && (d.ativo === false || (d.perfil && d.perfil !== "administrador")))
+      throw invalido("Você não pode desativar nem rebaixar o próprio usuário");
     if (d.senha !== undefined) {
       const fraca = validarForcaSenha(d.senha);
       if (fraca) throw invalido(fraca);
@@ -78,7 +84,8 @@ export function rotasUsuarios(app: FastifyInstance, db: Db, auth: ServicoAutenti
 
     // Desativado ou senha trocada: tokens revogados, push removido, WebSocket derrubado (T12)
     if (d.ativo === false || hash) await auth.revogarTudo(id);
-    if (d.ativo === false || hash || d.areaIds || d.perfil) hub.desconectarUsuario(id, 'permissoes_alteradas');
+    if (d.ativo === false || hash || d.areaIds || d.perfil)
+      hub.desconectarUsuario(id, "permissoes_alteradas");
     return buscarUsuario(db, id);
   });
 }

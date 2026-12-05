@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api } from '../api/cliente';
-import type { Sessao, Usuario } from '../api/tipos';
-import { tokenPushAtual } from '../notificacoes/push';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api } from "../api/cliente";
+import type { Sessao, Usuario } from "../api/tipos";
+import { tokenPushAtual } from "../notificacoes/push";
 
 interface ValorSessao {
   carregando: boolean;
@@ -22,7 +22,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const parar = api.aoMudarSessao(setSessao);
-    api.carregar().then(setSessao).finally(() => setCarregando(false));
+    api
+      .carregar()
+      .then(setSessao)
+      .finally(() => setCarregando(false));
     return parar;
   }, []);
 
@@ -31,7 +34,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     return {
       carregando,
       usuario,
-      precisaQuestionario: !!usuario && usuario.perfil === 'agente' && usuario.areas.length === 0,
+      precisaQuestionario: !!usuario && usuario.perfil === "agente" && usuario.areas.length === 0,
       async entrar(email, senha, servidor) {
         await api.definirServidor(servidor);
         await api.login(email, senha);
@@ -41,7 +44,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         await api.cadastrar(nome, email, senha);
       },
       async concluirPrimeiroAcesso(nome, areaId) {
-        const u = await api.post<Usuario>('/auth/eu/primeiro-acesso', { nome, areaId });
+        const u = await api.post<Usuario>("/auth/eu/primeiro-acesso", { nome, areaId });
         await api.atualizarUsuario(u);
       },
       async sair() {
@@ -56,8 +59,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
 export function useSessao(): ValorSessao {
   const v = useContext(Ctx);
-  if (!v) throw new Error('useSessao fora do SessaoProvider');
+  if (!v) throw new Error("useSessao fora do SessaoProvider");
   return v;
 }
 
-export const veTodasAsAreas = (u: Usuario | null) => !!u && u.perfil !== 'agente';
+export const veTodasAsAreas = (u: Usuario | null) => !!u && u.perfil !== "agente";

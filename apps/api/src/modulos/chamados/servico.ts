@@ -1,12 +1,17 @@
-import type pg from 'pg';
-import { emTransacao, ehViolacaoUnica, type Db, type Executor } from '../../compartilhado/db.js';
-import { conflito, invalido, naoEncontrado, proibido } from '../../compartilhado/erros.js';
-import { ehUuid } from '../../compartilhado/idDaRota.js';
-import { STATUS_ABERTOS, veTodasAsAreas, type StatusChamado, type UsuarioAtual } from '../../compartilhado/tipos.js';
-import { carregarRotas, idDaArea, resolverAreas } from '../areas/roteamento.js';
-import type { HubTempoReal } from '../notificacoes/hub.js';
-import type { ServicoPush } from '../notificacoes/push.js';
-import { garantirSala } from '../salas/servico.js';
+import type pg from "pg";
+import { emTransacao, ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.js";
+import { conflito, invalido, naoEncontrado, proibido } from "../../compartilhado/erros.js";
+import { ehUuid } from "../../compartilhado/idDaRota.js";
+import {
+  STATUS_ABERTOS,
+  veTodasAsAreas,
+  type StatusChamado,
+  type UsuarioAtual,
+} from "../../compartilhado/tipos.js";
+import { carregarRotas, idDaArea, resolverAreas } from "../areas/roteamento.js";
+import type { HubTempoReal } from "../notificacoes/hub.js";
+import type { ServicoPush } from "../notificacoes/push.js";
+import { garantirSala } from "../salas/servico.js";
 
 // ---------------------------------------------------------------------------
 //  Tipos
@@ -17,7 +22,7 @@ export interface MensagemChamado {
   nome?: string;
   pedido: string;
   descricao: string;
-  prioridade: 'normal' | 'alta';
+  prioridade: "normal" | "alta";
   hora?: string;
   tentativa: number;
 }
@@ -29,7 +34,7 @@ export interface MensagemCancelamento {
 
 /** Porta de saida para responder a botoeira (MQTT em producao, fake nos testes). */
 export interface PublicadorBotoeira {
-  responder(salaCodigo: string, status: 'a_caminho' | 'concluido'): Promise<boolean>;
+  responder(salaCodigo: string, status: "a_caminho" | "concluido"): Promise<boolean>;
 }
 
 export interface ChamadoDto {
@@ -38,7 +43,7 @@ export interface ChamadoDto {
   sala: { codigo: string; nome: string };
   pedido: string;
   descricao: string;
-  prioridade: 'normal' | 'alta';
+  prioridade: "normal" | "alta";
   status: StatusChamado;
   tentativas: number;
   horaBotoeira: string | null;
@@ -54,7 +59,7 @@ export interface ChamadoDto {
 }
 
 /** Por que a botoeira deixou de acompanhar o chamado. */
-export type MotivoDesvinculo = 'reinicio' | 'pedido_novo';
+export type MotivoDesvinculo = "reinicio" | "pedido_novo";
 
 export interface EventoDto {
   tipo: string;
@@ -70,13 +75,13 @@ export interface FiltrosChamados {
   ate?: Date;
   sala?: string;
   area?: string;
-  ordem?: 'fila' | 'recentes';
+  ordem?: "fila" | "recentes";
   limite?: number;
 }
 
 export interface ResultadoAcao {
   chamado: ChamadoDto;
-  respostaEnviada: boolean;   // a botoeira foi avisada?
+  respostaEnviada: boolean; // a botoeira foi avisada?
 }
 
 // ---------------------------------------------------------------------------
@@ -96,10 +101,25 @@ const SELECT_CHAMADO = `
     LEFT JOIN usuarios u ON u.id = c.assumido_por`;
 
 interface Linha {
-  id: string; origem_id: string; pedido: string; descricao: string; prioridade: 'normal' | 'alta';
-  status: StatusChamado; tentativas: number; hora_botoeira: string | null; sem_rota: boolean;
-  recebido_em: Date; assumido_em: Date | null; concluido_em: Date | null; cancelado_em: Date | null;
-  botoeira_desvinculada_em: Date | null; sala_id: string; sala_codigo: string; sala_nome: string; assumido_por: string | null; assumido_nome: string | null;
+  id: string;
+  origem_id: string;
+  pedido: string;
+  descricao: string;
+  prioridade: "normal" | "alta";
+  status: StatusChamado;
+  tentativas: number;
+  hora_botoeira: string | null;
+  sem_rota: boolean;
+  recebido_em: Date;
+  assumido_em: Date | null;
+  concluido_em: Date | null;
+  cancelado_em: Date | null;
+  botoeira_desvinculada_em: Date | null;
+  sala_id: string;
+  sala_codigo: string;
+  sala_nome: string;
+  assumido_por: string | null;
+  assumido_nome: string | null;
   areas: { id: string; codigo: string; nome: string }[];
 }
 
@@ -119,7 +139,7 @@ function paraDto(r: Linha): ChamadoDto {
     semRota: r.sem_rota,
     areas: r.areas,
     recebidoEm: r.recebido_em.toISOString(),
-    assumidoPor: r.assumido_por ? { id: r.assumido_por, nome: r.assumido_nome ?? '' } : null,
+    assumidoPor: r.assumido_por ? { id: r.assumido_por, nome: r.assumido_nome ?? "" } : null,
     assumidoEm: iso(r.assumido_em),
     concluidoEm: iso(r.concluido_em),
     canceladoEm: iso(r.cancelado_em),
@@ -169,11 +189,18 @@ export class ServicoChamados {
    * Chamado vindo da botoeira. Idempotente: reenvio (mesma sala + origem_id, ainda aberto)
    * atualiza a tentativa e NAO cria outro chamado (RF08 / T03). Grava antes de notificar.
    */
-  receberChamado(msg: MensagemChamado, recebidoEm = new Date()): Promise<{ chamadoId: string | null; novo: boolean }> {
+  receberChamado(
+    msg: MensagemChamado,
+    recebidoEm = new Date(),
+  ): Promise<{ chamadoId: string | null; novo: boolean }> {
     return this.emSerie(() => this.processarChamado(msg, recebidoEm));
   }
 
-  private async processarChamado(msg: MensagemChamado, recebidoEm: Date, repetindo = false): Promise<{ chamadoId: string | null; novo: boolean }> {
+  private async processarChamado(
+    msg: MensagemChamado,
+    recebidoEm: Date,
+    repetindo = false,
+  ): Promise<{ chamadoId: string | null; novo: boolean }> {
     try {
       const r = await emTransacao(this.db, async (c) => {
         const salaId = await garantirSala(c, msg.sala, msg.nome);
@@ -191,13 +218,15 @@ export class ServicoChamados {
                     atualizado_em = now() WHERE id = $1`,
             [id, msg.tentativa],
           );
-          await this.evento(c, id, 'reenviado', null, null, { tentativa: msg.tentativa });
+          await this.evento(c, id, "reenviado", null, null, { tentativa: msg.tentativa });
           // A botoeira voltou a acompanhar este chamado (ex.: reiniciou e retomou da flash).
           // Ela so acompanha um por vez: os outros abertos da sala ficam marcados.
           let desvinculados: string[] = [];
           if (desvinculado) {
-            await this.evento(c, id, 'botoeira_revinculada', null, null, { tentativa: msg.tentativa });
-            desvinculados = await this.marcarDesvinculados(c, salaId, 'pedido_novo', id);
+            await this.evento(c, id, "botoeira_revinculada", null, null, {
+              tentativa: msg.tentativa,
+            });
+            desvinculados = await this.marcarDesvinculados(c, salaId, "pedido_novo", id);
           }
           return { chamadoId: id, novo: false, semRota: false, desvinculados, responder: null };
         }
@@ -214,35 +243,61 @@ export class ServicoChamados {
           );
           const e = encerrado.rows[0];
           if (e) {
-            const responder = e.status === 'atendido' ? ('concluido' as const) : null;
-            await this.evento(c, e.id, 'reenvio_ignorado', null, null, { tentativa: msg.tentativa, respondido: responder });
-            return { chamadoId: null, novo: false, semRota: false, desvinculados: [] as string[], responder };
+            const responder = e.status === "atendido" ? ("concluido" as const) : null;
+            await this.evento(c, e.id, "reenvio_ignorado", null, null, {
+              tentativa: msg.tentativa,
+              respondido: responder,
+            });
+            return {
+              chamadoId: null,
+              novo: false,
+              semRota: false,
+              desvinculados: [] as string[],
+              responder,
+            };
           }
         }
 
         let areaIds = resolverAreas(msg.pedido, msg.prioridade, await carregarRotas(c));
         const semRota = areaIds.length === 0;
-        if (semRota) areaIds = [await idDaArea(c, 'triagem')];
+        if (semRota) areaIds = [await idDaArea(c, "triagem")];
 
         const ins = await c.query<{ id: string }>(
           `INSERT INTO chamados (origem_id, sala_id, pedido, descricao, prioridade, area_principal_id, status,
                                  tentativas, hora_botoeira, sem_rota, recebido_em)
            VALUES ($1, $2, $3, $4, $5, $6, 'aguardando', $7, $8, $9, $10) RETURNING id`,
-          [msg.id, salaId, msg.pedido, msg.descricao, msg.prioridade, areaIds[0], msg.tentativa,
-           msg.hora ?? null, semRota, recebidoEm],
+          [
+            msg.id,
+            salaId,
+            msg.pedido,
+            msg.descricao,
+            msg.prioridade,
+            areaIds[0],
+            msg.tentativa,
+            msg.hora ?? null,
+            semRota,
+            recebidoEm,
+          ],
         );
         const id = ins.rows[0]!.id;
-        await c.query('INSERT INTO chamado_areas (chamado_id, area_id) SELECT $1, unnest($2::uuid[])', [id, areaIds]);
-        await this.evento(c, id, 'criado', null, null, { tentativa: msg.tentativa, horaBotoeira: msg.hora ?? null });
-        if (semRota) await this.evento(c, id, 'sem_rota', null, areaIds[0]!, { pedido: msg.pedido });
+        await c.query(
+          "INSERT INTO chamado_areas (chamado_id, area_id) SELECT $1, unnest($2::uuid[])",
+          [id, areaIds],
+        );
+        await this.evento(c, id, "criado", null, null, {
+          tentativa: msg.tentativa,
+          horaBotoeira: msg.hora ?? null,
+        });
+        if (semRota)
+          await this.evento(c, id, "sem_rota", null, areaIds[0]!, { pedido: msg.pedido });
         // Pedido novo com outro aberto na sala: os dois valem (D4), mas a botoeira so acompanha o novo.
-        const desvinculados = await this.marcarDesvinculados(c, salaId, 'pedido_novo', id);
+        const desvinculados = await this.marcarDesvinculados(c, salaId, "pedido_novo", id);
         return { chamadoId: id, novo: true, semRota, desvinculados, responder: null };
       });
 
       if (r.responder) await this.responderBotoeira(msg.sala, r.responder);
       if (r.chamadoId) await this.notificarEntrada(r.chamadoId, r.novo, r.semRota);
-      await this.avisarDesvinculados(r.desvinculados, 'pedido_novo');
+      await this.avisarDesvinculados(r.desvinculados, "pedido_novo");
       return { chamadoId: r.chamadoId, novo: r.novo };
     } catch (e) {
       // corrida rara com outro processo: o indice unico garante 1 chamado aberto; tenta de novo como reenvio
@@ -266,9 +321,13 @@ export class ServicoChamados {
         this.log.warn(`cancelamento sem chamado aberto: ${msg.sala}/${msg.id}`);
         return null;
       }
-      await this.evento(this.db, id, 'cancelado', null, null, { origem: 'sala' });
+      await this.evento(this.db, id, "cancelado", null, null, { origem: "sala" });
       const dto = await this.buscar(this.db, id);
-      if (dto) this.hub.enviarParaAreas(dto.areas.map((a) => a.id), { tipo: 'chamado.cancelado', dados: dto });
+      if (dto)
+        this.hub.enviarParaAreas(
+          dto.areas.map((a) => a.id),
+          { tipo: "chamado.cancelado", dados: dto },
+        );
       return id;
     });
   }
@@ -279,15 +338,20 @@ export class ServicoChamados {
    * gestao e avisada. Nunca cancela: a queda de energia nao resolve o problema da sala.
    * (Substitui a antiga reconciliacao, que cancelava o chamado.)
    */
-  desvincularDaSala(salaCodigo: string, motivo: MotivoDesvinculo = 'reinicio'): Promise<string[]> {
+  desvincularDaSala(salaCodigo: string, motivo: MotivoDesvinculo = "reinicio"): Promise<string[]> {
     return this.emSerie(async () => {
       const ids = await emTransacao(this.db, async (c) => {
-        const sala = await c.query<{ id: string }>('SELECT id FROM salas WHERE codigo = $1', [salaCodigo]);
+        const sala = await c.query<{ id: string }>("SELECT id FROM salas WHERE codigo = $1", [
+          salaCodigo,
+        ]);
         if (!sala.rows[0]) return [];
         await travarSala(c, sala.rows[0].id);
         return this.marcarDesvinculados(c, sala.rows[0].id, motivo, null);
       });
-      if (ids.length) this.log.warn(`botoeira ${salaCodigo} deixou de acompanhar ${ids.length} chamado(s) (${motivo})`);
+      if (ids.length)
+        this.log.warn(
+          `botoeira ${salaCodigo} deixou de acompanhar ${ids.length} chamado(s) (${motivo})`,
+        );
       await this.avisarDesvinculados(ids, motivo);
       return ids;
     });
@@ -306,9 +370,11 @@ export class ServicoChamados {
           WHERE s.codigo = $1 ORDER BY c.recebido_em DESC LIMIT 1`,
         [salaCodigo],
       );
-      if (rows[0]?.status !== 'atendido') return false;
-      this.log.warn(`botoeira ${salaCodigo} ainda em "a caminho" com o chamado concluido: reenviando o fim`);
-      await this.responderBotoeira(salaCodigo, 'concluido');
+      if (rows[0]?.status !== "atendido") return false;
+      this.log.warn(
+        `botoeira ${salaCodigo} ainda em "a caminho" com o chamado concluido: reenviando o fim`,
+      );
+      await this.responderBotoeira(salaCodigo, "concluido");
       return true;
     });
   }
@@ -318,34 +384,49 @@ export class ServicoChamados {
   async listar(u: UsuarioAtual, f: FiltrosChamados = {}): Promise<ChamadoDto[]> {
     const where: string[] = [];
     const p: unknown[] = [];
-    const add = (sql: string, v: unknown) => { p.push(v); where.push(sql.replace('?', `$${p.length}`)); };
+    const add = (sql: string, v: unknown) => {
+      p.push(v);
+      where.push(sql.replace("?", `$${p.length}`));
+    };
 
     // ISOLAMENTO: agente so ve chamados das suas areas (secao 3, regra 4)
     if (!veTodasAsAreas(u))
-      add('EXISTS (SELECT 1 FROM chamado_areas ca WHERE ca.chamado_id = c.id AND ca.area_id = ANY(?::uuid[]))', u.areaIds);
-    if (f.status?.length) add('c.status = ANY(?)', f.status);
-    if (f.de) add('c.recebido_em >= ?', f.de);
-    if (f.ate) add('c.recebido_em <= ?', f.ate);
-    if (f.sala) add('s.codigo = ?', f.sala);
+      add(
+        "EXISTS (SELECT 1 FROM chamado_areas ca WHERE ca.chamado_id = c.id AND ca.area_id = ANY(?::uuid[]))",
+        u.areaIds,
+      );
+    if (f.status?.length) add("c.status = ANY(?)", f.status);
+    if (f.de) add("c.recebido_em >= ?", f.de);
+    if (f.ate) add("c.recebido_em <= ?", f.ate);
+    if (f.sala) add("s.codigo = ?", f.sala);
     if (f.area)
-      add('EXISTS (SELECT 1 FROM chamado_areas ca JOIN areas a ON a.id = ca.area_id WHERE ca.chamado_id = c.id AND a.codigo = ?)', f.area);
+      add(
+        "EXISTS (SELECT 1 FROM chamado_areas ca JOIN areas a ON a.id = ca.area_id WHERE ca.chamado_id = c.id AND a.codigo = ?)",
+        f.area,
+      );
 
-    const ordem = f.ordem === 'fila'
-      ? `(c.prioridade = 'alta') DESC, c.recebido_em ASC`   // emergencia no topo, depois mais antigo
-      : 'c.recebido_em DESC';
+    const ordem =
+      f.ordem === "fila"
+        ? `(c.prioridade = 'alta') DESC, c.recebido_em ASC` // emergencia no topo, depois mais antigo
+        : "c.recebido_em DESC";
     const limite = Math.min(Math.max(f.limite ?? 200, 1), 500);
     const { rows } = await this.db.query<Linha>(
-      `${SELECT_CHAMADO} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${ordem} LIMIT ${limite}`,
+      `${SELECT_CHAMADO} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY ${ordem} LIMIT ${limite}`,
       p,
     );
     return rows.map(paraDto);
   }
 
   async detalhar(u: UsuarioAtual, id: string): Promise<ChamadoDto & { eventos: EventoDto[] }> {
-    const dto = await this.buscarVisivel(this.db, u, id, 'ver');
+    const dto = await this.buscarVisivel(this.db, u, id, "ver");
     const { rows } = await this.db.query<{
-      tipo: string; criado_em: Date; usuario_id: string | null; usuario_nome: string | null;
-      area_codigo: string | null; area_nome: string | null; detalhe: Record<string, unknown> | null;
+      tipo: string;
+      criado_em: Date;
+      usuario_id: string | null;
+      usuario_nome: string | null;
+      area_codigo: string | null;
+      area_nome: string | null;
+      detalhe: Record<string, unknown> | null;
     }>(
       `SELECT e.tipo, e.criado_em, e.usuario_id, u.nome AS usuario_nome, a.codigo AS area_codigo, a.nome AS area_nome, e.detalhe
          FROM chamado_eventos e
@@ -359,8 +440,8 @@ export class ServicoChamados {
       eventos: rows.map((e) => ({
         tipo: e.tipo,
         criadoEm: e.criado_em.toISOString(),
-        usuario: e.usuario_id ? { id: e.usuario_id, nome: e.usuario_nome ?? '' } : null,
-        area: e.area_codigo ? { codigo: e.area_codigo, nome: e.area_nome ?? '' } : null,
+        usuario: e.usuario_id ? { id: e.usuario_id, nome: e.usuario_nome ?? "" } : null,
+        area: e.area_codigo ? { codigo: e.area_codigo, nome: e.area_nome ?? "" } : null,
         detalhe: e.detalhe,
       })),
     };
@@ -372,43 +453,52 @@ export class ServicoChamados {
   async aCaminho(u: UsuarioAtual, id: string): Promise<ResultadoAcao> {
     const { dto, avisarBotoeira } = await emTransacao(this.db, async (c) => {
       await travarSalaDoChamado(c, id);
-      const atual = await this.buscarVisivel(c, u, id, 'a_caminho', true);   // FOR UPDATE serializa os agentes
-      if (atual.status === 'a_caminho')
-        throw conflito('ja_assumido', `Em atendimento por ${atual.assumidoPor?.nome ?? 'outra pessoa'}`, {
-          assumidoPor: atual.assumidoPor,
-        });
-      if (atual.status !== 'aguardando') throw conflito('encerrado', 'Este chamado já foi encerrado');
+      const atual = await this.buscarVisivel(c, u, id, "a_caminho", true); // FOR UPDATE serializa os agentes
+      if (atual.status === "a_caminho")
+        throw conflito(
+          "ja_assumido",
+          `Em atendimento por ${atual.assumidoPor?.nome ?? "outra pessoa"}`,
+          {
+            assumidoPor: atual.assumidoPor,
+          },
+        );
+      if (atual.status !== "aguardando")
+        throw conflito("encerrado", "Este chamado já foi encerrado");
 
       const avisar = await this.ehOChamadoAtivoDaSala(c, id);
       await c.query(
         `UPDATE chamados SET status = 'a_caminho', assumido_por = $2, assumido_em = now(), atualizado_em = now() WHERE id = $1`,
         [id, u.id],
       );
-      await this.evento(c, id, 'a_caminho', u.id, this.areaDoUsuario(u, atual), null);
+      await this.evento(c, id, "a_caminho", u.id, this.areaDoUsuario(u, atual), null);
       return { dto: (await this.buscar(c, id))!, avisarBotoeira: avisar };
     });
-    return this.posAcao(dto, avisarBotoeira, 'a_caminho');
+    return this.posAcao(dto, avisarBotoeira, "a_caminho");
   }
 
   /** "Concluir": so quem assumiu, ou gestor/administrador (RF05). */
   async concluir(u: UsuarioAtual, id: string): Promise<ResultadoAcao> {
     const { dto, avisarBotoeira } = await emTransacao(this.db, async (c) => {
       await travarSalaDoChamado(c, id);
-      const atual = await this.buscarVisivel(c, u, id, 'concluir', true);
-      if (atual.status === 'aguardando') throw conflito('nao_assumido', 'Toque em "A caminho" antes de concluir');
-      if (atual.status !== 'a_caminho') throw conflito('encerrado', 'Este chamado já foi encerrado');
+      const atual = await this.buscarVisivel(c, u, id, "concluir", true);
+      if (atual.status === "aguardando")
+        throw conflito("nao_assumido", 'Toque em "A caminho" antes de concluir');
+      if (atual.status !== "a_caminho")
+        throw conflito("encerrado", "Este chamado já foi encerrado");
       if (atual.assumidoPor?.id !== u.id && !veTodasAsAreas(u))
-        throw proibido(`Somente ${atual.assumidoPor?.nome ?? 'quem assumiu'} ou a gestão pode concluir`);
+        throw proibido(
+          `Somente ${atual.assumidoPor?.nome ?? "quem assumiu"} ou a gestão pode concluir`,
+        );
 
       const avisar = await this.ehOChamadoAtivoDaSala(c, id);
       await c.query(
         `UPDATE chamados SET status = 'atendido', concluido_em = now(), atualizado_em = now() WHERE id = $1`,
         [id],
       );
-      await this.evento(c, id, 'concluido', u.id, this.areaDoUsuario(u, atual), null);
+      await this.evento(c, id, "concluido", u.id, this.areaDoUsuario(u, atual), null);
       return { dto: (await this.buscar(c, id))!, avisarBotoeira: avisar };
     });
-    return this.posAcao(dto, avisarBotoeira, 'concluido');
+    return this.posAcao(dto, avisarBotoeira, "concluido");
   }
 
   /**
@@ -418,26 +508,43 @@ export class ServicoChamados {
   async transferir(u: UsuarioAtual, id: string, areaCodigo: string): Promise<ChamadoDto> {
     const { antes, depois, destino } = await emTransacao(this.db, async (c) => {
       await travarSalaDoChamado(c, id);
-      const atual = await this.buscarVisivel(c, u, id, 'transferir', true);
-      if (atual.status !== 'aguardando')
-        throw conflito('nao_transferivel', 'Só é possível transferir chamados que ainda não foram assumidos');
-      const area = await c.query<{ id: string }>('SELECT id FROM areas WHERE codigo = $1 AND ativa', [areaCodigo]);
+      const atual = await this.buscarVisivel(c, u, id, "transferir", true);
+      if (atual.status !== "aguardando")
+        throw conflito(
+          "nao_transferivel",
+          "Só é possível transferir chamados que ainda não foram assumidos",
+        );
+      const area = await c.query<{ id: string }>(
+        "SELECT id FROM areas WHERE codigo = $1 AND ativa",
+        [areaCodigo],
+      );
       const destino = area.rows[0]?.id;
-      if (!destino) throw invalido('Área de destino inexistente ou inativa');
+      if (!destino) throw invalido("Área de destino inexistente ou inativa");
 
-      const gestao = await idDaArea(c, 'gestao');
+      const gestao = await idDaArea(c, "gestao");
       const atuais = atual.areas.map((a) => a.id);
       // A Gestao nunca sai, nem quando quem transfere tambem e da Gestao.
-      const saem = atuais.filter((a) =>
-        a !== destino && a !== gestao && (veTodasAsAreas(u) || u.areaIds.includes(a)));
+      const saem = atuais.filter(
+        (a) => a !== destino && a !== gestao && (veTodasAsAreas(u) || u.areaIds.includes(a)),
+      );
       const ficam = atuais.filter((a) => !saem.includes(a));
-      if (saem.length === 0 && ficam.includes(destino)) throw invalido('O chamado já está nessa área');
+      if (saem.length === 0 && ficam.includes(destino))
+        throw invalido("O chamado já está nessa área");
 
       if (saem.length)
-        await c.query('DELETE FROM chamado_areas WHERE chamado_id = $1 AND area_id = ANY($2::uuid[])', [id, saem]);
-      await c.query('INSERT INTO chamado_areas (chamado_id, area_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, destino]);
-      await c.query('UPDATE chamados SET area_principal_id = $2, atualizado_em = now() WHERE id = $1', [id, destino]);
-      await this.evento(c, id, 'transferido', u.id, destino, {
+        await c.query(
+          "DELETE FROM chamado_areas WHERE chamado_id = $1 AND area_id = ANY($2::uuid[])",
+          [id, saem],
+        );
+      await c.query(
+        "INSERT INTO chamado_areas (chamado_id, area_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+        [id, destino],
+      );
+      await c.query(
+        "UPDATE chamados SET area_principal_id = $2, atualizado_em = now() WHERE id = $1",
+        [id, destino],
+      );
+      await this.evento(c, id, "transferido", u.id, destino, {
         de: atual.areas.filter((a) => saem.includes(a.id)).map((a) => a.codigo),
         para: areaCodigo,
         mantidas: atual.areas.filter((a) => ficam.includes(a.id)).map((a) => a.codigo),
@@ -449,12 +556,17 @@ export class ServicoChamados {
     const depoisIds = depois.areas.map((a) => a.id);
     const sairam = antesIds.filter((a) => !depoisIds.includes(a));
     const ficaram = depoisIds.filter((a) => antesIds.includes(a));
-    this.hub.enviarParaAreas(sairam, { tipo: 'chamado.removido', dados: { id } });
-    this.hub.enviarParaAreas(ficaram, { tipo: 'chamado.atualizado', dados: depois });
+    this.hub.enviarParaAreas(sairam, { tipo: "chamado.removido", dados: { id } });
+    this.hub.enviarParaAreas(ficaram, { tipo: "chamado.atualizado", dados: depois });
     if (!antesIds.includes(destino)) {
-      this.hub.enviarParaAreas([destino], { tipo: 'chamado.novo', dados: depois });
+      this.hub.enviarParaAreas([destino], { tipo: "chamado.novo", dados: depois });
       void this.push
-        .paraAreas([destino], { titulo: depois.sala.nome, corpo: depois.descricao, dados: { chamadoId: id }, emergencia: depois.prioridade === 'alta' })
+        .paraAreas([destino], {
+          titulo: depois.sala.nome,
+          corpo: depois.descricao,
+          dados: { chamadoId: id },
+          emergencia: depois.prioridade === "alta",
+        })
         .catch((e) => this.log.error(`push: ${(e as Error).message}`));
     }
     return depois;
@@ -469,8 +581,15 @@ export class ServicoChamados {
     return r;
   }
 
-  private async buscar(db: Executor, id: string, paraAtualizar = false): Promise<ChamadoDto | null> {
-    const { rows } = await db.query<Linha>(`${SELECT_CHAMADO} WHERE c.id = $1 ${paraAtualizar ? 'FOR UPDATE OF c' : ''}`, [id]);
+  private async buscar(
+    db: Executor,
+    id: string,
+    paraAtualizar = false,
+  ): Promise<ChamadoDto | null> {
+    const { rows } = await db.query<Linha>(
+      `${SELECT_CHAMADO} WHERE c.id = $1 ${paraAtualizar ? "FOR UPDATE OF c" : ""}`,
+      [id],
+    );
     return rows[0] ? paraDto(rows[0]) : null;
   }
 
@@ -478,18 +597,29 @@ export class ServicoChamados {
    * Busca respeitando o isolamento: chamado de outra area responde 404, como se nao existisse,
    * e a tentativa vai para a auditoria (T08 / T10).
    */
-  private async buscarVisivel(db: Executor, u: UsuarioAtual, id: string, acao: string, paraAtualizar = false): Promise<ChamadoDto> {
-    if (!ehUuid(id)) throw naoEncontrado('Chamado não encontrado');
+  private async buscarVisivel(
+    db: Executor,
+    u: UsuarioAtual,
+    id: string,
+    acao: string,
+    paraAtualizar = false,
+  ): Promise<ChamadoDto> {
+    if (!ehUuid(id)) throw naoEncontrado("Chamado não encontrado");
     const dto = await this.buscar(db, id, paraAtualizar);
-    if (!dto) throw naoEncontrado('Chamado não encontrado');
-    if (!podeVer(u, dto.areas.map((a) => a.id))) {
+    if (!dto) throw naoEncontrado("Chamado não encontrado");
+    if (
+      !podeVer(
+        u,
+        dto.areas.map((a) => a.id),
+      )
+    ) {
       // fora da transacao: o registro de auditoria nao pode sumir no ROLLBACK
       await this.db.query(
-        'INSERT INTO auditoria_acessos (usuario_id, acao, recurso, recurso_id) VALUES ($1, $2, $3, $4)',
-        [u.id, acao, 'chamado', id],
+        "INSERT INTO auditoria_acessos (usuario_id, acao, recurso, recurso_id) VALUES ($1, $2, $3, $4)",
+        [u.id, acao, "chamado", id],
       );
       this.log.warn(`acesso negado por area: usuario=${u.id} acao=${acao} chamado=${id}`);
-      throw naoEncontrado('Chamado não encontrado');
+      throw naoEncontrado("Chamado não encontrado");
     }
     return dto;
   }
@@ -511,7 +641,10 @@ export class ServicoChamados {
 
   /** Marca os chamados abertos da sala que a botoeira deixou de acompanhar (na transacao). */
   private async marcarDesvinculados(
-    c: Executor, salaId: string, motivo: MotivoDesvinculo, excetoId: string | null,
+    c: Executor,
+    salaId: string,
+    motivo: MotivoDesvinculo,
+    excetoId: string | null,
   ): Promise<string[]> {
     const { rows } = await c.query<{ id: string }>(
       `UPDATE chamados SET botoeira_desvinculada_em = now(), atualizado_em = now()
@@ -520,7 +653,8 @@ export class ServicoChamados {
        RETURNING id`,
       [salaId, STATUS_ABERTOS, excetoId],
     );
-    for (const { id } of rows) await this.evento(c, id, 'botoeira_desvinculada', null, null, { motivo });
+    for (const { id } of rows)
+      await this.evento(c, id, "botoeira_desvinculada", null, null, { motivo });
     return rows.map((r) => r.id);
   }
 
@@ -533,18 +667,25 @@ export class ServicoChamados {
       const dto = await this.buscar(this.db, id);
       if (!dto) continue;
       const areaIds = dto.areas.map((a) => a.id);
-      this.hub.enviarParaAreas(areaIds, { tipo: 'chamado.atualizado', dados: dto });
+      this.hub.enviarParaAreas(areaIds, { tipo: "chamado.atualizado", dados: dto });
       this.hub.enviarParaGestao({
-        tipo: 'aviso.botoeira_desvinculada',
-        dados: { chamadoId: dto.id, sala: dto.sala, descricao: dto.descricao, prioridade: dto.prioridade, motivo },
+        tipo: "aviso.botoeira_desvinculada",
+        dados: {
+          chamadoId: dto.id,
+          sala: dto.sala,
+          descricao: dto.descricao,
+          prioridade: dto.prioridade,
+          motivo,
+        },
       });
-      if (dto.prioridade === 'alta')
+      if (dto.prioridade === "alta")
         void this.push
           .paraAreasEGestao(areaIds, {
             titulo: `EMERGÊNCIA - ${dto.sala.nome}`,
-            corpo: motivo === 'reinicio'
-              ? 'A botoeira voltou à tela inicial e não acompanha mais o chamado. Ele continua aberto.'
-              : 'A sala fez outro pedido. A emergência continua aberta.',
+            corpo:
+              motivo === "reinicio"
+                ? "A botoeira voltou à tela inicial e não acompanha mais o chamado. Ele continua aberto."
+                : "A sala fez outro pedido. A emergência continua aberta.",
             dados: { chamadoId: dto.id, prioridade: dto.prioridade },
             emergencia: true,
           })
@@ -553,7 +694,10 @@ export class ServicoChamados {
   }
 
   /** Resposta para a botoeira fora de uma acao do app (reenvio de encerrado, estado desatualizado). */
-  private async responderBotoeira(salaCodigo: string, status: 'a_caminho' | 'concluido'): Promise<void> {
+  private async responderBotoeira(
+    salaCodigo: string,
+    status: "a_caminho" | "concluido",
+  ): Promise<void> {
     const ok = await this.publicador.responder(salaCodigo, status).catch(() => false);
     if (!ok) this.log.error(`nao foi possivel avisar a botoeira ${salaCodigo} (${status})`);
   }
@@ -562,16 +706,23 @@ export class ServicoChamados {
     return ch.areas.find((a) => u.areaIds.includes(a.id))?.id ?? ch.areas[0]?.id ?? null;
   }
 
-  private async posAcao(dto: ChamadoDto, avisarBotoeira: boolean, status: 'a_caminho' | 'concluido'): Promise<ResultadoAcao> {
+  private async posAcao(
+    dto: ChamadoDto,
+    avisarBotoeira: boolean,
+    status: "a_caminho" | "concluido",
+  ): Promise<ResultadoAcao> {
     let respostaEnviada = false;
     if (avisarBotoeira) {
       respostaEnviada = await this.publicador.responder(dto.sala.codigo, status).catch(() => false);
       if (!respostaEnviada) {
         this.log.error(`nao foi possivel avisar a botoeira ${dto.sala.codigo} (${status})`);
-        await this.evento(this.db, dto.id, 'resposta_nao_enviada', null, null, { status });
+        await this.evento(this.db, dto.id, "resposta_nao_enviada", null, null, { status });
       }
     }
-    this.hub.enviarParaAreas(dto.areas.map((a) => a.id), { tipo: 'chamado.atualizado', dados: dto });
+    this.hub.enviarParaAreas(
+      dto.areas.map((a) => a.id),
+      { tipo: "chamado.atualizado", dados: dto },
+    );
     return { chamado: dto, respostaEnviada };
   }
 
@@ -580,24 +731,27 @@ export class ServicoChamados {
     if (!dto) return;
     const areaIds = dto.areas.map((a) => a.id);
     if (!novo) {
-      this.hub.enviarParaAreas(areaIds, { tipo: 'chamado.atualizado', dados: dto });
+      this.hub.enviarParaAreas(areaIds, { tipo: "chamado.atualizado", dados: dto });
       return;
     }
-    this.hub.enviarParaAreas(areaIds, { tipo: 'chamado.novo', dados: dto });
+    this.hub.enviarParaAreas(areaIds, { tipo: "chamado.novo", dados: dto });
     const pushes: Promise<void>[] = [
       this.push.paraAreas(areaIds, {
-        titulo: dto.prioridade === 'alta' ? `EMERGÊNCIA - ${dto.sala.nome}` : dto.sala.nome,
+        titulo: dto.prioridade === "alta" ? `EMERGÊNCIA - ${dto.sala.nome}` : dto.sala.nome,
         corpo: dto.descricao,
         dados: { chamadoId: dto.id, prioridade: dto.prioridade },
-        emergencia: dto.prioridade === 'alta',
+        emergencia: dto.prioridade === "alta",
       }),
     ];
     if (semRota) {
       // T09: a Gestao e avisada de que falta cadastrar a rota
-      this.hub.enviarParaGestao({ tipo: 'aviso.sem_rota', dados: { pedido: dto.pedido, chamadoId: dto.id } });
+      this.hub.enviarParaGestao({
+        tipo: "aviso.sem_rota",
+        dados: { pedido: dto.pedido, chamadoId: dto.id },
+      });
       pushes.push(
-        this.push.paraAreas([await idDaArea(this.db, 'gestao')], {
-          titulo: 'Rota não cadastrada',
+        this.push.paraAreas([await idDaArea(this.db, "gestao")], {
+          titulo: "Rota não cadastrada",
           corpo: `Pedido "${dto.pedido}" de ${dto.sala.nome} foi para a Triagem`,
           dados: { chamadoId: dto.id },
         }),
@@ -607,11 +761,15 @@ export class ServicoChamados {
   }
 
   private async evento(
-    db: Executor, chamadoId: string, tipo: string, usuarioId: string | null, areaId: string | null,
+    db: Executor,
+    chamadoId: string,
+    tipo: string,
+    usuarioId: string | null,
+    areaId: string | null,
     detalhe: Record<string, unknown> | null,
   ): Promise<void> {
     await db.query(
-      'INSERT INTO chamado_eventos (chamado_id, tipo, usuario_id, area_id, detalhe) VALUES ($1, $2, $3, $4, $5)',
+      "INSERT INTO chamado_eventos (chamado_id, tipo, usuario_id, area_id, detalhe) VALUES ($1, $2, $3, $4, $5)",
       [chamadoId, tipo, usuarioId, areaId, detalhe],
     );
   }
