@@ -106,7 +106,7 @@ export async function criarAmbiente(config: Partial<ConfigApp> = {}): Promise<Am
 /** Limpa os dados variaveis, mantendo areas e rotas iniciais. */
 export async function limpar(a: Ambiente): Promise<void> {
   await a.db.query(
-    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
+    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
   );
   a.mqtt.respostas = [];
   a.mqtt.online = true;
@@ -140,12 +140,17 @@ export async function criarUsuario(
       "INSERT INTO usuario_areas (usuario_id, area_id) SELECT $1, id FROM areas WHERE codigo = ANY($2)",
       [id, areas],
     );
-  const login = await a.app.http.inject({
-    method: "POST",
-    url: "/auth/login",
-    payload: { email, senha: SENHA },
-  });
-  const { tokenAcesso, tokenRenovacao } = login.json();
+  // o painel nao entra com senha (so pelo codigo): a sessao dele e aberta direto
+  const { tokenAcesso, tokenRenovacao } =
+    perfil === "painel"
+      ? await a.app.auth.emitir(id, null, { plataforma: "painel" })
+      : (
+          await a.app.http.inject({
+            method: "POST",
+            url: "/auth/login",
+            payload: { email, senha: SENHA },
+          })
+        ).json();
   const tokenPush = `ExponentPushToken[${nome.replace(/\s+/g, "")}]`;
   await a.app.http.inject({
     method: "POST",
@@ -169,12 +174,13 @@ export function ouvirTempoReal(
   usuarioId: string,
   perfil: Perfil,
   areaIds: string[] = [],
+  sessaoId?: string,
 ) {
   const msgs: MensagemTempoReal[] = [];
   const permissoes = PERMISSOES_DO_PERFIL[perfil];
   let fechada: string | null = null;
   const sair = a.app.hub.registrar(
-    { usuarioId, permissoes, escopo: escopoDe(permissoes, areaIds) },
+    { usuarioId, sessaoId, permissoes, escopo: escopoDe(permissoes, areaIds) },
     {
       readyState: 1,
       send: (m) => msgs.push(JSON.parse(m) as MensagemTempoReal),

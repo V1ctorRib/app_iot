@@ -41,7 +41,8 @@ export async function retratoUsuario(
 /** Revoga as sessoes e tira os aparelhos de push (na transacao da desativacao). */
 export async function revogarAcessos(c: Executor, usuarioId: string): Promise<void> {
   await c.query(
-    "UPDATE sessoes SET revogada_em = now() WHERE usuario_id = $1 AND revogada_em IS NULL",
+    `UPDATE sessoes SET revogada_em = now(), motivo_revogacao = 'desativacao'
+      WHERE usuario_id = $1 AND revogada_em IS NULL`,
     [usuarioId],
   );
   await c.query("DELETE FROM dispositivos_push WHERE usuario_id = $1", [usuarioId]);
@@ -155,7 +156,12 @@ export function rotasUsuarios(
     );
 
     // Desativado ou senha trocada: tokens revogados, push removido, WebSocket derrubado (T12)
-    if (d.ativo === false || hash) await auth.revogarTudo(id);
+    if (d.ativo === false || hash)
+      await auth.revogarTudo(
+        id,
+        d.ativo === false ? "desativacao" : "senha_alterada",
+        req.usuario.id,
+      );
     if (d.ativo === false || hash || d.areaIds || d.perfil)
       hub.desconectarUsuario(id, "permissoes_alteradas");
     return (await buscarUsuario(db, id))!;

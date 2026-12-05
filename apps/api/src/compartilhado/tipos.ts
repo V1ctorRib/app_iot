@@ -1,4 +1,5 @@
 import type { Aprovacao, Escopo, Perfil, Permissao } from "@botoeira/contrato";
+import type { Origem } from "./contexto.js";
 
 export { STATUS_ABERTOS, type Perfil, type StatusChamado } from "@botoeira/contrato";
 
@@ -12,4 +13,7 @@ export interface UsuarioAtual {
   areaIds: string[];
   permissoes: ReadonlySet<Permissao>;
   escopo: Escopo;
+  /** A sessao do aparelho (familia), do JWT. */
+  sessaoId: string;
+  origem: Origem;
 }

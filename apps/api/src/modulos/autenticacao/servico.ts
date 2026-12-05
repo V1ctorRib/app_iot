@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
-import { ehViolacaoUnica, type Db } from "../../compartilhado/db.js";
+import type { Permissao } from "@botoeira/contrato";
+import type { Origem } from "../../compartilhado/contexto.js";
+import { ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.js";
 import { ErroHttp, naoAutenticado } from "../../compartilhado/erros.js";
-import type { Perfil } from "../../compartilhado/tipos.js";
+import { permissoesDe } from "../permissoes/catalogo.js";
 import { buscarUsuario, type UsuarioDto } from "../usuarios/repositorio.js";
 import { gerarHashSenha, senhaConfere } from "./senhas.js";
 
@@ -13,16 +15,56 @@ export interface ParDeTokens {
   tokenRenovacao: string;
   expiraEmSegundos: number;
   usuario: UsuarioDto;
+  permissoes: Permissao[];
 }
 
-export type AssinarToken = (payload: { sub: string; perfil: Perfil; areas: string[] }) => string;
+/** O JWT so leva quem e (sub) e a sessao do aparelho (sid). O resto vem do banco a cada pedido. */
+export type AssinarToken = (payload: { sub: string; sid: string }) => string;
 
-const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
+export type MotivoRevogacao =
+  | "rotacao"
+  | "logout"
+  | "encerrada_pelo_usuario"
+  | "encerrada_pelo_admin"
+  | "desativacao"
+  | "senha_alterada";
+
+export interface AberturaSessao {
+  plataforma?: "android" | "ios" | "web" | "painel";
+  rotulo?: string;
+  versaoApp?: string;
+  origem?: Origem;
+  /** Validade da renovacao, quando nao e a padrao (o painel fica meses). */
+  dias?: number;
+}
+
+export type ResultadoTentativa =
+  "senha_errada" | "email_desconhecido" | "bloqueado" | "inativo" | "limite_ip";
+
+export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 
 // Hash de referencia para gastar o mesmo tempo quando o e-mail nao existe (evita enumeracao).
 let hashFalso: Promise<string> | undefined;
+export async function gastarTempoDeSenha(senha: string): Promise<void> {
+  hashFalso ??= gerarHashSenha("senha-que-nao-existe");
+  await senhaConfere(await hashFalso, senha);
+}
+
+export async function registrarTentativa(
+  db: Executor,
+  t: { email?: string | null; usuarioId?: string | null; ip?: string | null },
+  resultado: ResultadoTentativa,
+): Promise<void> {
+  await db.query(
+    "INSERT INTO tentativas_login (email, usuario_id, ip, resultado) VALUES ($1, $2, $3, $4)",
+    [t.email ?? null, t.usuarioId ?? null, t.ip ?? null, resultado],
+  );
+}
 
 export class ServicoAutenticacao {
+  /** Chamado quando sessoes sao encerradas (derruba o WebSocket delas). */
+  aoEncerrar: (familias: string[], motivo: MotivoRevogacao) => void = () => undefined;
+
   constructor(
     private db: Db,
     private assinar: AssinarToken,
@@ -34,14 +76,21 @@ export class ServicoAutenticacao {
    * Autocadastro: cria um AGENTE ainda sem area e ja devolve a sessao.
    * A area e escolhida no questionario do primeiro acesso (POST /auth/eu/primeiro-acesso).
    */
-  async cadastrar(nome: string, email: string, senha: string): Promise<ParDeTokens> {
+  async cadastrar(
+    nome: string,
+    email: string,
+    senha: string,
+    aprovacao: "pendente" | "aprovado",
+    abertura: AberturaSessao = {},
+  ): Promise<ParDeTokens> {
     const hash = await gerarHashSenha(senha);
     try {
       const { rows } = await this.db.query<{ id: string }>(
-        `INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ($1, $2, $3, 'agente') RETURNING id`,
-        [nome.trim(), email.trim().toLowerCase(), hash],
+        `INSERT INTO usuarios (nome, email, senha_hash, perfil, aprovacao)
+         VALUES ($1, $2, $3, 'agente', $4) RETURNING id`,
+        [nome.trim(), email.trim().toLowerCase(), hash, aprovacao],
       );
-      return this.emitir(rows[0]!.id);
+      return this.emitir(rows[0]!.id, null, abertura);
     } catch (e) {
       if (ehViolacaoUnica(e))
         throw new ErroHttp(
@@ -53,18 +102,27 @@ export class ServicoAutenticacao {
     }
   }
 
-  async login(email: string, senha: string): Promise<ParDeTokens> {
+  async login(email: string, senha: string, abertura: AberturaSessao = {}): Promise<ParDeTokens> {
+    const emailNormal = email.trim().toLowerCase();
+    const ip = abertura.origem?.ip ?? null;
     const { rows } = await this.db.query<{
       id: string;
-      senha_hash: string;
+      senha_hash: string | null;
       ativo: boolean;
-    }>("SELECT id, senha_hash, ativo FROM usuarios WHERE email = $1", [email.trim().toLowerCase()]);
+      perfil: string;
+    }>("SELECT id, senha_hash, ativo, perfil FROM usuarios WHERE email = $1", [emailNormal]);
     const u = rows[0];
     const invalidas = new ErroHttp(401, "credenciais_invalidas", "E-mail ou senha incorretos");
 
-    if (!u) {
-      hashFalso ??= gerarHashSenha("senha-que-nao-existe");
-      await senhaConfere(await hashFalso, senha);
+    // E-mail desconhecido, convidado sem senha e o painel (entra por codigo): o mesmo tempo e a
+    // mesma resposta de uma senha errada, para nao revelar quais e-mails existem.
+    if (!u || !u.senha_hash || u.perfil === "painel") {
+      await gastarTempoDeSenha(senha);
+      await registrarTentativa(
+        this.db,
+        { email: emailNormal, usuarioId: u?.id, ip },
+        u ? "senha_errada" : "email_desconhecido",
+      );
       throw invalidas;
     }
     // Reserva a tentativa ANTES de conferir a senha. A conferencia (argon2) e lenta: se a falha so
@@ -79,36 +137,68 @@ export class ServicoAutenticacao {
         WHERE id = $1 AND (bloqueado_ate IS NULL OR bloqueado_ate <= now())`,
       [u.id, MAX_FALHAS, BLOQUEIO_MINUTOS],
     );
-    if (reserva.rowCount === 0)
+    if (reserva.rowCount === 0) {
+      await registrarTentativa(this.db, { email: emailNormal, usuarioId: u.id, ip }, "bloqueado");
       throw new ErroHttp(
         429,
         "bloqueado",
         "Muitas tentativas erradas. Tente de novo em alguns minutos.",
       );
+    }
 
-    if (!(await senhaConfere(u.senha_hash, senha))) throw invalidas;
-    if (!u.ativo) throw invalidas; // usuario inativo nao entra (RF01)
+    if (!(await senhaConfere(u.senha_hash, senha))) {
+      await registrarTentativa(
+        this.db,
+        { email: emailNormal, usuarioId: u.id, ip },
+        "senha_errada",
+      );
+      throw invalidas;
+    }
+    if (!u.ativo) {
+      // usuario inativo nao entra (RF01)
+      await registrarTentativa(this.db, { email: emailNormal, usuarioId: u.id, ip }, "inativo");
+      throw invalidas;
+    }
 
     await this.db.query(
       "UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $1",
       [u.id],
     );
-    return this.emitir(u.id);
+    return this.emitir(u.id, null, abertura);
   }
 
   /** Troca o token de renovacao por um novo par (rotacao: o antigo deixa de valer). */
-  async renovar(tokenRenovacao: string): Promise<ParDeTokens> {
-    const { rows } = await this.db.query<{ id: string; usuario_id: string }>(
-      `UPDATE sessoes s SET revogada_em = now()
+  async renovar(tokenRenovacao: string, origem?: Origem): Promise<ParDeTokens> {
+    const { rows } = await this.db.query<{
+      usuario_id: string;
+      familia_id: string;
+      plataforma: AberturaSessao["plataforma"] | null;
+      rotulo: string | null;
+      versao_app: string | null;
+      iniciada_em: Date;
+      dias: number;
+    }>(
+      `UPDATE sessoes s SET revogada_em = now(), motivo_revogacao = 'rotacao'
          FROM usuarios u
         WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now()
           AND u.id = s.usuario_id AND u.ativo
-       RETURNING s.id, s.usuario_id`,
+       RETURNING s.usuario_id, s.familia_id, s.plataforma, s.rotulo, s.versao_app, s.iniciada_em,
+                 GREATEST(1, ceil(extract(epoch FROM s.expira_em - s.criado_em) / 86400))::int AS dias`,
       [hashToken(tokenRenovacao)],
     );
     const s = rows[0];
     if (!s) throw naoAutenticado();
-    return this.emitir(s.usuario_id);
+    return this.emitir(
+      s.usuario_id,
+      { familiaId: s.familia_id, iniciadaEm: s.iniciada_em },
+      {
+        plataforma: s.plataforma ?? undefined,
+        rotulo: s.rotulo ?? undefined,
+        versaoApp: s.versao_app ?? undefined,
+        origem,
+        dias: s.plataforma === "painel" ? s.dias : undefined,
+      },
+    );
   }
 
   /**
@@ -117,36 +207,97 @@ export class ServicoAutenticacao {
    * quem tem o token provou ser aquela pessoa, e o aparelho dela precisa sair da lista de push.
    */
   async logout(tokenRenovacao: string): Promise<string | null> {
-    const { rows } = await this.db.query<{ usuario_id: string }>(
-      "UPDATE sessoes SET revogada_em = COALESCE(revogada_em, now()) WHERE token_hash = $1 RETURNING usuario_id",
+    const { rows } = await this.db.query<{ usuario_id: string; familia_id: string }>(
+      `UPDATE sessoes SET revogada_em = COALESCE(revogada_em, now()),
+              motivo_revogacao = COALESCE(motivo_revogacao, 'logout')
+        WHERE token_hash = $1 RETURNING usuario_id, familia_id`,
       [hashToken(tokenRenovacao)],
     );
-    return rows[0]?.usuario_id ?? null;
+    const r = rows[0];
+    if (!r) return null;
+    // a familia inteira: um token antigo da rotacao tambem encerra o aparelho
+    await this.encerrarFamilias(this.db, [r.familia_id], "logout", null);
+    return r.usuario_id;
+  }
+
+  /** Encerra sessoes (familias inteiras). Devolve as familias que estavam abertas. */
+  async encerrarFamilias(
+    db: Executor,
+    familias: string[],
+    motivo: MotivoRevogacao,
+    por: string | null,
+  ): Promise<string[]> {
+    if (familias.length === 0) return [];
+    const { rows } = await db.query<{ familia_id: string }>(
+      `UPDATE sessoes SET revogada_em = now(), motivo_revogacao = $2, revogada_por = $3
+        WHERE familia_id = ANY($1::uuid[]) AND revogada_em IS NULL
+       RETURNING familia_id`,
+      [familias, motivo, por],
+    );
+    const encerradas = [...new Set(rows.map((r) => r.familia_id))];
+    this.aoEncerrar([...new Set([...encerradas, ...familias])], motivo);
+    return encerradas;
   }
 
   /** Desativacao/troca de senha: revoga todas as sessoes e remove os aparelhos de push. */
-  async revogarTudo(usuarioId: string): Promise<void> {
-    await this.db.query(
-      "UPDATE sessoes SET revogada_em = now() WHERE usuario_id = $1 AND revogada_em IS NULL",
+  async revogarTudo(
+    usuarioId: string,
+    motivo: MotivoRevogacao = "desativacao",
+    por: string | null = null,
+  ): Promise<void> {
+    const { rows } = await this.db.query<{ familia_id: string }>(
+      "SELECT DISTINCT familia_id FROM sessoes WHERE usuario_id = $1 AND revogada_em IS NULL",
       [usuarioId],
+    );
+    await this.encerrarFamilias(
+      this.db,
+      rows.map((r) => r.familia_id),
+      motivo,
+      por,
     );
     await this.db.query("DELETE FROM dispositivos_push WHERE usuario_id = $1", [usuarioId]);
   }
 
-  private async emitir(usuarioId: string): Promise<ParDeTokens> {
+  /** Abre a sessao (ou continua a familia, na rotacao) e assina o token de acesso. */
+  async emitir(
+    usuarioId: string,
+    familia: { familiaId: string; iniciadaEm: Date } | null,
+    a: AberturaSessao,
+  ): Promise<ParDeTokens> {
     const usuario = await buscarUsuario(this.db, usuarioId);
     if (!usuario) throw naoAutenticado();
     const tokenRenovacao = randomBytes(32).toString("base64url");
-    await this.db.query(
-      `INSERT INTO sessoes (usuario_id, token_hash, expira_em)
-       VALUES ($1, $2, now() + make_interval(days => $3))`,
-      [usuarioId, hashToken(tokenRenovacao), this.renovacaoDias],
+    const { rows } = await this.db.query<{ familia_id: string }>(
+      `INSERT INTO sessoes (usuario_id, token_hash, expira_em, familia_id, iniciada_em, plataforma,
+                            rotulo, versao_app, ip, agente_usuario)
+       VALUES ($1, $2, now() + make_interval(days => $3), COALESCE($4, gen_random_uuid()),
+               COALESCE($5, now()), $6, $7, $8, $9, $10)
+       RETURNING familia_id`,
+      [
+        usuarioId,
+        hashToken(tokenRenovacao),
+        a.dias ?? this.renovacaoDias,
+        familia?.familiaId ?? null,
+        familia?.iniciadaEm ?? null,
+        a.plataforma ?? null,
+        a.rotulo ?? null,
+        a.versaoApp ?? null,
+        a.origem?.ip ?? null,
+        a.origem?.agenteUsuario ?? null,
+      ],
     );
-    const tokenAcesso = this.assinar({
-      sub: usuarioId,
-      perfil: usuario.perfil,
-      areas: usuario.areas.map((a) => a.id),
-    });
-    return { tokenAcesso, tokenRenovacao, expiraEmSegundos: this.acessoMinutos * 60, usuario };
+    await this.db.query("UPDATE usuarios SET ultimo_acesso_em = now() WHERE id = $1", [usuarioId]);
+    const tokenAcesso = this.assinar({ sub: usuarioId, sid: rows[0]!.familia_id });
+    const aprovacao = await this.db.query<{ aprovacao: "pendente" | "aprovado" | "recusado" }>(
+      "SELECT aprovacao FROM usuarios WHERE id = $1",
+      [usuarioId],
+    );
+    return {
+      tokenAcesso,
+      tokenRenovacao,
+      expiraEmSegundos: this.acessoMinutos * 60,
+      usuario,
+      permissoes: [...permissoesDe(usuario.perfil, aprovacao.rows[0]!.aprovacao)],
+    };
   }
 }

@@ -1,11 +1,19 @@
 import { z } from "zod";
 import {
+  AcessoNegadoDto,
+  ConsultaPeriodo,
+  ConsultaTentativas,
   CorpoCadastro,
   CorpoDispositivo,
+  CorpoEncerrarTodas,
   CorpoLogin,
   CorpoPrimeiroAcesso,
   CorpoToken,
+  EuDto,
+  SessaoAparelhoDto,
+  SessaoDeUsuarioDto,
   SessaoDto,
+  TentativasAgrupadasDto,
 } from "./autenticacao.js";
 import {
   ChamadoDetalheDto,
@@ -92,7 +100,7 @@ export const endpoints = {
     resposta: SessaoDto,
   }),
   sair: definir({ metodo: "POST", url: "/auth/logout", acesso: "publico", corpo: CorpoToken }),
-  eu: definir({ metodo: "GET", url: "/auth/eu", acesso: "autenticado", resposta: UsuarioDto }),
+  eu: definir({ metodo: "GET", url: "/auth/eu", acesso: "autenticado", resposta: EuDto }),
   cadastrar: definir({
     metodo: "POST",
     url: "/auth/cadastro",
@@ -119,6 +127,27 @@ export const endpoints = {
     url: "/dispositivos/:token",
     acesso: "autenticado",
     params: z.object({ token: z.string() }),
+  }),
+
+  // ---- Minhas sessões ----
+  minhasSessoes: definir({
+    metodo: "GET",
+    url: "/eu/sessoes",
+    acesso: "autenticado",
+    resposta: z.array(SessaoAparelhoDto),
+  }),
+  encerrarMinhaSessao: definir({
+    metodo: "DELETE",
+    url: "/eu/sessoes/:id",
+    acesso: "autenticado",
+    params: ComId,
+  }),
+  encerrarMinhasSessoes: definir({
+    metodo: "POST",
+    url: "/eu/sessoes/encerrar-todas",
+    acesso: "autenticado",
+    corpo: CorpoEncerrarTodas,
+    resposta: z.object({ encerradas: z.number() }),
   }),
 
   // ---- Chamados ----
@@ -266,6 +295,34 @@ export const endpoints = {
     params: ComId,
     corpo: AlteracaoUsuario,
     resposta: UsuarioDto,
+  }),
+
+  // ---- Acessos (administrador) ----
+  adminListarSessoes: definir({
+    metodo: "GET",
+    url: "/admin/acessos/sessoes",
+    acesso: "usuarios.gerir",
+    resposta: z.array(SessaoDeUsuarioDto),
+  }),
+  adminEncerrarSessao: definir({
+    metodo: "DELETE",
+    url: "/admin/acessos/sessoes/:id",
+    acesso: "usuarios.gerir",
+    params: ComId,
+  }),
+  adminTentativasLogin: definir({
+    metodo: "GET",
+    url: "/admin/acessos/tentativas",
+    acesso: "usuarios.gerir",
+    consulta: ConsultaTentativas,
+    resposta: z.array(TentativasAgrupadasDto),
+  }),
+  adminAcessosNegados: definir({
+    metodo: "GET",
+    url: "/admin/acessos/negados",
+    acesso: "usuarios.gerir",
+    consulta: ConsultaPeriodo,
+    resposta: z.array(AcessoNegadoDto),
   }),
 
   // ---- Auditoria ----

@@ -34,13 +34,13 @@ export interface Negacao {
  */
 export async function negarAcesso(
   db: Executor,
-  u: Pick<UsuarioAtual, "id">,
+  u: Pick<UsuarioAtual, "id"> & Partial<Pick<UsuarioAtual, "origem">>,
   n: Negacao,
   mensagem = "Não encontrado",
 ): Promise<never> {
   await db.query(
-    "INSERT INTO auditoria_acessos (usuario_id, acao, recurso, recurso_id) VALUES ($1, $2, $3, $4)",
-    [u.id, n.acao, n.recurso, n.recursoId ?? null],
+    "INSERT INTO auditoria_acessos (usuario_id, acao, recurso, recurso_id, ip) VALUES ($1, $2, $3, $4, $5)",
+    [u.id, n.acao, n.recurso, n.recursoId ?? null, u.origem?.ip ?? null],
   );
   throw naoEncontrado(mensagem);
 }
@@ -51,7 +51,7 @@ export async function negarAcesso(
  */
 export async function resolverFiltroDeAreas(
   db: Executor,
-  u: Pick<UsuarioAtual, "id" | "escopo">,
+  u: Pick<UsuarioAtual, "id" | "escopo"> & Partial<Pick<UsuarioAtual, "origem">>,
   pedidas: string[] | undefined,
   acao: string,
   recurso: string,

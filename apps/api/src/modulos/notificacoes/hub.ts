@@ -11,6 +11,8 @@ interface SocketMinimo {
 /** O que a conexao guarda de quem conectou (permissoes e escopo no momento da conexao). */
 export interface Assinante {
   usuarioId: string;
+  /** A sessao do aparelho: encerrar a sessao derruba a conexao. */
+  sessaoId?: string;
   permissoes: ReadonlySet<Permissao>;
   escopo: Escopo;
 }
@@ -55,6 +57,17 @@ export class HubTempoReal {
   desconectarUsuario(usuarioId: string, motivo = "sessao_encerrada"): void {
     for (const c of this.conexoes) {
       if (c.usuarioId === usuarioId) {
+        c.socket.close(4001, motivo);
+        this.conexoes.delete(c);
+      }
+    }
+  }
+
+  /** Derruba as conexoes das sessoes encerradas (sem derrubar os outros aparelhos da pessoa). */
+  desconectarSessoes(sessaoIds: string[], motivo = "sessao_encerrada"): void {
+    const alvo = new Set(sessaoIds);
+    for (const c of this.conexoes) {
+      if (c.sessaoId && alvo.has(c.sessaoId)) {
         c.socket.close(4001, motivo);
         this.conexoes.delete(c);
       }

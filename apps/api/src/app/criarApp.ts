@@ -24,6 +24,7 @@ import { HubTempoReal } from "../modulos/notificacoes/hub.js";
 import { type EnviadorPush, ServicoPush } from "../modulos/notificacoes/push.js";
 import { rotasTempoReal } from "../modulos/notificacoes/rotas.js";
 import { rotasSalas } from "../modulos/salas/rotas.js";
+import { rotasSessoes } from "../modulos/sessoes/rotas.js";
 import { ServicoBotoeiras } from "../modulos/salas/servico.js";
 import { rotasUsuarios } from "../modulos/usuarios/rotas.js";
 
@@ -140,6 +141,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     d.config.ACESSO_MINUTOS,
     d.config.RENOVACAO_DIAS,
   );
+  auth.aoEncerrar = (familias) => hub.desconectarSessoes(familias);
   const botoeiras = new ServicoBotoeiras(d.db, hub, push, log.error);
   const chamados = new ServicoChamados(
     d.db,
@@ -163,6 +165,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasAreas(http, d.db, auditoria);
   rotasSalas(http, d.db, botoeiras, auditoria);
   rotasAuditoria(http, auditoria);
+  rotasSessoes(http, d.db, auth, auditoria);
   rotasTempoReal(http, d.db, hub);
 
   // App web (build do apps/agente) servido em /app, na mesma origem da API

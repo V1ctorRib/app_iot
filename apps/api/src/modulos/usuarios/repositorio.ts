@@ -27,8 +27,16 @@ export async function buscarUsuario(db: Executor, id: string): Promise<UsuarioDt
   return rows[0] ?? null;
 }
 
-/** Usuario ativo com as areas atuais; null se nao existe ou esta inativo. */
-export async function carregarUsuarioAtual(db: Executor, id: string): Promise<UsuarioAtual | null> {
+/**
+ * Usuario ativo com as areas atuais, se a sessao do aparelho ainda esta aberta; null se nao existe,
+ * esta inativo ou a sessao foi encerrada (encerrar a sessao derruba o acesso na hora).
+ */
+export async function carregarUsuarioAtual(
+  db: Executor,
+  id: string,
+  sessaoId: string,
+  origem: UsuarioAtual["origem"] = { ip: null, agenteUsuario: null },
+): Promise<UsuarioAtual | null> {
   const { rows } = await db.query<{
     id: string;
     nome: string;
@@ -42,8 +50,10 @@ export async function carregarUsuarioAtual(db: Executor, id: string): Promise<Us
        FROM usuarios u
        LEFT JOIN usuario_areas ua ON ua.usuario_id = u.id
       WHERE u.id = $1 AND u.ativo
+        AND EXISTS (SELECT 1 FROM sessoes s WHERE s.familia_id = $2 AND s.usuario_id = u.id
+                       AND s.revogada_em IS NULL AND s.expira_em > now())
       GROUP BY u.id`,
-    [id],
+    [id, sessaoId],
   );
   const r = rows[0];
   if (!r) return null;
@@ -57,6 +67,8 @@ export async function carregarUsuarioAtual(db: Executor, id: string): Promise<Us
     areaIds: r.area_ids,
     permissoes,
     escopo: escopoDe(permissoes, r.area_ids),
+    sessaoId,
+    origem,
   };
 }
 

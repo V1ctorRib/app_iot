@@ -1,5 +1,7 @@
-import { endpoints } from "@botoeira/contrato";
+import { endpoints, type EuDto } from "@botoeira/contrato";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { origemDe } from "../../compartilhado/contexto.js";
+import type { UsuarioAtual } from "../../compartilhado/tipos.js";
 import { registrarEndpoint } from "../../compartilhado/endpoint.js";
 import { emTransacao, type Db } from "../../compartilhado/db.js";
 import { JanelaPorChave } from "../../compartilhado/janelaPorChave.js";
@@ -8,7 +10,28 @@ import type { HubTempoReal } from "../notificacoes/hub.js";
 import type { ServicoPush } from "../notificacoes/push.js";
 import { buscarUsuario, definirAreas } from "../usuarios/repositorio.js";
 import { validarForcaSenha } from "./senhas.js";
-import type { ServicoAutenticacao } from "./servico.js";
+import { registrarTentativa, type ServicoAutenticacao } from "./servico.js";
+
+/** /auth/eu: o usuario, o que ele pode fazer e a situacao do cadastro. */
+export async function montarEu(db: Db, u: UsuarioAtual): Promise<EuDto> {
+  const usuario = (await buscarUsuario(db, u.id))!;
+  const { rows } = await db.query<{ area: EuDto["areaSolicitada"]; em_servico: boolean }>(
+    `SELECT CASE WHEN a.id IS NULL THEN NULL
+                 ELSE json_build_object('id', a.id, 'codigo', a.codigo, 'nome', a.nome) END AS area,
+            false AS em_servico
+       FROM usuarios x LEFT JOIN areas a ON a.id = x.area_solicitada_id WHERE x.id = $1`,
+    [u.id],
+  );
+  return {
+    ...usuario,
+    permissoes: [...u.permissoes],
+    escopo: u.escopo,
+    aprovacao: u.aprovacao,
+    areaSolicitada: rows[0]?.area ?? null,
+    emServico: rows[0]?.em_servico ?? false,
+    sessaoId: u.sessaoId,
+  };
+}
 
 export interface OpcoesCadastro {
   cadastroAberto: boolean;
@@ -43,10 +66,12 @@ export function rotasAutenticacao(
   const reservadas = new WeakSet<FastifyRequest>();
   app.addHook("onRequest", async (req, rep) => {
     if (ehRota(req, "/auth/login")) {
-      if (falhasPorIp.estourou(req.ip))
+      if (falhasPorIp.estourou(req.ip)) {
+        await registrarTentativa(db, { ip: req.ip }, "limite_ip");
         return rep
           .code(429)
           .send({ codigo: "muitas_tentativas", mensagem: "Muitas tentativas. Aguarde um minuto." });
+      }
       falhasPorIp.registrar(req.ip);
       reservadas.add(req);
     }
@@ -61,10 +86,12 @@ export function rotasAutenticacao(
   });
 
   registrarEndpoint(app, endpoints.login, async (req) =>
-    auth.login(req.body.email, req.body.senha),
+    auth.login(req.body.email, req.body.senha, { ...req.body.dispositivo, origem: origemDe(req) }),
   );
 
-  registrarEndpoint(app, endpoints.renovar, async (req) => auth.renovar(req.body.tokenRenovacao));
+  registrarEndpoint(app, endpoints.renovar, async (req) =>
+    auth.renovar(req.body.tokenRenovacao, origemDe(req)),
+  );
 
   // Logout: revoga a sessao e tira o aparelho da lista de push (RF01)
   registrarEndpoint(app, endpoints.sair, async (req) => {
@@ -79,7 +106,7 @@ export function rotasAutenticacao(
       ]);
   });
 
-  registrarEndpoint(app, endpoints.eu, async (req) => (await buscarUsuario(db, req.usuario.id))!);
+  registrarEndpoint(app, endpoints.eu, async (req) => montarEu(db, req.usuario));
 
   // ---- Autocadastro (conta criada pela propria pessoa) ----
   registrarEndpoint(app, endpoints.cadastrar, async (req) => {
@@ -93,7 +120,7 @@ export function rotasAutenticacao(
       );
     const fraca = validarForcaSenha(d.senha);
     if (fraca) throw invalido(fraca);
-    return auth.cadastrar(d.nome, d.email, d.senha);
+    return auth.cadastrar(d.nome, d.email, d.senha, "aprovado", { origem: origemDe(req) });
   });
 
   // ---- Questionario do primeiro acesso: nome + area em que trabalha ----
