@@ -1,0 +1,14 @@
+# ACL do broker. A raiz aqui deve ser IGUAL a MQTT_RAIZ do backend e TOPICO_RAIZ do firmware.
+# Troque "hubgoias/botoeira" pela raiz privada escolhida (mudanca F2).
+
+# Backend: acesso a todos os topicos da raiz
+user backend
+topic readwrite hubgoias/botoeira/#
+
+# Cada botoeira (usuario = codigo da sala, ex.: sala-03) so publica no que e dela
+# e so assina a propria resposta. %u = usuario conectado.
+pattern write hubgoias/botoeira/chamados
+pattern write hubgoias/botoeira/alertas
+pattern write hubgoias/botoeira/%u/status
+pattern write hubgoias/botoeira/%u/estado
+pattern read hubgoias/botoeira/%u/resposta

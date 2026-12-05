@@ -1,0 +1,55 @@
+#pragma once
+// aplicacao/ - Controla o que a sala ve: navegacao, tela atual, mensagens temporarias.
+// Traduz cliques (CIMA/BAIXO/OK) em acoes e reage aos eventos do ChamadoService.
+#include <stdint.h>
+#include "dominio/Navegacao.h"
+#include "aplicacao/ChamadoService.h"
+#include "aplicacao/portas/IChamadoEventos.h"
+#include "aplicacao/portas/IConectividade.h"
+#include "aplicacao/portas/IRelogio.h"
+#include "aplicacao/portas/ISom.h"
+#include "aplicacao/portas/ITela.h"
+
+class MenuController : public IChamadoEventos {
+ public:
+  MenuController(ChamadoService& chamados, ITela& view, ISom& som,
+                 IRelogio& relogio, IConectividade& rede);
+
+  void iniciar();             // primeiro desenho
+  void aoMover(int8_t dir);   // -1 = CIMA, +1 = BAIXO
+  void aoSelecionar();        // OK
+  void atualizar();           // chamar no loop: inatividade, fim de mensagem, icone de rede
+
+  // --- IChamadoEventos ---
+  void aoMudarEstado(bool estavaAtivo) override;
+  void aoRedesenhar() override;
+  void aoMensagem(const char* linha1, const char* linha2) override;
+  void aoMostrarStatus(bool reiniciarCursor) override;
+  void aoPrepararEnvio() override;
+  void aoEnvioConcluido(bool pendente, bool urgente) override;
+  void aoVoltarMenuInicial() override;
+  void aoLiberarMensagem() override;
+
+  // --- consultas (testes/diagnostico) ---
+  enum Tela : uint8_t { TELA_MENU, TELA_STATUS };
+  Tela             tela() const { return tela_; }
+  const Navegacao& navegacao() const { return nav_; }
+
+ private:
+  void desenhar();
+  ContextoTela contexto() const;
+
+  ChamadoService& chamados_;
+  ITela&          view_;
+  ISom&           som_;
+  IRelogio&       relogio_;
+  IConectividade& rede_;
+
+  Navegacao nav_;
+  Tela      tela_            = TELA_MENU;
+  uint8_t   cursorStatus_    = 1;       // 0 = Cancelar, 1 = Menu
+  uint32_t  msgAte_          = 0;       // enquanto agora < msgAte_, nao redesenha
+  uint32_t  ultimaAtividade_ = 0;
+  bool      mostrandoMsg_    = false;
+  uint8_t   redeAnterior_    = 0xFF;
+};
