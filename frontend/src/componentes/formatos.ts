@@ -52,7 +52,7 @@ export const EVENTO: Record<string, { rotulo: string; icone: NomeIcone; cor: str
 
 /** Por que a botoeira deixou de acompanhar o chamado (detalhe do evento botoeira_desvinculada). */
 export const MOTIVO_DESVINCULO: Record<string, string> = {
-  reinicio: 'a botoeira reiniciou',
+  reinicio: 'a botoeira voltou à tela inicial (reinício ou cancelamento sem rede)',
   pedido_novo: 'a sala fez outro pedido',
 };
 

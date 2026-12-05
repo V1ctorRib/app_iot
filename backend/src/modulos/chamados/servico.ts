@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { emTransacao, ehViolacaoUnica, type Db, type Executor } from '../../compartilhado/db.js';
 import { conflito, invalido, naoEncontrado, proibido } from '../../compartilhado/erros.js';
+import { ehUuid } from '../../compartilhado/idDaRota.js';
 import { STATUS_ABERTOS, veTodasAsAreas, type StatusChamado, type UsuarioAtual } from '../../compartilhado/tipos.js';
 import { carregarRotas, idDaArea, resolverAreas } from '../areas/roteamento.js';
 import type { HubTempoReal } from '../notificacoes/hub.js';
@@ -48,7 +49,7 @@ export interface ChamadoDto {
   assumidoEm: string | null;
   concluidoEm: string | null;
   canceladoEm: string | null;
-  /** A botoeira deixou de acompanhar este chamado (reiniciou ou a sala fez outro pedido). */
+  /** A botoeira deixou de acompanhar este chamado (voltou a ociosa ou a sala fez outro pedido). */
   botoeiraDesvinculadaEm: string | null;
 }
 
@@ -129,8 +130,24 @@ function paraDto(r: Linha): ChamadoDto {
 const podeVer = (u: UsuarioAtual, areaIds: string[]) =>
   veTodasAsAreas(u) || areaIds.some((a) => u.areaIds.includes(a));
 
-/** Janela em que um reenvio de chamado ja encerrado e ignorado (nao vira chamado novo). */
-const JANELA_REENVIO_TARDIO_MIN = 10;
+/**
+ * Trava as mensagens e as acoes de UMA sala ate o fim da transacao (trava consultiva do Postgres).
+ * Sem ela, um "A caminho" no chamado A e um chamado novo B da mesma sala, ao mesmo tempo, podiam
+ * mandar para a botoeira um "a_caminho" que ela entenderia como sendo do B. Sempre tomada antes de
+ * qualquer linha de chamado, na mesma ordem em todo lugar, para nao gerar deadlock.
+ */
+async function travarSala(c: Executor, salaId: string): Promise<void> {
+  await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('sala:' || $1::text, 0))`, [salaId]);
+}
+
+/** Mesma trava, a partir de um chamado (acoes do app). Id que nao existe nao trava nada. */
+async function travarSalaDoChamado(c: Executor, chamadoId: string): Promise<void> {
+  if (!ehUuid(chamadoId)) return;
+  await c.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended('sala:' || sala_id::text, 0)) FROM chamados WHERE id = $1`,
+    [chamadoId],
+  );
+}
 
 // ---------------------------------------------------------------------------
 //  Servico
@@ -160,6 +177,7 @@ export class ServicoChamados {
     try {
       const r = await emTransacao(this.db, async (c) => {
         const salaId = await garantirSala(c, msg.sala, msg.nome);
+        await travarSala(c, salaId);
 
         const aberto = await c.query<{ id: string; desvinculado: boolean }>(
           `SELECT id, botoeira_desvinculada_em IS NOT NULL AS desvinculado
@@ -181,17 +199,25 @@ export class ServicoChamados {
             await this.evento(c, id, 'botoeira_revinculada', null, null, { tentativa: msg.tentativa });
             desvinculados = await this.marcarDesvinculados(c, salaId, 'pedido_novo', id);
           }
-          return { chamadoId: id, novo: false, semRota: false, desvinculados };
+          return { chamadoId: id, novo: false, semRota: false, desvinculados, responder: null };
         }
 
-        const encerrado = await c.query<{ id: string }>(
-          `SELECT id FROM chamados WHERE sala_id = $1 AND origem_id = $2
-              AND recebido_em > now() - make_interval(mins => $3) LIMIT 1`,
-          [salaId, msg.id, JANELA_REENVIO_TARDIO_MIN],
-        );
-        if (encerrado.rows[0] && msg.tentativa > 1) {
-          await this.evento(c, encerrado.rows[0].id, 'reenvio_ignorado', null, null, { tentativa: msg.tentativa });
-          return { chamadoId: null, novo: false, semRota: false, desvinculados: [] as string[] };
+        // Reenvio (tentativa > 1) de um chamado que ja foi encerrado: a botoeira nao soube do fim,
+        // porque a resposta se perdeu ou ela estava sem energia. Nunca vira chamado novo, e a
+        // botoeira recebe o fim de novo, para a tela sair do "Aguardando". Nao ha janela de tempo:
+        // com o contador na flash (firmware, D2), o id nao se repete. Ja a tentativa 1 com um id
+        // conhecido e um envio novo (firmware antigo zerava o contador ao reiniciar): abre chamado.
+        if (msg.tentativa > 1) {
+          const encerrado = await c.query<{ id: string; status: StatusChamado }>(
+            `SELECT id, status FROM chamados WHERE sala_id = $1 AND origem_id = $2 ORDER BY recebido_em DESC LIMIT 1`,
+            [salaId, msg.id],
+          );
+          const e = encerrado.rows[0];
+          if (e) {
+            const responder = e.status === 'atendido' ? ('concluido' as const) : null;
+            await this.evento(c, e.id, 'reenvio_ignorado', null, null, { tentativa: msg.tentativa, respondido: responder });
+            return { chamadoId: null, novo: false, semRota: false, desvinculados: [] as string[], responder };
+          }
         }
 
         let areaIds = resolverAreas(msg.pedido, msg.prioridade, await carregarRotas(c));
@@ -211,9 +237,10 @@ export class ServicoChamados {
         if (semRota) await this.evento(c, id, 'sem_rota', null, areaIds[0]!, { pedido: msg.pedido });
         // Pedido novo com outro aberto na sala: os dois valem (D4), mas a botoeira so acompanha o novo.
         const desvinculados = await this.marcarDesvinculados(c, salaId, 'pedido_novo', id);
-        return { chamadoId: id, novo: true, semRota, desvinculados };
+        return { chamadoId: id, novo: true, semRota, desvinculados, responder: null };
       });
 
+      if (r.responder) await this.responderBotoeira(msg.sala, r.responder);
       if (r.chamadoId) await this.notificarEntrada(r.chamadoId, r.novo, r.semRota);
       await this.avisarDesvinculados(r.desvinculados, 'pedido_novo');
       return { chamadoId: r.chamadoId, novo: r.novo };
@@ -256,11 +283,33 @@ export class ServicoChamados {
     return this.emSerie(async () => {
       const ids = await emTransacao(this.db, async (c) => {
         const sala = await c.query<{ id: string }>('SELECT id FROM salas WHERE codigo = $1', [salaCodigo]);
-        return sala.rows[0] ? this.marcarDesvinculados(c, sala.rows[0].id, motivo, null) : [];
+        if (!sala.rows[0]) return [];
+        await travarSala(c, sala.rows[0].id);
+        return this.marcarDesvinculados(c, sala.rows[0].id, motivo, null);
       });
       if (ids.length) this.log.warn(`botoeira ${salaCodigo} deixou de acompanhar ${ids.length} chamado(s) (${motivo})`);
       await this.avisarDesvinculados(ids, motivo);
       return ids;
+    });
+  }
+
+  /**
+   * A botoeira diz que esta em "a caminho" (ao conectar, ou ao religar com o chamado retomado da
+   * flash), mas o chamado mais recente da sala ja foi concluido: o "concluido" nao chegou a ela.
+   * Responde de novo, para a tela nao ficar presa em "A caminho". Em "aguardando" isso nao e
+   * preciso: a botoeira reenvia o chamado e o reenvio ja recebe o fim (processarChamado).
+   */
+  conferirBotoeiraACaminho(salaCodigo: string): Promise<boolean> {
+    return this.emSerie(async () => {
+      const { rows } = await this.db.query<{ status: StatusChamado }>(
+        `SELECT c.status FROM chamados c JOIN salas s ON s.id = c.sala_id
+          WHERE s.codigo = $1 ORDER BY c.recebido_em DESC LIMIT 1`,
+        [salaCodigo],
+      );
+      if (rows[0]?.status !== 'atendido') return false;
+      this.log.warn(`botoeira ${salaCodigo} ainda em "a caminho" com o chamado concluido: reenviando o fim`);
+      await this.responderBotoeira(salaCodigo, 'concluido');
+      return true;
     });
   }
 
@@ -322,6 +371,7 @@ export class ServicoChamados {
   /** "A caminho": o primeiro assume; os outros recebem 409 com quem assumiu (RF04, RF09, T11). */
   async aCaminho(u: UsuarioAtual, id: string): Promise<ResultadoAcao> {
     const { dto, avisarBotoeira } = await emTransacao(this.db, async (c) => {
+      await travarSalaDoChamado(c, id);
       const atual = await this.buscarVisivel(c, u, id, 'a_caminho', true);   // FOR UPDATE serializa os agentes
       if (atual.status === 'a_caminho')
         throw conflito('ja_assumido', `Em atendimento por ${atual.assumidoPor?.nome ?? 'outra pessoa'}`, {
@@ -343,6 +393,7 @@ export class ServicoChamados {
   /** "Concluir": so quem assumiu, ou gestor/administrador (RF05). */
   async concluir(u: UsuarioAtual, id: string): Promise<ResultadoAcao> {
     const { dto, avisarBotoeira } = await emTransacao(this.db, async (c) => {
+      await travarSalaDoChamado(c, id);
       const atual = await this.buscarVisivel(c, u, id, 'concluir', true);
       if (atual.status === 'aguardando') throw conflito('nao_assumido', 'Toque em "A caminho" antes de concluir');
       if (atual.status !== 'a_caminho') throw conflito('encerrado', 'Este chamado já foi encerrado');
@@ -366,6 +417,7 @@ export class ServicoChamados {
    */
   async transferir(u: UsuarioAtual, id: string, areaCodigo: string): Promise<ChamadoDto> {
     const { antes, depois, destino } = await emTransacao(this.db, async (c) => {
+      await travarSalaDoChamado(c, id);
       const atual = await this.buscarVisivel(c, u, id, 'transferir', true);
       if (atual.status !== 'aguardando')
         throw conflito('nao_transferivel', 'Só é possível transferir chamados que ainda não foram assumidos');
@@ -375,8 +427,9 @@ export class ServicoChamados {
 
       const gestao = await idDaArea(c, 'gestao');
       const atuais = atual.areas.map((a) => a.id);
+      // A Gestao nunca sai, nem quando quem transfere tambem e da Gestao.
       const saem = atuais.filter((a) =>
-        a !== destino && (veTodasAsAreas(u) ? a !== gestao : u.areaIds.includes(a)));
+        a !== destino && a !== gestao && (veTodasAsAreas(u) || u.areaIds.includes(a)));
       const ficam = atuais.filter((a) => !saem.includes(a));
       if (saem.length === 0 && ficam.includes(destino)) throw invalido('O chamado já está nessa área');
 
@@ -426,7 +479,7 @@ export class ServicoChamados {
    * e a tentativa vai para a auditoria (T08 / T10).
    */
   private async buscarVisivel(db: Executor, u: UsuarioAtual, id: string, acao: string, paraAtualizar = false): Promise<ChamadoDto> {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw naoEncontrado('Chamado não encontrado');
+    if (!ehUuid(id)) throw naoEncontrado('Chamado não encontrado');
     const dto = await this.buscar(db, id, paraAtualizar);
     if (!dto) throw naoEncontrado('Chamado não encontrado');
     if (!podeVer(u, dto.areas.map((a) => a.id))) {
@@ -490,13 +543,19 @@ export class ServicoChamados {
           .paraAreasEGestao(areaIds, {
             titulo: `EMERGÊNCIA - ${dto.sala.nome}`,
             corpo: motivo === 'reinicio'
-              ? 'A botoeira reiniciou e não acompanha mais o chamado. Ele continua aberto.'
+              ? 'A botoeira voltou à tela inicial e não acompanha mais o chamado. Ele continua aberto.'
               : 'A sala fez outro pedido. A emergência continua aberta.',
             dados: { chamadoId: dto.id, prioridade: dto.prioridade },
             emergencia: true,
           })
           .catch((e) => this.log.error(`push: ${(e as Error).message}`));
     }
+  }
+
+  /** Resposta para a botoeira fora de uma acao do app (reenvio de encerrado, estado desatualizado). */
+  private async responderBotoeira(salaCodigo: string, status: 'a_caminho' | 'concluido'): Promise<void> {
+    const ok = await this.publicador.responder(salaCodigo, status).catch(() => false);
+    if (!ok) this.log.error(`nao foi possivel avisar a botoeira ${salaCodigo} (${status})`);
   }
 
   private areaDoUsuario(u: UsuarioAtual, ch: ChamadoDto): string | null {

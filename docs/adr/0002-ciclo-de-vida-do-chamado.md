@@ -48,6 +48,23 @@ quando alguém precisa custa o objetivo do sistema.
    tiram todas, menos a Gestão. Só a área de destino recebe o push de chamado novo.
 5. **Contrato:** `tentativa` aceita até 1000, por causa do reenvio sem limite. O formato do JSON e
    os tópicos não mudam.
+6. **A botoeira que não soube do fim recebe o fim de novo** (revisão dos PRs). As respostas não
+   ficam guardadas no broker: se a botoeira está fora da rede quando o agente conclui, ela fica em
+   "Aguardando" ou "A caminho" e, com o reenvio sem limite, reenviaria o chamado para sempre.
+   - Reenvio (`tentativa > 1`) de um chamado encerrado **nunca abre chamado novo**, sem janela de
+     tempo (antes eram 10 minutos a partir do recebimento). Se o chamado foi concluído, a botoeira
+     recebe `concluido`. Se foi cancelado, nada é respondido.
+   - `tentativa = 1` com o id de um chamado encerrado continua abrindo chamado: é o primeiro envio
+     de um firmware antigo, que zerava o contador ao reiniciar.
+   - A botoeira que publica `estado = a_caminho` (ao conectar ou ao religar) quando o chamado mais
+     recente da sala já foi concluído recebe `concluido`.
+7. **Trava por sala nas ações do app:** "A caminho", "Concluir" e "Transferir" tomam a mesma trava
+   do Postgres por sala (`pg_advisory_xact_lock`) que o processamento das mensagens da botoeira.
+   Sem ela, um "A caminho" no chamado A ao mesmo tempo que um chamado novo B da mesma sala podia
+   mandar à botoeira um `a_caminho` que ela entenderia como sendo do B. A trava é sempre tomada
+   antes de qualquer linha de chamado, então não gera deadlock.
+8. **Dados antigos:** a migration `004` marca, em cada sala, os chamados abertos de antes da `003`,
+   menos o mais recente, para valer o invariante do item 1.
 
 ## Consequências
 
@@ -57,6 +74,6 @@ quando alguém precisa custa o objetivo do sistema.
 - O app mostra o selo "Botoeira não acompanha mais" no cartão e no detalhe, com a explicação e o
   motivo na linha do tempo.
 - O id repetido depois de um reinício (o contador do firmware recomeça) só é resolvido no firmware,
-  com o contador gravado na flash (D2). O backend não consegue distinguir esse caso de um reenvio.
-- Com mais de uma instância do backend, a fila por sala passa a ser uma trava do Postgres por sala
-  (Fase 4).
+  com o contador gravado na flash (D2). Por isso a tentativa 1 com id conhecido ainda abre chamado.
+- A fila por sala ordena as mensagens dentro de um processo. Com mais de uma instância do backend,
+  a ordem passa a depender da trava do Postgres por sala, que já existe (Fase 4).

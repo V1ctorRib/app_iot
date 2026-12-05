@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { criarApp } from './app/criarApp.js';
-import { carregarConfig } from './compartilhado/config.js';
+import { carregarConfig, riscosDaConfiguracao } from './compartilhado/config.js';
 import { criarPool } from './compartilhado/db.js';
 import { migrar } from './compartilhado/migrar.js';
 import { IntegracaoMqtt } from './integracoes/mqtt/cliente.js';
@@ -15,6 +15,16 @@ process.on('unhandledRejection', (motivo) => {
 });
 
 const config = carregarConfig();
+
+// APP_ENV=local e a demonstracao: aceita a configuracao do .env.example, mas nao em silencio.
+// Quem copiar o exemplo para um servidor ve no log o que seria recusado no piloto.
+const riscos = config.APP_ENV === 'local' ? riscosDaConfiguracao(config) : [];
+if (riscos.length)
+  console.warn(
+    `ATENCAO: APP_ENV=local aceita ${riscos.length} configuracao(oes) insegura(s). ` +
+    `Use so para demonstracao; no piloto (APP_ENV=piloto) o backend nao sobe assim:\n` +
+    riscos.map((r) => `  - ${r}`).join('\n'),
+  );
 const db = criarPool(config.DATABASE_URL);
 
 await migrar(db, (m) => console.log(m));

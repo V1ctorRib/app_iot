@@ -1,5 +1,6 @@
 // Testes de aceite da especificacao (secao 12), automatizados contra o banco real.
 // T02, T08 e T10 (isolamento) DEVEM rodar a cada mudanca no backend.
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { IntegracaoMqtt } from '../../src/integracoes/mqtt/cliente.js';
 import {
@@ -366,6 +367,110 @@ describe('ciclo de vida do chamado', () => {
     expect(de).toMatchObject({ de: ['seguranca'], para: 'ti', mantidas: ['gestao'] });
   });
 
+  it('T18 agente que tambem e da Gestao transfere: a Gestao fica', async () => {
+    const segEGestao = await criarUsuario(a, 'Hugo Seguranca e Gestao', 'agente', ['seguranca', 'gestao']);
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado('emergencia'));
+    const r = await a.app.http.inject({
+      method: 'POST', url: `/chamados/${chamadoId}/transferir`, headers: auth(segEGestao), payload: { area: 'manutencao' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().areas.map((x: { codigo: string }) => x.codigo).sort()).toEqual(['gestao', 'manutencao']);
+  });
+
+  it('reenvio de um chamado ja concluido, mesmo horas depois, nao abre outro e a botoeira recebe o fim', async () => {
+    const msg = chamado('limpeza', { id: 'sala-03-6-1' });
+    const { chamadoId } = await a.app.chamados.receberChamado(msg);
+    await acao(limpeza, chamadoId!, 'a-caminho');
+    a.mqtt.online = false;                         // o "concluido" se perde no caminho
+    await acao(limpeza, chamadoId!, 'concluir');
+    a.mqtt.online = true;
+    await a.db.query(`UPDATE chamados SET recebido_em = now() - interval '3 hours' WHERE id = $1`, [chamadoId]);
+    a.mqtt.respostas = [];
+
+    // a botoeira religa (ou volta ao Wi-Fi) e reenvia o mesmo id, com a tentativa que guardou
+    const r = await a.app.chamados.receberChamado({ ...msg, tentativa: 7 });
+    expect(r).toEqual({ chamadoId: null, novo: false });
+    expect(await listar(gestor)).toHaveLength(1);
+    expect(a.mqtt.respostas).toEqual([{ sala: 'sala-03', status: 'concluido' }]);
+    const ev = (await detalhe(gestor, chamadoId!)).eventos.find((e) => e.tipo === 'reenvio_ignorado');
+    expect(ev?.detalhe).toMatchObject({ tentativa: 7, respondido: 'concluido' });
+  });
+
+  it('reenvio de um chamado cancelado nao abre outro e nao responde nada', async () => {
+    const msg = chamado('limpeza', { id: 'sala-03-6-2' });
+    await a.app.chamados.receberChamado(msg);
+    await a.app.chamados.receberCancelamento({ id: msg.id, sala: msg.sala });
+    const r = await a.app.chamados.receberChamado({ ...msg, tentativa: 4 });
+    expect(r.novo).toBe(false);
+    expect(await listar(gestor)).toHaveLength(1);
+    expect(a.mqtt.respostas).toEqual([]);
+  });
+
+  it('tentativa 1 com o id de um chamado encerrado e um pedido novo (firmware antigo zerava o contador)', async () => {
+    const msg = chamado('limpeza', { id: 'sala-03-1-5' });
+    const { chamadoId } = await a.app.chamados.receberChamado(msg);
+    await acao(limpeza, chamadoId!, 'a-caminho');
+    await acao(limpeza, chamadoId!, 'concluir');
+    const r = await a.app.chamados.receberChamado(msg);
+    expect(r.novo).toBe(true);
+    expect(await listar(gestor)).toHaveLength(2);
+  });
+
+  it('botoeira em "a caminho" com o chamado ja concluido recebe o "concluido" de novo', async () => {
+    const m = novaIntegracao();
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado('limpeza'));
+    await acao(limpeza, chamadoId!, 'a-caminho');
+    await estado(m, 'sala-03', 'a_caminho');      // ainda em atendimento: nada a reenviar
+    expect(a.mqtt.respostas).toEqual([{ sala: 'sala-03', status: 'a_caminho' }]);
+
+    a.mqtt.online = false;
+    await acao(limpeza, chamadoId!, 'concluir');   // o "concluido" se perde
+    a.mqtt.online = true;
+    await estado(m, 'sala-03', 'a_caminho', true); // a botoeira religa em "a caminho"
+    expect(a.mqtt.respostas).toEqual([
+      { sala: 'sala-03', status: 'a_caminho' },
+      { sala: 'sala-03', status: 'concluido' },
+    ]);
+  });
+
+  it('"A caminho" no chamado A espera um chamado novo B da mesma sala: a botoeira nao recebe resposta do A', async () => {
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado('limpeza'));
+    // Outra transacao (como a de um chamado novo chegando) segura a sala
+    const c = await a.db.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended('sala:' || sala_id::text, 0)) FROM chamados WHERE id = $1`, [chamadoId]);
+      let terminou = false;
+      const resposta = acao(limpeza, chamadoId!, 'a-caminho').then((r) => { terminou = true; return r; });
+      await new Promise((r) => setTimeout(r, 150));
+      expect(terminou).toBe(false);                // o "A caminho" esperou a sala
+      // o chamado B chega e o A deixa de ser o acompanhado pela botoeira
+      await c.query(
+        `UPDATE chamados SET botoeira_desvinculada_em = now() WHERE id = $1`, [chamadoId]);
+      await c.query('COMMIT');
+      const r = await resposta;
+      expect(r.statusCode).toBe(200);
+      expect(r.json().respostaEnviada).toBe(false);
+      expect(a.mqtt.respostas).toEqual([]);
+    } finally {
+      c.release();
+    }
+  });
+
+  it('migration 004: dados antigos com varios abertos na sala ficam so com o mais recente sem marca', async () => {
+    const r1 = await a.app.chamados.receberChamado(chamado('limpeza'));
+    const r2 = await a.app.chamados.receberChamado(chamado('ti'));
+    const r3 = await a.app.chamados.receberChamado(chamado('apoio'));
+    await a.db.query('UPDATE chamados SET botoeira_desvinculada_em = NULL');   // como antes da 003
+    const sql = readFileSync(new URL('../../migrations/004_marcar_chamados_antigos.sql', import.meta.url), 'utf8');
+    await a.db.query(sql);
+    const { rows } = await a.db.query<{ id: string; marcado: boolean }>(
+      'SELECT id, botoeira_desvinculada_em IS NOT NULL AS marcado FROM chamados');
+    const marcado = Object.fromEntries(rows.map((x) => [x.id, x.marcado]));
+    expect([marcado[r1.chamadoId!], marcado[r2.chamadoId!], marcado[r3.chamadoId!]]).toEqual([true, true, false]);
+  });
+
   it('ordem: cancelamento seguido de "ocioso" nao marca nada (o chamado ja foi cancelado)', async () => {
     const m = novaIntegracao();
     const msg = chamado('limpeza', { id: 'sala-03-3-5' });
@@ -377,6 +482,23 @@ describe('ciclo de vida do chamado', () => {
     const d = await detalhe(gestor, chamadoId!);
     expect(d.status).toBe('cancelado');
     expect(d.botoeiraDesvinculadaEm).toBeNull();
+  });
+
+  // Este e o seguinte provam a fila por sala: sem ela, a mensagem que tem menos trabalho antes de
+  // chegar ao banco passa na frente. (O teste anterior so confere o resultado: ele passa com ou
+  // sem a fila.)
+  it('ordem: "ocioso" seguido de cancelamento marca e depois cancela, na ordem publicada', async () => {
+    const m = novaIntegracao();
+    const msg = chamado('limpeza', { id: 'sala-03-3-6' });
+    const { chamadoId } = await a.app.chamados.receberChamado(msg);
+    await Promise.all([
+      estado(m, 'sala-03', 'ocioso'),
+      publicar(m, { tipo: 'cancelamento', id: msg.id, sala: msg.sala }),
+    ]);
+    const d = await detalhe(gestor, chamadoId!);
+    expect(d.status).toBe('cancelado');
+    const tipos = d.eventos.map((e) => e.tipo).filter((t) => t === 'botoeira_desvinculada' || t === 'cancelado');
+    expect(tipos).toEqual(['botoeira_desvinculada', 'cancelado']);
   });
 
   it('ordem: "ocioso" seguido de um chamado novo nao marca o chamado novo', async () => {

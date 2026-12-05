@@ -50,8 +50,8 @@ export class ServicoAutenticacao {
 
   async login(email: string, senha: string): Promise<ParDeTokens> {
     const { rows } = await this.db.query<{
-      id: string; senha_hash: string; ativo: boolean; bloqueado_ate: Date | null;
-    }>('SELECT id, senha_hash, ativo, bloqueado_ate FROM usuarios WHERE email = $1', [
+      id: string; senha_hash: string; ativo: boolean;
+    }>('SELECT id, senha_hash, ativo FROM usuarios WHERE email = $1', [
       email.trim().toLowerCase(),
     ]);
     const u = rows[0];
@@ -62,21 +62,22 @@ export class ServicoAutenticacao {
       await senhaConfere(await hashFalso, senha);
       throw invalidas;
     }
-    if (u.bloqueado_ate && u.bloqueado_ate > new Date())
+    // Reserva a tentativa ANTES de conferir a senha. A conferencia (argon2) e lenta: se a falha so
+    // fosse contada depois dela, N senhas erradas enviadas ao mesmo tempo seriam todas avaliadas.
+    // Assim, no maximo MAX_FALHAS passam; as outras ja encontram o bloqueio. Bloqueio vencido
+    // recomeca a contagem. Quem acerta a senha zera tudo logo abaixo.
+    const reserva = await this.db.query(
+      `UPDATE usuarios
+          SET tentativas_falhas = CASE WHEN bloqueado_ate IS NULL THEN tentativas_falhas + 1 ELSE 1 END,
+              bloqueado_ate = CASE WHEN (CASE WHEN bloqueado_ate IS NULL THEN tentativas_falhas + 1 ELSE 1 END) >= $2
+                                   THEN now() + make_interval(mins => $3) ELSE NULL END
+        WHERE id = $1 AND (bloqueado_ate IS NULL OR bloqueado_ate <= now())`,
+      [u.id, MAX_FALHAS, BLOQUEIO_MINUTOS],
+    );
+    if (reserva.rowCount === 0)
       throw new ErroHttp(429, 'bloqueado', 'Muitas tentativas erradas. Tente de novo em alguns minutos.');
 
-    if (!(await senhaConfere(u.senha_hash, senha))) {
-      // Um unico UPDATE soma e confere o limite: duas senhas erradas ao mesmo tempo contam como 2.
-      await this.db.query(
-        `UPDATE usuarios
-            SET tentativas_falhas = CASE WHEN tentativas_falhas + 1 >= $2 THEN 0 ELSE tentativas_falhas + 1 END,
-                bloqueado_ate = CASE WHEN tentativas_falhas + 1 >= $2
-                                     THEN now() + make_interval(mins => $3) ELSE bloqueado_ate END
-          WHERE id = $1`,
-        [u.id, MAX_FALHAS, BLOQUEIO_MINUTOS],
-      );
-      throw invalidas;
-    }
+    if (!(await senhaConfere(u.senha_hash, senha))) throw invalidas;
     if (!u.ativo) throw invalidas;   // usuario inativo nao entra (RF01)
 
     await this.db.query('UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $1', [u.id]);
@@ -98,10 +99,14 @@ export class ServicoAutenticacao {
     return this.emitir(s.usuario_id);
   }
 
-  /** Revoga a sessao e devolve o dono dela (ou null, se o token nao valia). */
+  /**
+   * Revoga a sessao e devolve o dono dela (ou null, se o token nunca existiu). Uma sessao ja
+   * revogada (logout repetido, token antigo depois de uma renovacao) ainda identifica o dono:
+   * quem tem o token provou ser aquela pessoa, e o aparelho dela precisa sair da lista de push.
+   */
   async logout(tokenRenovacao: string): Promise<string | null> {
     const { rows } = await this.db.query<{ usuario_id: string }>(
-      'UPDATE sessoes SET revogada_em = now() WHERE token_hash = $1 AND revogada_em IS NULL RETURNING usuario_id',
+      'UPDATE sessoes SET revogada_em = COALESCE(revogada_em, now()) WHERE token_hash = $1 RETURNING usuario_id',
       [hashToken(tokenRenovacao)],
     );
     return rows[0]?.usuario_id ?? null;

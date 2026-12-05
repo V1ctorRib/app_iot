@@ -17,6 +17,7 @@ Copie `backend/.env.example` para `backend/.env`. Os campos mais importantes:
   - `CORS_ORIGENS` com `*` ou com alguma origem que não comece com `https://`;
   - `MQTT_URL` vazia, sem `mqtts://` ou apontando para um broker público (`broker.hivemq.com`, `test.mosquitto.org`, `broker.emqx.io`);
   - autocadastro aberto (`CADASTRO_ABERTO` vazio ou `true`) sem `CADASTRO_DOMINIOS`.
+  No `local` o backend sobe assim mesmo (é a demonstração), mas escreve no log um aviso `ATENCAO: APP_ENV=local aceita N configuracao(oes) insegura(s)` com a mesma lista. Se esse aviso aparecer num servidor, falta `APP_ENV=piloto`.
 - `TRUST_PROXY`: só com proxy reverso (HTTPS) na frente da API. Informe o IP ou a faixa do proxy (ex.: `127.0.0.1` ou `10.0.0.0/8`). Vazio, o `X-Forwarded-For` é ignorado; ligado para qualquer origem, o IP poderia ser forjado para escapar do limite de login.
 
 - `JWT_SEGREDO`: valor aleatório longo. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.

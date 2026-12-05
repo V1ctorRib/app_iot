@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_SENHA_EXEMPLO, carregarConfig, JWT_SEGREDO_EXEMPLO } from '../../src/compartilhado/config.js';
+import { ADMIN_SENHA_EXEMPLO, carregarConfig, JWT_SEGREDO_EXEMPLO, riscosDaConfiguracao } from '../../src/compartilhado/config.js';
 
 // Configuracao do .env.example (a da demonstracao)
 const exemplo = {
@@ -70,5 +70,14 @@ describe('APP_ENV', () => {
 
   it('APP_ENV desconhecido e recusado', () => {
     expect(erroDe({ ...exemplo, APP_ENV: 'prod' })).toContain('APP_ENV');
+  });
+
+  it('local sobe com o .env.example, mas os riscos ficam listados para o aviso no log', () => {
+    const c = carregarConfig(exemplo);
+    expect(c.APP_ENV).toBe('local');
+    const riscos = riscosDaConfiguracao(c);
+    expect(riscos.length).toBeGreaterThanOrEqual(5);
+    expect(riscos.join('\n')).toContain('JWT_SEGREDO');
+    expect(riscosDaConfiguracao(carregarConfig(piloto))).toEqual([]);
   });
 });

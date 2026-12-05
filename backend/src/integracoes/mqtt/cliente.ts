@@ -115,6 +115,8 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
       // "ocioso" (retido ou nao): a botoeira nao acompanha mais nenhum chamado da sala, por
       // exemplo porque reiniciou. Os abertos ficam marcados e a gestao e avisada; nada e cancelado.
       if (valor === 'ocioso') await this.chamados.desvincularDaSala(sala, 'reinicio');
+      // "a caminho" com o chamado ja concluido: o "concluido" se perdeu; a botoeira recebe de novo.
+      if (valor === 'a_caminho') await this.chamados.conferirBotoeiraACaminho(sala);
     });
   }
 

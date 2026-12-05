@@ -115,7 +115,7 @@ export class ServicoBotoeiras {
     for (const s of rows) {
       this.hub.enviarParaGestao({ tipo: 'aviso.sala_sem_chamado', dados: { sala: s, minutos } });
       void this.push
-        .paraGestao({ titulo: 'Sala aguardando sem chamado', corpo: `${s.nome} pediu atendimento, mas o chamado não chegou ao sistema. Vá até a sala.` })
+        .paraGestao({ titulo: 'Sala aguardando sem chamado', corpo: `${s.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.` })
         .catch((e) => this.logErro(`falha no push de sala sem chamado (${s.codigo}): ${(e as Error).message}`));
     }
     return rows.length;

@@ -86,11 +86,11 @@ export function useTempoReal(ativo: boolean, aoAviso: (texto: string) => void): 
           avisoRef.current(`Novo usuário: ${d.nome} entrou na área ${d.area}.`);
         } else if (msg.tipo === 'aviso.botoeira_desvinculada') {
           const d = msg.dados as { sala: { nome: string }; descricao: string; prioridade: string; motivo: string };
-          const porque = d.motivo === 'reinicio' ? 'reiniciou' : 'recebeu outro pedido';
+          const porque = d.motivo === 'reinicio' ? 'voltou à tela inicial' : 'recebeu outro pedido';
           avisoRef.current(`${d.prioridade === 'alta' ? 'EMERGÊNCIA: ' : ''}a botoeira da ${d.sala.nome} ${porque} e não acompanha mais "${d.descricao}". O chamado continua aberto.`);
         } else if (msg.tipo === 'aviso.sala_sem_chamado') {
           const d = msg.dados as { sala: { nome: string } };
-          avisoRef.current(`${d.sala.nome} está aguardando atendimento, mas o chamado não chegou ao sistema. Vá até a sala.`);
+          avisoRef.current(`${d.sala.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.`);
           qc.invalidateQueries({ queryKey: ['botoeiras'] });
         } else if (msg.tipo === 'aviso.broker') {
           const d = msg.dados as { conectado: boolean };

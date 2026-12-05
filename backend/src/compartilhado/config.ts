@@ -44,9 +44,11 @@ const objeto = z.object({
   CADASTRO_DOMINIOS: z.string().default(''),
 });
 
-/** Fora do `local`, lista tudo o que nao pode ir ao ar (e o backend nao sobe). */
+/**
+ * Tudo o que nao pode ir ao ar. Fora do `local` o backend nao sobe com nenhum destes; no `local`
+ * (demonstracao) ele sobe, mas avisa no log (riscosDaConfiguracao, usado no main.ts).
+ */
 function problemasDeSeguranca(c: z.infer<typeof objeto>): string[] {
-  if (c.APP_ENV === 'local') return [];
   const p: string[] = [];
   if (c.JWT_SEGREDO === JWT_SEGREDO_EXEMPLO) p.push('JWT_SEGREDO: ainda e o valor do .env.example. Gere um novo.');
   if (c.ADMIN_SENHA === ADMIN_SENHA_EXEMPLO) p.push('ADMIN_SENHA: ainda e o valor do .env.example.');
@@ -70,11 +72,17 @@ function problemasDeSeguranca(c: z.infer<typeof objeto>): string[] {
 }
 
 const esquema = objeto.superRefine((c, ctx) => {
+  if (c.APP_ENV === 'local') return;
   for (const message of problemasDeSeguranca(c))
     ctx.addIssue({ code: 'custom', path: ['APP_ENV'], message: `${c.APP_ENV}: ${message}` });
 });
 
 export type Config = z.infer<typeof esquema>;
+
+/** O que seria recusado no piloto. No `local` o backend sobe assim mesmo, e o main.ts avisa. */
+export function riscosDaConfiguracao(c: Config): string[] {
+  return problemasDeSeguranca(c);
+}
 
 export function carregarConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const r = esquema.safeParse(env);

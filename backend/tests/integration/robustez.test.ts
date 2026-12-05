@@ -105,6 +105,41 @@ describe('1.3 limite de tentativas de login', () => {
     expect(rows[0]!.tentativas_falhas).toBe(2);
   });
 
+  it('30 senhas erradas simultaneas no mesmo usuario: so 5 chegam a ser conferidas', async () => {
+    // IPs diferentes, para medir so o bloqueio por usuario
+    const rs = await Promise.all(Array.from({ length: 30 }, (_, i) => a.app.http.inject({
+      method: 'POST', url: '/auth/login', remoteAddress: `10.1.0.${i + 1}`, payload: { email: ti.email, senha: 'errada' },
+    })));
+    const codigos = rs.map((r) => r.statusCode);
+    expect(codigos.filter((c) => c === 401)).toHaveLength(5);
+    expect(codigos.filter((c) => c === 429)).toHaveLength(25);
+  });
+
+  it('60 senhas erradas simultaneas do mesmo IP: so 20 chegam a ser conferidas', async () => {
+    const rs = await Promise.all(Array.from({ length: 60 }, () => loginErrado(a.app, '10.0.6.1')));
+    const codigos = rs.map((r) => r.statusCode);
+    expect(codigos.filter((c) => c === 401)).toHaveLength(20);
+    expect(codigos.filter((c) => c === 429)).toHaveLength(40);
+  });
+
+  it('a tentativa reservada que nao foi senha errada volta para o IP', async () => {
+    for (let i = 0; i < 19; i++) await loginErrado(a.app, '10.0.7.1');
+    for (let i = 0; i < 5; i++) expect((await loginCerto(a.app, '10.0.7.1', ti)).statusCode).toBe(200);
+    expect((await loginErrado(a.app, '10.0.7.1')).statusCode).toBe(401);   // a 20a errada
+    expect((await loginErrado(a.app, '10.0.7.1')).statusCode).toBe(429);
+  });
+
+  it('o bloqueio vencido recomeca a contagem do zero', async () => {
+    await a.db.query(`UPDATE usuarios SET tentativas_falhas = 5, bloqueado_ate = now() - interval '1 minute' WHERE id = $1`, [ti.id]);
+    const errada = () => a.app.http.inject({
+      method: 'POST', url: '/auth/login', remoteAddress: '10.0.8.1', payload: { email: ti.email, senha: 'errada' },
+    });
+    expect((await errada()).statusCode).toBe(401);
+    const { rows } = await a.db.query<{ tentativas_falhas: number }>('SELECT tentativas_falhas FROM usuarios WHERE id = $1', [ti.id]);
+    expect(rows[0]!.tentativas_falhas).toBe(1);
+    expect((await loginCerto(a.app, '10.0.8.2', ti)).statusCode).toBe(200);
+  });
+
   it('5 senhas erradas, mesmo simultaneas, bloqueiam o usuario', async () => {
     const errada = () => a.app.http.inject({
       method: 'POST', url: '/auth/login', remoteAddress: '10.0.5.1', payload: { email: ti.email, senha: 'errada' },
@@ -120,6 +155,9 @@ describe('1.6 ajustes pequenos', () => {
     ['PATCH', '/admin/areas/nao-e-uuid'],
     ['PATCH', '/admin/salas/nao-e-uuid'],
     ['DELETE', '/admin/rotas/nao-e-uuid'],
+    ['GET', '/chamados/------------------------------------'],
+    ['POST', `/chamados/${'a'.repeat(36)}/a-caminho`],
+    ['POST', '/chamados/nao-e-uuid/concluir'],
   ] as const)('%s %s com id invalido responde 404, e nao 500', async (method, url) => {
     const r = await a.app.http.inject({ method, url, headers: auth(admin), payload: method === 'PATCH' ? { ativa: true } : undefined });
     expect(r.statusCode).toBe(404);
@@ -132,6 +170,16 @@ describe('1.6 ajustes pequenos', () => {
     expect(r.statusCode).toBe(204);
     const { rowCount } = await a.db.query('SELECT 1 FROM dispositivos_push WHERE token = $1', [gestor.tokenPush]);
     expect(rowCount).toBe(1);
+  });
+
+  it('logout com a sessao ja revogada ainda tira o aparelho do proprio usuario da lista de push', async () => {
+    await a.app.http.inject({ method: 'POST', url: '/auth/logout', payload: { tokenRenovacao: ti.tokenRenovacao } });
+    const r = await a.app.http.inject({
+      method: 'POST', url: '/auth/logout', payload: { tokenRenovacao: ti.tokenRenovacao, tokenPush: ti.tokenPush },
+    });
+    expect(r.statusCode).toBe(204);
+    const { rowCount } = await a.db.query('SELECT 1 FROM dispositivos_push WHERE token = $1', [ti.tokenPush]);
+    expect(rowCount).toBe(0);
   });
 
   it('logout com sessao invalida nao apaga nenhum aparelho', async () => {
@@ -163,6 +211,11 @@ describe('1.5 logs sem dados sensiveis', () => {
       for (const vazado of [id, 'segredo-na-query', gestor.token, SENHA_TESTE, 'senha-vazada', 'renovacao-vazada', 'push-vazado'])
         expect(log).not.toContain(vazado);
       expect(log).toContain('[Redacted]');
+
+      // rota que nao existe tambem nao grava a query (o 404 padrao do Fastify gravava a URL inteira)
+      const r = await app.http.inject({ method: 'GET', url: '/ws-errado?token=token-na-rota-errada' });
+      expect(r.statusCode).toBe(404);
+      expect(linhas.join('\n')).not.toContain('token-na-rota-errada');
     } finally {
       await app.http.close();
     }

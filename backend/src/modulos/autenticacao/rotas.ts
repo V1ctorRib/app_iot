@@ -29,14 +29,23 @@ export function rotasAutenticacao(
   app.addHook('onClose', async () => { falhasPorIp.encerrar(); cadastrosPorIp.encerrar(); });
   const ehRota = (req: FastifyRequest, url: string) => req.method === 'POST' && req.routeOptions.url === url;
 
+  // O login RESERVA a tentativa na chegada (checar e registrar e sincrono: nada passa no meio) e
+  // devolve na resposta se ela nao foi uma senha errada. Contar so na resposta deixava N tentativas
+  // simultaneas passarem todas pelo limite. Efeito colateral aceito: mais de 20 logins CERTOS do
+  // mesmo IP no mesmo instante (dentro dos ~100 ms da conferencia da senha) recebem 429 e tentam de novo.
+  const reservadas = new WeakSet<FastifyRequest>();
   app.addHook('onRequest', async (req, rep) => {
-    if (ehRota(req, '/auth/login') && falhasPorIp.estourou(req.ip))
-      return rep.code(429).send({ codigo: 'muitas_tentativas', mensagem: 'Muitas tentativas. Aguarde um minuto.' });
+    if (ehRota(req, '/auth/login')) {
+      if (falhasPorIp.estourou(req.ip))
+        return rep.code(429).send({ codigo: 'muitas_tentativas', mensagem: 'Muitas tentativas. Aguarde um minuto.' });
+      falhasPorIp.registrar(req.ip);
+      reservadas.add(req);
+    }
     if (ehRota(req, '/auth/cadastro') && cadastrosPorIp.registrar(req.ip) > 10)
       return rep.code(429).send({ codigo: 'muitas_tentativas', mensagem: 'Muitos cadastros deste aparelho. Tente mais tarde.' });
   });
   app.addHook('onResponse', async (req, rep) => {
-    if (ehRota(req, '/auth/login') && rep.statusCode === 401) falhasPorIp.registrar(req.ip);
+    if (reservadas.has(req) && rep.statusCode !== 401) falhasPorIp.desfazer(req.ip);
   });
 
   app.post('/auth/login', async (req) => {

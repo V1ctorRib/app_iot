@@ -37,6 +37,12 @@ export class JanelaPorChave {
     return 1;
   }
 
+  /** Desfaz uma ocorrencia registrada na janela atual (ex.: a tentativa reservada nao era falha). */
+  desfazer(chave: string): void {
+    const c = this.contagens.get(chave);
+    if (c && this.agora() - c.desde < this.janelaMs && c.n > 0) c.n--;
+  }
+
   limparVencidas(): void {
     const agora = this.agora();
     for (const [chave, c] of this.contagens) if (agora - c.desde >= this.janelaMs) this.contagens.delete(chave);

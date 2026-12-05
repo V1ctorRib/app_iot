@@ -29,8 +29,10 @@ O sistema nunca encerra um chamado sozinho: marca, avisa e deixa uma pessoa deci
 | T15b | A botoeira retoma o chamado (reenvio com o mesmo id) | Automático: a marcação sai, não duplica, e ela volta a receber a resposta | ✅ automático |
 | T16 | Sala `aguardando` sem chamado no sistema | Automático: aviso único à Gestão (WebSocket e push) depois de `SALA_SEM_CHAMADO_MINUTOS`, e um novo aviso a cada episódio | ✅ automático |
 | T17 | Pedido novo com outro aberto | Automático: os dois valem, o anterior fica marcado e só o novo recebe a resposta | ✅ automático |
-| T18 | Transferir uma emergência | Automático: a Gestão continua no chamado, e só o destino recebe o push | ✅ automático |
-| — | Ordem das mensagens de uma sala | Automático: `cancelamento` + `ocioso` não marca nada; `ocioso` + chamado novo não marca o novo | ✅ automático |
+| T18 | Transferir uma emergência | Automático: a Gestão continua no chamado (também quando quem transfere é agente da Gestão), e só o destino recebe o push | ✅ automático |
+| T19 | A botoeira não soube do fim (resposta perdida) | Automático: o reenvio de um chamado concluído, mesmo horas depois, não abre outro e a botoeira recebe `concluido`; o de um cancelado não abre outro; a botoeira em `a_caminho` com o chamado concluído recebe `concluido` | ✅ automático |
+| T20 | "A caminho" ao mesmo tempo que um chamado novo da sala | Automático: a ação espera a trava da sala, e a botoeira não recebe a resposta do chamado anterior | ✅ automático |
+| — | Ordem das mensagens de uma sala | Automático: `ocioso` + `cancelamento` e `ocioso` + chamado novo são tratados na ordem publicada (os dois falham sem a fila por sala) | ✅ automático |
 | — | Reinício real da botoeira | **Manual no Wokwi** (branch `feat/firmware-robustez`): pedir limpeza, reiniciar com CIMA+BAIXO por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica | ⏳ firmware |
 
 ## Roteiro manual (secao 12, "Como validar o isolamento")
@@ -44,5 +46,5 @@ O sistema nunca encerra um chamado sozinho: marca, avisa e deixa uma pessoa deci
 ### Roteiro manual da Fase 2 (sem a botoeira)
 
 1. Com o backend rodando, `npm run simular:chamado -- limpeza` e abra o chamado no app.
-2. Publique `ocioso` no estado da sala (`mosquitto_pub -t 'RAIZ/sala-03/estado' -m ocioso -r`): o cartão ganha o selo "Botoeira não acompanha mais", o detalhe explica o que fazer e a linha do tempo mostra "(a botoeira reiniciou)".
+2. Publique `ocioso` no estado da sala (`mosquitto_pub -t 'RAIZ/sala-03/estado' -m ocioso -r`): o cartão ganha o selo "Botoeira não acompanha mais", o detalhe explica o que fazer e a linha do tempo mostra "(a botoeira voltou à tela inicial ...)".
 3. Publique de novo o mesmo JSON do chamado com `"tentativa": 4`: o selo sai e a linha do tempo mostra "Botoeira voltou a acompanhar".
