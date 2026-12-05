@@ -398,25 +398,28 @@ administração fica no console.
 ### Organização do repositório
 
 Hoje o `frontend/` mistura as duas coisas, e os tipos da API são copiados à mão do backend
-(`frontend/src/api/tipos.ts`). A proposta é separar sem mover o que já funciona:
+(`frontend/src/api/tipos.ts`). A organização segue a do Smart Soccer Hub: um monorepo com pnpm e
+Turborepo ([ADR-0003](../adr/0003-monorepo-pnpm-turborepo.md)).
 
 ```
-backend/              igual a hoje
-app-agente/           o frontend/ atual, renomeado (Expo: Android e web do agente)
-console/              novo (React + Vite): gestor, líder, administrador e painel de parede
-pacotes/
-  contrato/           tipos e schemas Zod da API, usados pelo backend e pelos dois apps
-  base-nuvem/         tokens do design system, para o Expo e para o CSS do console
-botoeira_wokwi/       igual a hoje
-infra/, docs/         igual a hoje
+apps/
+  api/            o backend/ atual (Fastify)
+  agente/         o frontend/ atual (Expo: APK e web do agente em /app)
+  console/        novo (Vite + React): gestor, líder, administrador e painel de parede, em /console
+packages/
+  config/         tsconfig e ESLint compartilhados
+  contrato/       schemas Zod, tipos, permissões e endpoints, usados pela API e pelos dois apps
+  cliente-api/    cliente HTTP e de tempo real, usado pelos dois apps
+design-system/    Base Nuvem: DESIGN.md, tokens gerados, fontes e componentes do console
+firmware/         o botoeira_wokwi/ atual, só renomeado
+e2e/, env/, infra/, docs/
 ```
 
-- **npm workspaces na raiz.** Um `npm install` instala tudo. Se o backend muda um tipo, o typecheck
-  dos dois apps quebra no mesmo PR.
-- **O backend serve os dois:** o app do agente em `/app` (como hoje) e o console em `/console`.
-- **CI:** um job a mais para o console. O do frontend passa a apontar para `app-agente/`.
-- **Mudança só de estrutura, num PR para a `dev`,** antes de qualquer tela nova e sem mexer em
-  funcionalidade. A `main` só recebe quando a `dev` estiver validada.
+- **Um `pnpm install` na raiz** instala tudo. Se a API muda um tipo, o typecheck dos dois apps quebra
+  no mesmo PR.
+- **A API serve os dois:** o app do agente em `/app` (como hoje) e o console em `/console`.
+- **Uma branch e um PR para a `dev`** com a estrutura, o backend novo e os dois fronts. A `main` só
+  recebe quando a `dev` estiver validada.
 
 ### Fluxo de branches
 
@@ -454,12 +457,12 @@ Cada item vira um teste de ponta a ponta (a 3.5 da Fase 3) **antes** da troca de
 
 | # | Pergunta | Recomendação |
 |---|---|---|
-| P1 | Existe a figura do líder de área no Hub? | Criar o perfil. Se não existir, a permissão fica pronta e o perfil é ativado depois. |
-| P2 | Vale pedir "Cheguei na sala" ao agente? | Não no início. Medir só espera e atendimento, e acrescentar se a gestão precisar separar o deslocamento. |
-| P3 | Os painéis mostram pessoas por nome? | Para a Gestão, sim, com o aviso de uso para equilíbrio da carga. Para o líder de área, só a equipe dele. Registrar na política de privacidade (Fase 3, 3.9). |
-| P4 | Os consoles web ficam no Expo web ou num app web separado (Vite + React)? | **Decidido:** app web separado (`console/`). O Expo fica só com o app do agente. A API, os tipos (`pacotes/contrato`) e o design system (`pacotes/base-nuvem`) são compartilhados. Ver "Onde cada perfil trabalha" e "Organização do repositório" na seção 6. |
-| P5 | Vai ter TV na guarita ou central no piloto? | Se tiver, o painel de parede entra na primeira entrega. |
-| P6 | Metas por área | 5 min para Segurança e 10 min para as demais, ajustadas com os dados do piloto. |
+| P1 | Existe a figura do líder de área no Hub? | **Decidido:** Criar o perfil. Se não existir, a permissão fica pronta e o perfil é ativado depois. |
+| P2 | Vale pedir "Cheguei na sala" ao agente? | **Decidido:** Não no início. Medir só espera e atendimento, e acrescentar se a gestão precisar separar o deslocamento. |
+| P3 | Os painéis mostram pessoas por nome? | **Decidido:** Para a Gestão, sim, com o aviso de uso para equilíbrio da carga. Para o líder de área, só a equipe dele. Registrar na política de privacidade (Fase 3, 3.9). |
+| P4 | Os consoles web ficam no Expo web ou num app web separado (Vite + React)? | **Decidido:** app web separado (`apps/console`). O Expo fica só com o app do agente. A API, os tipos (`packages/contrato`) e o design system (`design-system/`) são compartilhados. Ver "Onde cada perfil trabalha" e "Organização do repositório" na seção 6. |
+| P5 | Vai ter TV na guarita ou central no piloto? | **Decidido:** Se tiver, o painel de parede entra na primeira entrega. |
+| P6 | Metas por área | **Decidido:** 5 min para Segurança e 10 min para as demais, ajustadas com os dados do piloto. |
 
 ---
 
