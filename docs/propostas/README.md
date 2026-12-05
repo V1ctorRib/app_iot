@@ -37,6 +37,7 @@ Os problemas encontrados são pontuais. Nenhum exige reescrever o projeto. Falta
 | 2 | [Ciclo de vida do chamado](fase-2-ciclo-de-vida-do-chamado.md) | Nenhum chamado perdido nem encerrado por engano | 3 a 5 dias (backend) + 1 a 2 dias (firmware) | D2 a D6 decididas |
 | 3 | [Pronto para o piloto](fase-3-piloto.md) | Contrato, broker privado, alerta de emergência, testes de ponta a ponta | 1 a 2 semanas | Decisões D7 a D12 e o hardware |
 | 4 | [Escala](fase-4-escala.md) | Só quando o piloto der certo | — | Hospedagem definida |
+| — | [Visão de produto](produto-e-ux.md) | Perfis redesenhados, console do administrador, análise de gargalos e app novo | 10 a 14 semanas, em 6 etapas | Fases 0 a 2 |
 
 As decisões estão reunidas em [decisoes-pendentes.md](decisoes-pendentes.md), cada uma com as
 opções, a nossa recomendação e o que foi decidido.
