@@ -56,12 +56,10 @@ export function rotasAutenticacao(
       reservadas.add(req);
     }
     if (ehRota(req, "/auth/cadastro") && cadastrosPorIp.registrar(req.ip) > 10)
-      return rep
-        .code(429)
-        .send({
-          codigo: "muitas_tentativas",
-          mensagem: "Muitos cadastros deste aparelho. Tente mais tarde.",
-        });
+      return rep.code(429).send({
+        codigo: "muitas_tentativas",
+        mensagem: "Muitos cadastros deste aparelho. Tente mais tarde.",
+      });
   });
   app.addHook("onResponse", async (req, rep) => {
     if (reservadas.has(req) && rep.statusCode !== 401) falhasPorIp.desfazer(req.ip);

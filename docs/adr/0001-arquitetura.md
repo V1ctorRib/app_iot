@@ -10,7 +10,7 @@ A especificação ("App da Botoeira Inteligente", 30/11/2026) pede um backend qu
 ## Decisões
 
 1. **Stack recomendada pela especificação:** Node.js + TypeScript + Fastify no backend, PostgreSQL, React Native + Expo (SDK 58) no app. A mesma linguagem nas duas pontas.
-2. **Backend como monólito modular** (`backend/src/modulos/{autenticacao,usuarios,areas,salas,chamados,notificacoes}`), com a integração MQTT isolada em `integracoes/mqtt`. É o único ponto que fala MQTT: o app nunca fala com o broker.
+2. **Backend como monólito modular** (`apps/api/src/modulos/{autenticacao,usuarios,areas,salas,chamados,notificacoes}`), com a integração MQTT isolada em `integracoes/mqtt`. É o único ponto que fala MQTT: o app nunca fala com o broker.
 3. **Isolamento por área aplicado no servidor**, em toda consulta e ação. O usuário é recarregado do banco a cada requisição, então desativar alguém vale na hora. Chamado de outra área responde 404 e gera registro de auditoria.
 4. **Idempotência no banco:** índice único parcial `(sala_id, origem_id)` para chamados abertos. Mensagens da botoeira são processadas em série. "A caminho" usa `SELECT … FOR UPDATE`, então só o primeiro agente assume.
 5. **Um único app para Android e web:** o painel administrativo é uma aba do app (perfil administrador), não um terceiro projeto. A versão web é servida pelo próprio backend em `/app`, na mesma origem da API.
@@ -20,7 +20,7 @@ A especificação ("App da Botoeira Inteligente", 30/11/2026) pede um backend qu
 
 ## Consequências
 
-- Os testes de isolamento (T02, T08, T10) e os demais testes de aceite rodam automaticamente contra um PostgreSQL real (`npm test`).
+- Os testes de isolamento (T02, T08, T10) e os demais testes de aceite rodam automaticamente contra um PostgreSQL real (`pnpm test`).
 - O push só funciona no APK com o FCM configurado ([../apk.md](../apk.md)). No Expo Go e na web, o tempo real é só pelo WebSocket.
 - Na web, os tokens ficam no `localStorage` (o `expo-secure-store` não existe no navegador). Para web em produção, avaliar cookies HttpOnly.
 - O contrato MQTT foi mantido. A limitação de identidade da botoeira no tópico compartilhado `chamados` está documentada em [../operacao.md](../operacao.md).

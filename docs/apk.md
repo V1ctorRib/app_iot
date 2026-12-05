@@ -5,7 +5,7 @@ O APK é compilado na nuvem pelo **EAS Build** (serviço do Expo), sem Android S
 ## 1. Primeira vez
 
 ```bash
-cd frontend
+cd apps/agente
 npx eas-cli@latest login            # entre com a sua conta Expo
 npx eas-cli@latest init             # cria o projeto no EAS e grava o projectId no app.json
 ```
@@ -17,8 +17,8 @@ O `eas.json` (perfil `preview`) define `EXPO_PUBLIC_API_URL=http://192.168.1.2:3
 ## 3. Gerar o APK
 
 ```bash
-cd frontend
-npm run apk          # = npx eas-cli@latest build -p android --profile preview
+cd apps/agente
+pnpm apk             # = npx eas-cli@latest build -p android --profile preview
 ```
 
 Ao terminar (alguns minutos), o terminal e a página do build em expo.dev mostram um **link e um QR code**. Abra no celular, baixe o `.apk` e instale. O Android vai pedir para permitir a instalação de fontes desconhecidas.
@@ -30,7 +30,7 @@ Na primeira compilação, o EAS pergunta se deve gerar a chave de assinatura (ke
 O push no Android usa o Firebase Cloud Messaging (FCM). Sem isso, o app funciona normalmente com ele aberto (WebSocket), mas não recebe push com ele fechado.
 
 1. Em https://console.firebase.google.com, crie um projeto e adicione um **app Android** com o pacote `br.com.hubgoias.botoeira`.
-2. Baixe o `google-services.json`, coloque em `frontend/google-services.json` e adicione em `frontend/app.json`, dentro de `"android"`:
+2. Baixe o `google-services.json`, coloque em `apps/agente/google-services.json` e adicione em `apps/agente/app.json`, dentro de `"android"`:
    ```json
    "googleServicesFile": "./google-services.json"
    ```
@@ -40,9 +40,9 @@ O push no Android usa o Firebase Cloud Messaging (FCM). Sem isso, o app funciona
    npx eas-cli@latest credentials
    # Android → production → Google Service Account → Manage your Google Service Account Key for Push Notifications (FCM V1) → Upload
    ```
-5. Gere o APK de novo (`npm run apk`). No app, em **Ajustes → Verificar notificações**, deve aparecer "Notificações ativas neste aparelho".
+5. Gere o APK de novo (`pnpm apk`). No app, em **Ajustes → Verificar notificações**, deve aparecer "Notificações ativas neste aparelho".
 
-O backend envia o push pelo Expo Push Service (`PUSH_HABILITADO=true` no `backend/.env`). Emergências vão pelo canal "Emergências", com prioridade máxima e vibração longa.
+O backend envia o push pelo Expo Push Service (`PUSH_HABILITADO=true` no `apps/api/.env`). Emergências vão pelo canal "Emergências", com prioridade máxima e vibração longa.
 
 ### Alerta de emergência com o app fechado
 
@@ -56,4 +56,4 @@ Teste em pelo menos dois modelos de aparelho (critério da fase F4).
 
 ## 5. Atualizar o app
 
-Mudou o código? Gere outro APK com `npm run apk` e instale por cima. Os dados ficam no servidor, e só é preciso entrar de novo se a sessão tiver expirado.
+Mudou o código? Gere outro APK com `pnpm apk` e instale por cima. Os dados ficam no servidor, e só é preciso entrar de novo se a sessão tiver expirado.

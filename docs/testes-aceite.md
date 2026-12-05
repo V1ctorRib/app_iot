@@ -1,6 +1,6 @@
 # Testes de aceite (seção 12 da especificação)
 
-Automáticos: `cd backend && npm test` (precisa do PostgreSQL do Docker). Arquivo: [backend/tests/integration/aceite.test.ts](../backend/tests/integration/aceite.test.ts).
+Automáticos: `pnpm test` (precisa do PostgreSQL do Docker). Arquivo: [apps/api/tests/integration/aceite.test.ts](../apps/api/tests/integration/aceite.test.ts).
 
 | ID  | Cenário                                  | Como é verificado                                                                                                                  | Situação                 |
 | --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
@@ -33,18 +33,18 @@ O sistema nunca encerra um chamado sozinho: marca, avisa e deixa uma pessoa deci
 | T19  | A botoeira não soube do fim (resposta perdida)         | Automático: o reenvio de um chamado concluído, mesmo horas depois, não abre outro e a botoeira recebe `concluido`; o de um cancelado não abre outro; a botoeira em `a_caminho` com o chamado concluído recebe `concluido` | ✅ automático |
 | T20  | "A caminho" ao mesmo tempo que um chamado novo da sala | Automático: a ação espera a trava da sala, e a botoeira não recebe a resposta do chamado anterior                                                                                                                         | ✅ automático |
 | —    | Ordem das mensagens de uma sala                        | Automático: `ocioso` + `cancelamento` e `ocioso` + chamado novo são tratados na ordem publicada (os dois falham sem a fila por sala)                                                                                      | ✅ automático |
-| —    | Reinício real da botoeira                              | **Manual no Wokwi** (branch `feat/firmware-robustez`): pedir limpeza, reiniciar com CIMA+BAIXO por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica                                                | ⏳ firmware   |
+| —    | Reinício real da botoeira                              | **Manual no Wokwi** (firmware da `dev`): pedir limpeza, reiniciar com CIMA+BAIXO por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica                                                              | ⏳ firmware   |
 
 ## Roteiro manual (secao 12, "Como validar o isolamento")
 
-1. `cd backend && npm run seed:demo` cria um agente por área e um gestor (senha `Demo@2026`).
-2. Envie um chamado de cada tipo: `npm run simular:chamado -- ar_ligar`, `apoio`, `manut_luz`, `limpeza`, `ti`, `emergencia`, `item_novo`.
+1. `pnpm --filter @botoeira/api seed:demo` cria um agente por área e um gestor (senha `Demo@2026`).
+2. Envie um chamado de cada tipo: `pnpm --filter @botoeira/api simular:chamado ar_ligar`, `apoio`, `manut_luz`, `limpeza`, `ti`, `emergencia`, `item_novo`.
 3. Entre com cada usuário (um aparelho ou navegador por usuário) e confira lista, push e tempo real. Cada um vê só a própria área, e o gestor vê todas.
 4. Com o token de um agente, tente abrir ou agir em chamado de outra área: tudo responde 404 e aparece em `auditoria_acessos`.
 5. Registre o resultado no relatório de aceite.
 
 ### Roteiro manual da Fase 2 (sem a botoeira)
 
-1. Com o backend rodando, `npm run simular:chamado -- limpeza` e abra o chamado no app.
+1. Com o backend rodando, `pnpm --filter @botoeira/api simular:chamado limpeza` e abra o chamado no app.
 2. Publique `ocioso` no estado da sala (`mosquitto_pub -t 'RAIZ/sala-03/estado' -m ocioso -r`): o cartão ganha o selo "Botoeira não acompanha mais", o detalhe explica o que fazer e a linha do tempo mostra "(a botoeira voltou à tela inicial ...)".
 3. Publique de novo o mesmo JSON do chamado com `"tentativa": 4`: o selo sai e a linha do tempo mostra "Botoeira voltou a acompanhar".

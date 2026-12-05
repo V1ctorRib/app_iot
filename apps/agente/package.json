@@ -10,7 +10,7 @@
     "build": "expo export --platform web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "apk": "eas build -p android --profile preview"
+    "apk": "npx eas-cli@latest build -p android --profile preview"
   },
   "dependencies": {
     "@expo/metro-runtime": "58.0.18",

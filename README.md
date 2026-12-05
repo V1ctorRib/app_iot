@@ -10,57 +10,59 @@ Botoeira (ESP32) ──MQTT──▶ Broker ──▶ Backend (Node.js) ──RE
 
 ## Estrutura
 
-| Pasta                              | O que é                                                                                 |
-| ---------------------------------- | --------------------------------------------------------------------------------------- |
-| [backend/](backend/)               | API + WebSocket + integração MQTT (Node.js, TypeScript, Fastify, PostgreSQL)            |
-| [frontend/](frontend/)             | App móvel Android + web (Expo / React Native, TypeScript)                               |
-| [infra/](infra/)                   | Docker Compose (PostgreSQL, broker Mosquitto privado com ACL/TLS), backup e restauração |
-| [botoeira_wokwi/](botoeira_wokwi/) | Firmware da botoeira (ESP32) para o simulador Wokwi                                     |
-| [docs/](docs/)                     | Operação, APK, testes de aceite e decisões de arquitetura                               |
+Monorepo com pnpm e Turborepo ([ADR-0003](docs/adr/0003-monorepo-pnpm-turborepo.md)).
+
+| Pasta                            | O que é                                                                                 |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| [apps/api/](apps/api/)           | API, WebSocket e integração MQTT (Node.js, TypeScript, Fastify, PostgreSQL)             |
+| [apps/agente/](apps/agente/)     | App do agente: Android (APK) e web em `/app` (Expo / React Native, TypeScript)          |
+| [packages/](packages/)           | Configuração compartilhada (tsconfig e ESLint)                                          |
+| [design-system/](design-system/) | Base Nuvem e o protótipo de referência da plataforma nova                               |
+| [firmware/](firmware/)           | Firmware da botoeira (ESP32) para o simulador Wokwi                                     |
+| [infra/](infra/)                 | Docker Compose (PostgreSQL, broker Mosquitto privado com ACL/TLS), backup e restauração |
+| [docs/](docs/)                   | Operação, APK, testes de aceite e decisões de arquitetura                               |
 
 ## Subir tudo no notebook (PoC)
 
-Pré-requisitos: **Node.js 22+** e **Docker Desktop** aberto.
+Pré-requisitos: **Node.js 24** (`.nvmrc`), **pnpm** (`corepack enable` usa a versão do
+`package.json`) e **Docker Desktop** aberto.
 
 ```bash
-# 1. Banco de dados (se a porta 5432 já estiver em uso: POSTGRES_PORTA=5433 docker compose ...)
-docker compose -f infra/docker-compose.yml up -d
+# 1. Dependências e banco (se a porta 5432 já estiver em uso: POSTGRES_PORTA=5433 pnpm infra:up)
+pnpm install
+pnpm infra:up
 
-# 2. Backend (primeira vez: npm install e copiar backend/.env.example para backend/.env)
-cd backend
-npm install
-npm run seed:demo        # usuários de teste: seguranca@ / manutencao@ / limpeza@ / ti@ / gestor@demo.local (senha Demo@2026)
-npm run dev              # API em http://localhost:3000
+# 2. Backend (primeira vez: copiar apps/api/.env.example para apps/api/.env)
+pnpm --filter @botoeira/api seed:demo   # usuários de teste: seguranca@ / manutencao@ / limpeza@ / ti@ / gestor@demo.local (senha Demo@2026)
+pnpm --filter @botoeira/api dev         # API em http://localhost:3000
 
 # 3. App web (outro terminal)
-cd frontend
-npm install
-npm run build:web        # gera frontend/dist, servido pelo backend em http://localhost:3000/app
+pnpm --filter @botoeira/agente build    # gera apps/agente/dist, servido pelo backend em http://localhost:3000/app
 ```
 
 Abra **http://localhost:3000/app**. No celular (mesmo Wi-Fi), use **http://IP-DO-NOTEBOOK:3000/app**, ou o APK.
 
-Administrador inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `backend/.env` (troque a senha no primeiro acesso, em Cadastros).
+Administrador inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `apps/api/.env` (troque a senha no primeiro acesso, em Cadastros).
 
-**Testar sem a botoeira:** `cd backend && npm run simular:chamado -- limpeza` (ou `emergencia`, `ar_ligar`, `ti`...).
+**Testar sem a botoeira:** `pnpm --filter @botoeira/api simular:chamado limpeza` (ou `emergencia`, `ar_ligar`, `ti`...).
 **Com a botoeira:** rode o projeto do Wokwi. Ela publica no mesmo broker e na mesma raiz de tópicos.
 
 ## Mais detalhes
 
 - [docs/operacao.md](docs/operacao.md): configurar, rodar, broker privado, backup e recuperação, problemas comuns
 - [docs/apk.md](docs/apk.md): gerar o APK para instalar no celular e ativar as notificações push
-- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T18 (automáticos e manuais)
+- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T20 (automáticos e manuais)
+- [docs/adr/](docs/adr/README.md): decisões de arquitetura (índice)
 - [docs/adr/0001-arquitetura.md](docs/adr/0001-arquitetura.md): decisões de arquitetura e stack
 - [docs/adr/0002-ciclo-de-vida-do-chamado.md](docs/adr/0002-ciclo-de-vida-do-chamado.md): o sistema nunca encerra um chamado sozinho (botoeira que reinicia, pedido novo, transferência)
 
 ## Testes
 
 ```bash
-cd backend && npm test && npm run typecheck   # inclui isolamento por área (T02, T08, T10); precisa do PostgreSQL do passo 1
-cd frontend && npm run typecheck
-cd botoeira_wokwi && pio test -e native && python3 tools/verificar_arquitetura.py
+pnpm lint && pnpm typecheck && pnpm test && pnpm build   # inclui isolamento por área (T02, T08, T10); precisa do PostgreSQL do passo 1
+cd firmware && pio test -e native && python3 tools/verificar_arquitetura.py
 ```
 
-Com o banco em outra porta: `TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste npm test`.
+Com o banco em outra porta: `TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste pnpm test`.
 Os testes apagam o banco antes de rodar e, por isso, recusam qualquer banco cujo nome não termine em `_teste`.
-O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda tudo isso em cada push e PR.
+O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda tudo isso em cada push e PR. Como contribuir: [CONTRIBUTING.md](CONTRIBUTING.md).

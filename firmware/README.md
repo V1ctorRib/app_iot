@@ -46,7 +46,7 @@ Se mudar um pino em `Config.h`, atualize também o `diagram.json`.
 ## Como rodar no VS Code
 
 1. Instale as extensões **PlatformIO IDE** e **Wokwi Simulator** (a Wokwi pede uma licença gratuita: `F1` → *Wokwi: Request a Free License*).
-2. Abra esta pasta (`botoeira_wokwi`) como projeto no PlatformIO.
+2. Abra esta pasta (`firmware`) como projeto no PlatformIO.
 3. Compile: `PlatformIO: Build` (gera `.pio/build/esp32/firmware.bin`).
 4. `F1` → **Wokwi: Start Simulator**.
 

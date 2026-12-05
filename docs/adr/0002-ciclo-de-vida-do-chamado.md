@@ -70,7 +70,7 @@ quando alguém precisa custa o objetivo do sistema.
 
 - O teste de reconciliação (cancelar ao receber `ocioso` retido) foi substituído pelo T15.
 - Testes novos: T15, T15b, T16, T17, T18 e os de ordem, em
-  [aceite.test.ts](../../backend/tests/integration/aceite.test.ts).
+  [aceite.test.ts](../../apps/api/tests/integration/aceite.test.ts).
 - O app mostra o selo "Botoeira não acompanha mais" no cartão e no detalhe, com a explicação e o
   motivo na linha do tempo.
 - O id repetido depois de um reinício (o contador do firmware recomeça) só é resolvido no firmware,
