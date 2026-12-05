@@ -12,6 +12,13 @@
 
 Copie `backend/.env.example` para `backend/.env`. Os campos mais importantes:
 
+- `APP_ENV`: `local` (padrão, notebook e demonstração), `piloto` ou `producao`. Fora do `local`, o backend **se recusa a subir** e lista o que está errado quando encontra:
+  - `JWT_SEGREDO` ou `ADMIN_SENHA` iguais aos do `.env.example`;
+  - `CORS_ORIGENS` com `*` ou com alguma origem que não comece com `https://`;
+  - `MQTT_URL` vazia, sem `mqtts://` ou apontando para um broker público (`broker.hivemq.com`, `test.mosquitto.org`, `broker.emqx.io`);
+  - autocadastro aberto (`CADASTRO_ABERTO` vazio ou `true`) sem `CADASTRO_DOMINIOS`.
+- `TRUST_PROXY`: só com proxy reverso (HTTPS) na frente da API. Informe o IP ou a faixa do proxy (ex.: `127.0.0.1` ou `10.0.0.0/8`). Vazio, o `X-Forwarded-For` é ignorado; ligado para qualquer origem, o IP poderia ser forjado para escapar do limite de login.
+
 - `JWT_SEGREDO`: valor aleatório longo. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 - `ADMIN_EMAIL` / `ADMIN_SENHA`: primeiro administrador, criado na primeira subida se não existir nenhum.
 - `MQTT_URL`, `MQTT_RAIZ`: broker e raiz de tópicos. Precisam ser **iguais** aos do firmware (`MQTT_BROKER` e `TOPICO_RAIZ`).

@@ -35,7 +35,12 @@ const paraDto = (r: Linha): BotoeiraDto => ({
 });
 
 export class ServicoBotoeiras {
-  constructor(private db: Db, private hub: HubTempoReal, private push: ServicoPush) {}
+  constructor(
+    private db: Db,
+    private hub: HubTempoReal,
+    private push: ServicoPush,
+    private logErro: (m: string) => void = () => undefined,
+  ) {}
 
   async listar(): Promise<BotoeiraDto[]> {
     const { rows } = await this.db.query<Linha>(`${SELECT_BOTOEIRA} ORDER BY s.nome`);
@@ -74,7 +79,10 @@ export class ServicoBotoeiras {
     );
     for (const s of rows) {
       this.hub.enviarParaGestao({ tipo: 'aviso.botoeira_offline', dados: { sala: s } });
-      void this.push.paraGestao({ titulo: 'Botoeira offline', corpo: `${s.nome} está sem conexão há mais de ${minutos} min` });
+      // Push em segundo plano: uma falha aqui (banco, rede) nunca pode derrubar o processo.
+      void this.push
+        .paraGestao({ titulo: 'Botoeira offline', corpo: `${s.nome} está sem conexão há mais de ${minutos} min` })
+        .catch((e) => this.logErro(`falha no push de botoeira offline (${s.codigo}): ${(e as Error).message}`));
     }
     return rows.length;
   }

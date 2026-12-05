@@ -1,5 +1,5 @@
 // Ambiente de teste: banco real (botoeira_teste), MQTT e push falsos.
-import { criarApp, type App } from '../src/app/criarApp.js';
+import { criarApp, type App, type DependenciasApp } from '../src/app/criarApp.js';
 import { criarPool, type Db } from '../src/compartilhado/db.js';
 import { migrar } from '../src/compartilhado/migrar.js';
 import { gerarHashSenha } from '../src/modulos/autenticacao/senhas.js';
@@ -38,7 +38,10 @@ export class PublicadorFalso implements PublicadorBotoeira {
 
 export class PushFalso implements EnviadorPush {
   enviados: { tokens: string[]; msg: MensagemPush }[] = [];
+  /** Simula uma falha no envio (rede ou banco), para testar que nada derruba o processo. */
+  falhar = false;
   async enviar(tokens: string[], msg: MensagemPush) {
+    if (this.falhar) throw new Error('falha simulada no push');
     this.enviados.push({ tokens: [...tokens].sort(), msg });
     return { tokensInvalidos: [] };
   }
@@ -57,22 +60,37 @@ export interface Ambiente {
 
 const SENHA = 'SenhaForte@123';
 
-export async function criarAmbiente(): Promise<Ambiente> {
+type ConfigApp = DependenciasApp['config'];
+const CONFIG_TESTE: ConfigApp = {
+  JWT_SEGREDO: 'segredo-de-teste-com-pelo-menos-32-caracteres!', ACESSO_MINUTOS: 15, RENOVACAO_DIAS: 30, CORS_ORIGENS: '*',
+};
+
+/** Monta um app sobre um banco ja migrado. Permite criar um segundo app com outra config. */
+export async function criarAppDeTeste(
+  db: Db, mqtt: PublicadorFalso, push: PushFalso, config: Partial<ConfigApp> = {},
+  destinoLog?: { write(linha: string): void },
+): Promise<App> {
+  const app = await criarApp({
+    config: { ...CONFIG_TESTE, ...config },
+    db,
+    enviadorPush: push,
+    publicador: () => mqtt,
+    mqttConectado: () => true,
+    logger: destinoLog !== undefined,
+    destinoLog,
+  });
+  await app.http.ready();
+  return app;
+}
+
+export async function criarAmbiente(config: Partial<ConfigApp> = {}): Promise<Ambiente> {
   garantirBancoDeTeste(URL_TESTE);
   const db = criarPool(URL_TESTE);
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrar(db);
   const mqtt = new PublicadorFalso();
   const push = new PushFalso();
-  const app = await criarApp({
-    config: { JWT_SEGREDO: 'segredo-de-teste-com-pelo-menos-32-caracteres!', ACESSO_MINUTOS: 15, RENOVACAO_DIAS: 30, CORS_ORIGENS: '*' },
-    db,
-    enviadorPush: push,
-    publicador: () => mqtt,
-    mqttConectado: () => true,
-    logger: false,
-  });
-  await app.http.ready();
+  const app = await criarAppDeTeste(db, mqtt, push, config);
   return { db, app, mqtt, push };
 }
 
@@ -82,6 +100,7 @@ export async function limpar(a: Ambiente): Promise<void> {
   a.mqtt.respostas = [];
   a.mqtt.online = true;
   a.push.enviados = [];
+  a.push.falhar = false;
 }
 
 export interface UsuarioTeste {

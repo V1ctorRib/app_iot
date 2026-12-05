@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ehViolacaoUnica, type Db } from '../../compartilhado/db.js';
 import { conflito, naoEncontrado } from '../../compartilhado/erros.js';
+import { idDaRota } from '../../compartilhado/idDaRota.js';
 
 const codigo = z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{2,30}$/, 'Use letras minúsculas, números, _ ou -');
 const padrao = z.string().trim().toLowerCase().regex(/^[a-z0-9_]+\*?$/, 'Use o código exato (ex.: limpeza) ou prefixo com * (ex.: manut_*)');
@@ -29,7 +30,7 @@ export function rotasAreas(app: FastifyInstance, db: Db) {
   });
 
   app.patch('/admin/areas/:id', admin, async (req) => {
-    const { id } = req.params as { id: string };
+    const id = idDaRota(req.params, 'Área não encontrada');
     const d = z.object({ nome: z.string().trim().min(2).optional(), ativa: z.boolean().optional() }).parse(req.body);
     const { rows } = await db.query(
       `UPDATE areas SET nome = COALESCE($2, nome), ativa = COALESCE($3, ativa)
@@ -68,7 +69,7 @@ export function rotasAreas(app: FastifyInstance, db: Db) {
   });
 
   app.delete('/admin/rotas/:id', admin, async (req, rep) => {
-    const { id } = req.params as { id: string };
+    const id = idDaRota(req.params, 'Rota não encontrada');
     await db.query('DELETE FROM rotas WHERE id = $1', [id]);
     return rep.code(204).send();
   });

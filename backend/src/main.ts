@@ -8,6 +8,12 @@ import { IntegracaoMqtt } from './integracoes/mqtt/cliente.js';
 import { gerarHashSenha } from './modulos/autenticacao/senhas.js';
 import { EnviadorDesligado, EnviadorExpo } from './modulos/notificacoes/push.js';
 
+// Rede de seguranca: uma promessa sem tratamento vira log, e nao derruba o backend inteiro
+// (WebSocket, MQTT e chamados em andamento). Cada caso encontrado deve ganhar o seu .catch.
+process.on('unhandledRejection', (motivo) => {
+  console.error('promessa rejeitada sem tratamento:', motivo instanceof Error ? motivo.stack : motivo);
+});
+
 const config = carregarConfig();
 const db = criarPool(config.DATABASE_URL);
 
@@ -21,7 +27,7 @@ if (config.ADMIN_EMAIL && config.ADMIN_SENHA) {
       `INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ($1, $2, $3, 'administrador')`,
       [config.ADMIN_NOME, config.ADMIN_EMAIL.toLowerCase(), await gerarHashSenha(config.ADMIN_SENHA)],
     );
-    console.log(`administrador criado: ${config.ADMIN_EMAIL} (troque a senha no primeiro acesso)`);
+    console.log('administrador inicial criado a partir de ADMIN_EMAIL (troque a senha no primeiro acesso)');
   }
 }
 

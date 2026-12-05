@@ -25,7 +25,7 @@ import { rotasUsuarios } from '../modulos/usuarios/rotas.js';
 
 export interface DependenciasApp {
   config: Pick<Config, 'JWT_SEGREDO' | 'ACESSO_MINUTOS' | 'RENOVACAO_DIAS' | 'CORS_ORIGENS'>
-    & Partial<Pick<Config, 'CADASTRO_ABERTO' | 'CADASTRO_DOMINIOS'>>;
+    & Partial<Pick<Config, 'CADASTRO_ABERTO' | 'CADASTRO_DOMINIOS' | 'TRUST_PROXY'>>;
   db: Db;
   enviadorPush: EnviadorPush;
   /** Quem avisa a botoeira (MQTT). Resolvido tarde para quebrar a dependencia circular. */
@@ -35,6 +35,8 @@ export interface DependenciasApp {
   /** Pasta com o build web do app (frontend/dist). Opcional. */
   pastaWeb?: string;
   logger?: boolean;
+  /** Para onde vao os logs (padrao: saida padrao). Usado nos testes. */
+  destinoLog?: { write(linha: string): void };
 }
 
 export interface App {
@@ -45,15 +47,32 @@ export interface App {
   auth: ServicoAutenticacao;
 }
 
+/** TRUST_PROXY ("10.0.0.5,172.16.0.0/12") -> lista para o Fastify; vazio -> false. */
+export function proxiesConfiaveis(valor: string | undefined): string[] | false {
+  const lista = (valor ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  return lista.length ? lista : false;
+}
+
 /** Monta o servidor (raiz de composicao). Usado pelo main.ts e pelos testes. */
 export async function criarApp(d: DependenciasApp): Promise<App> {
   const http = Fastify({
     logger: d.logger === false ? false : {
       level: 'info',
-      // nunca registrar o token do WebSocket (vai na query string)
-      serializers: { req: (r) => ({ method: r.method, url: r.url.split('?')[0] }) },
+      ...(d.destinoLog ? { stream: d.destinoLog } : {}),
+      // Registra a ROTA (/chamados/:id), e nao a URL: sem ids, sem query string (o token do
+      // WebSocket vai nela) e sem dado pessoal.
+      serializers: { req: (r) => ({ method: r.method, url: r.routeOptions?.url ?? r.url.split('?')[0] }) },
+      // Se algum dia um desses campos for parar num log, sai como [REDACTED]
+      redact: [
+        'req.headers.authorization',
+        'senha', '*.senha',
+        'tokenAcesso', '*.tokenAcesso',
+        'tokenRenovacao', '*.tokenRenovacao',
+        'token', '*.token',
+      ],
     },
-    trustProxy: true,
+    // So acredita no X-Forwarded-For quando a requisicao vem do proxy configurado
+    trustProxy: proxiesConfiaveis(d.config.TRUST_PROXY),
   });
 
   await http.register(cors, {
@@ -90,7 +109,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   const hub = new HubTempoReal();
   const push = new ServicoPush(d.db, d.enviadorPush);
   const auth = new ServicoAutenticacao(d.db, (p) => http.jwt.sign(p), d.config.ACESSO_MINUTOS, d.config.RENOVACAO_DIAS);
-  const botoeiras = new ServicoBotoeiras(d.db, hub, push);
+  const botoeiras = new ServicoBotoeiras(d.db, hub, push, log.error);
   const chamados = new ServicoChamados(
     d.db, hub, push,
     { responder: (sala, status) => d.publicador().responder(sala, status) },
@@ -121,11 +140,11 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     });
   }
 
-  // Operabilidade: endpoint de saude (banco + broker)
+  // Operabilidade: endpoint de saude (banco + broker). Publico: nao expoe numeros internos.
   http.get('/saude', async (_req, rep) => {
     const banco = await d.db.query('SELECT 1').then(() => true, () => false);
     const mqtt = d.mqttConectado?.() ?? false;
-    return rep.code(banco ? 200 : 503).send({ ok: banco && mqtt, banco, mqtt, conexoesTempoReal: hub.total });
+    return rep.code(banco ? 200 : 503).send({ ok: banco && mqtt, banco, mqtt });
   });
 
   return { http, hub, chamados, botoeiras, auth };

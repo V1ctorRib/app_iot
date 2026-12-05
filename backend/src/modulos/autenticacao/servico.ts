@@ -50,8 +50,8 @@ export class ServicoAutenticacao {
 
   async login(email: string, senha: string): Promise<ParDeTokens> {
     const { rows } = await this.db.query<{
-      id: string; senha_hash: string; ativo: boolean; tentativas_falhas: number; bloqueado_ate: Date | null;
-    }>('SELECT id, senha_hash, ativo, tentativas_falhas, bloqueado_ate FROM usuarios WHERE email = $1', [
+      id: string; senha_hash: string; ativo: boolean; bloqueado_ate: Date | null;
+    }>('SELECT id, senha_hash, ativo, bloqueado_ate FROM usuarios WHERE email = $1', [
       email.trim().toLowerCase(),
     ]);
     const u = rows[0];
@@ -66,13 +66,15 @@ export class ServicoAutenticacao {
       throw new ErroHttp(429, 'bloqueado', 'Muitas tentativas erradas. Tente de novo em alguns minutos.');
 
     if (!(await senhaConfere(u.senha_hash, senha))) {
-      const falhas = u.tentativas_falhas + 1;
-      if (falhas >= MAX_FALHAS)
-        await this.db.query(
-          `UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = now() + make_interval(mins => $2) WHERE id = $1`,
-          [u.id, BLOQUEIO_MINUTOS],
-        );
-      else await this.db.query('UPDATE usuarios SET tentativas_falhas = $2 WHERE id = $1', [u.id, falhas]);
+      // Um unico UPDATE soma e confere o limite: duas senhas erradas ao mesmo tempo contam como 2.
+      await this.db.query(
+        `UPDATE usuarios
+            SET tentativas_falhas = CASE WHEN tentativas_falhas + 1 >= $2 THEN 0 ELSE tentativas_falhas + 1 END,
+                bloqueado_ate = CASE WHEN tentativas_falhas + 1 >= $2
+                                     THEN now() + make_interval(mins => $3) ELSE bloqueado_ate END
+          WHERE id = $1`,
+        [u.id, MAX_FALHAS, BLOQUEIO_MINUTOS],
+      );
       throw invalidas;
     }
     if (!u.ativo) throw invalidas;   // usuario inativo nao entra (RF01)
@@ -96,10 +98,13 @@ export class ServicoAutenticacao {
     return this.emitir(s.usuario_id);
   }
 
-  async logout(tokenRenovacao: string): Promise<void> {
-    await this.db.query('UPDATE sessoes SET revogada_em = now() WHERE token_hash = $1 AND revogada_em IS NULL', [
-      hashToken(tokenRenovacao),
-    ]);
+  /** Revoga a sessao e devolve o dono dela (ou null, se o token nao valia). */
+  async logout(tokenRenovacao: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ usuario_id: string }>(
+      'UPDATE sessoes SET revogada_em = now() WHERE token_hash = $1 AND revogada_em IS NULL RETURNING usuario_id',
+      [hashToken(tokenRenovacao)],
+    );
+    return rows[0]?.usuario_id ?? null;
   }
 
   /** Desativacao/troca de senha: revoga todas as sessoes e remove os aparelhos de push. */
