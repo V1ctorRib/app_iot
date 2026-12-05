@@ -1,21 +1,7 @@
+import type { EventoTempoReal } from "@botoeira/contrato";
 import type { Perfil } from "../../compartilhado/tipos.js";
 
-/** Evento enviado ao app pelo WebSocket. */
-export interface EventoTempoReal {
-  tipo:
-    | "chamado.novo"
-    | "chamado.atualizado"
-    | "chamado.cancelado"
-    | "chamado.removido"
-    | "botoeira.atualizada"
-    | "aviso.sem_rota"
-    | "aviso.botoeira_offline"
-    | "aviso.broker"
-    | "aviso.novo_usuario"
-    | "aviso.botoeira_desvinculada"
-    | "aviso.sala_sem_chamado";
-  dados: unknown;
-}
+export type { EventoTempoReal } from "@botoeira/contrato";
 
 interface SocketMinimo {
   send(data: string): void;

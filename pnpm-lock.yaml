@@ -162,6 +162,12 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    zod:
+      specifier: 4.6.7
+      version: 4.6.7
+
 importers:
 
   .:
@@ -175,6 +181,12 @@ importers:
 
   apps/agente:
     dependencies:
+      '@botoeira/cliente-api':
+        specifier: workspace:*
+        version: link:../../packages/cliente-api
+      '@botoeira/contrato':
+        specifier: workspace:*
+        version: link:../../packages/contrato
       '@expo/metro-runtime':
         specifier: 58.0.18
         version: 58.0.18(@expo/log-box@58.0.15)(expo@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -257,6 +269,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@botoeira/contrato':
+        specifier: workspace:*
+        version: link:../../packages/contrato
       '@fastify/cors':
         specifier: 11.4.3
         version: 11.4.3
@@ -285,7 +300,7 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
       zod:
-        specifier: 4.6.7
+        specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
       '@botoeira/config':
@@ -316,6 +331,28 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
 
+  packages/cliente-api:
+    dependencies:
+      '@botoeira/contrato':
+        specifier: workspace:*
+        version: link:../contrato
+    devDependencies:
+      '@botoeira/config':
+        specifier: workspace:*
+        version: link:../config
+      eslint:
+        specifier: 9.39.5
+        version: 9.39.5(supports-color@8.1.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
   packages/config:
     dependencies:
       '@eslint/js':
@@ -336,6 +373,22 @@ importers:
       typescript-eslint:
         specifier: 8.71.2
         version: 8.71.2(eslint@9.39.5(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
+
+  packages/contrato:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@botoeira/config':
+        specifier: workspace:*
+        version: link:../config
+      eslint:
+        specifier: 9.39.5
+        version: 9.39.5(supports-color@8.1.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
 packages:
 

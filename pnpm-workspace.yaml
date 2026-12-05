@@ -1,6 +1,9 @@
 packages:
   - "apps/*"
   - "packages/*"
+# Uma versão só do zod para a API, o contrato e os apps.
+catalog:
+  zod: 4.6.7
 # Pacotes autorizados a rodar script de instalação; qualquer outro é bloqueado pelo pnpm.
 allowBuilds:
   "@node-rs/argon2": true

@@ -1,13 +1,9 @@
+import type { BotoeiraDto } from "@botoeira/contrato";
 import type { Db, Executor } from "../../compartilhado/db.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
 import type { ServicoPush } from "../notificacoes/push.js";
 
-export interface BotoeiraDto {
-  sala: { id: string; codigo: string; nome: string; ativa: boolean };
-  status: string;
-  estado: string | null;
-  ultimoSinalEm: string | null;
-}
+export type { BotoeiraDto } from "@botoeira/contrato";
 
 /** Garante que a sala existe (chamado de sala nao cadastrada nao pode se perder). */
 export async function garantirSala(db: Executor, codigo: string, nome?: string): Promise<string> {

@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { endpoints } from "@botoeira/contrato";
 import { join } from "node:path";
 import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
@@ -8,6 +9,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
 import type { Config } from "../compartilhado/config.js";
 import type { Db } from "../compartilhado/db.js";
+import { instalarZod, registrarEndpoint } from "../compartilhado/endpoint.js";
 import { ErroHttp } from "../compartilhado/erros.js";
 import { registrarAutenticacao } from "../modulos/autenticacao/plugin.js";
 import { rotasAutenticacao } from "../modulos/autenticacao/rotas.js";
@@ -96,6 +98,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     sign: { expiresIn: `${d.config.ACESSO_MINUTOS}m` },
   });
   await http.register(websocket);
+  instalarZod(http);
 
   http.setErrorHandler((erro, req, rep) => {
     if (erro instanceof ErroHttp)
@@ -179,7 +182,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   });
 
   // Operabilidade: endpoint de saude (banco + broker). Publico: nao expoe numeros internos.
-  http.get("/saude", async (_req, rep) => {
+  registrarEndpoint(http, endpoints.saude, async (_req, rep) => {
     const banco = await d.db.query("SELECT 1").then(
       () => true,
       () => false,

@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { AreaResumo, DataHora, Prioridade } from "./comum.js";
+
+export const SalaDto = z.object({
+  id: z.string(),
+  codigo: z.string(),
+  nome: z.string(),
+  ativa: z.boolean(),
+});
+export type SalaDto = z.infer<typeof SalaDto>;
+
+export const BotoeiraDto = z.object({
+  sala: SalaDto,
+  status: z.string(),
+  estado: z.string().nullable(),
+  ultimoSinalEm: DataHora.nullable(),
+});
+export type BotoeiraDto = z.infer<typeof BotoeiraDto>;
+
+export const NovaSala = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_-]{2,40}$/, "Igual ao SALA_ID do firmware, ex.: sala-03"),
+  nome: z.string().trim().min(1).max(8, "O nome exibido na botoeira tem no máximo 8 caracteres"),
+});
+
+export const AlteracaoSala = z.object({
+  nome: z.string().trim().min(1).max(8).optional(),
+  ativa: z.boolean().optional(),
+});
+
+// ---- Áreas e rotas ----
+
+export const AreaDto = AreaResumo.extend({ ativa: z.boolean() });
+export type AreaDto = z.infer<typeof AreaDto>;
+
+export const NovaArea = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_-]{2,30}$/, "Use letras minúsculas, números, _ ou -"),
+  nome: z.string().trim().min(2),
+});
+
+export const AlteracaoArea = z.object({
+  nome: z.string().trim().min(2).optional(),
+  ativa: z.boolean().optional(),
+});
+
+export const RotaDto = z.object({
+  id: z.string(),
+  padrao: z.string(),
+  prioridadeMinima: Prioridade.nullable(),
+  area: AreaResumo,
+});
+export type RotaDto = z.infer<typeof RotaDto>;
+
+export const NovaRota = z.object({
+  padrao: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_]+\*?$/, "Use o código exato (ex.: limpeza) ou prefixo com * (ex.: manut_*)"),
+  areaId: z.string().uuid(),
+  prioridadeMinima: Prioridade.nullable().default(null),
+});
+
+export const SaudeDto = z.object({ ok: z.boolean(), banco: z.boolean(), mqtt: z.boolean() });
+export type SaudeDto = z.infer<typeof SaudeDto>;

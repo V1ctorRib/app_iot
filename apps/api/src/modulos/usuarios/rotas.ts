@@ -1,5 +1,6 @@
+import { endpoints } from "@botoeira/contrato";
 import type { FastifyInstance } from "fastify";
-import { z } from "zod";
+import { registrarEndpoint } from "../../compartilhado/endpoint.js";
 import { emTransacao, ehViolacaoUnica, type Db } from "../../compartilhado/db.js";
 import { conflito, invalido, naoEncontrado } from "../../compartilhado/erros.js";
 import type { ServicoAutenticacao } from "../autenticacao/servico.js";
@@ -8,22 +9,6 @@ import type { HubTempoReal } from "../notificacoes/hub.js";
 import { buscarUsuario, definirAreas, listarUsuarios } from "./repositorio.js";
 import { idDaRota } from "../../compartilhado/idDaRota.js";
 
-const perfil = z.enum(["agente", "gestor", "administrador"]);
-const novoUsuario = z.object({
-  nome: z.string().trim().min(2),
-  email: z.string().trim().toLowerCase().email(),
-  senha: z.string(),
-  perfil,
-  areaIds: z.array(z.string().uuid()).default([]),
-});
-const alteracao = z.object({
-  nome: z.string().trim().min(2).optional(),
-  perfil: perfil.optional(),
-  areaIds: z.array(z.string().uuid()).optional(),
-  ativo: z.boolean().optional(),
-  senha: z.string().optional(),
-});
-
 /** Cadastro de usuarios (RF10) - somente administrador. */
 export function rotasUsuarios(
   app: FastifyInstance,
@@ -31,12 +16,10 @@ export function rotasUsuarios(
   auth: ServicoAutenticacao,
   hub: HubTempoReal,
 ) {
-  const admin = { preHandler: app.exigirPerfil("administrador") };
+  registrarEndpoint(app, endpoints.adminListarUsuarios, async () => listarUsuarios(db));
 
-  app.get("/admin/usuarios", admin, async () => listarUsuarios(db));
-
-  app.post("/admin/usuarios", admin, async (req, rep) => {
-    const d = novoUsuario.parse(req.body);
+  registrarEndpoint(app, endpoints.adminCriarUsuario, async (req) => {
+    const d = req.body;
     const fraca = validarForcaSenha(d.senha);
     if (fraca) throw invalido(fraca);
     const hash = await gerarHashSenha(d.senha);
@@ -49,7 +32,7 @@ export function rotasUsuarios(
         await definirAreas(c, rows[0]!.id, d.areaIds);
         return rows[0]!.id;
       });
-      return rep.code(201).send(await buscarUsuario(db, id));
+      return (await buscarUsuario(db, id))!;
     } catch (e) {
       if (ehViolacaoUnica(e))
         throw conflito("email_em_uso", "Já existe um usuário com este e-mail");
@@ -57,9 +40,9 @@ export function rotasUsuarios(
     }
   });
 
-  app.patch("/admin/usuarios/:id", admin, async (req) => {
+  registrarEndpoint(app, endpoints.adminAlterarUsuario, async (req) => {
     const id = idDaRota(req.params, "Usuário não encontrado");
-    const d = alteracao.parse(req.body);
+    const d = req.body;
     const atual = await buscarUsuario(db, id);
     if (!atual) throw naoEncontrado("Usuário não encontrado");
     if (id === req.usuario.id && (d.ativo === false || (d.perfil && d.perfil !== "administrador")))
@@ -86,6 +69,6 @@ export function rotasUsuarios(
     if (d.ativo === false || hash) await auth.revogarTudo(id);
     if (d.ativo === false || hash || d.areaIds || d.perfil)
       hub.desconectarUsuario(id, "permissoes_alteradas");
-    return buscarUsuario(db, id);
+    return (await buscarUsuario(db, id))!;
   });
 }

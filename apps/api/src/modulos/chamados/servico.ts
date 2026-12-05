@@ -1,3 +1,4 @@
+import type { ChamadoDto, EventoChamadoDto, ResultadoAcaoDto } from "@botoeira/contrato";
 import type pg from "pg";
 import { emTransacao, ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.js";
 import { conflito, invalido, naoEncontrado, proibido } from "../../compartilhado/erros.js";
@@ -37,37 +38,12 @@ export interface PublicadorBotoeira {
   responder(salaCodigo: string, status: "a_caminho" | "concluido"): Promise<boolean>;
 }
 
-export interface ChamadoDto {
-  id: string;
-  origemId: string;
-  sala: { codigo: string; nome: string };
-  pedido: string;
-  descricao: string;
-  prioridade: "normal" | "alta";
-  status: StatusChamado;
-  tentativas: number;
-  horaBotoeira: string | null;
-  semRota: boolean;
-  areas: { id: string; codigo: string; nome: string }[];
-  recebidoEm: string;
-  assumidoPor: { id: string; nome: string } | null;
-  assumidoEm: string | null;
-  concluidoEm: string | null;
-  canceladoEm: string | null;
-  /** A botoeira deixou de acompanhar este chamado (voltou a ociosa ou a sala fez outro pedido). */
-  botoeiraDesvinculadaEm: string | null;
-}
+export type { ChamadoDto } from "@botoeira/contrato";
 
 /** Por que a botoeira deixou de acompanhar o chamado. */
 export type MotivoDesvinculo = "reinicio" | "pedido_novo";
 
-export interface EventoDto {
-  tipo: string;
-  criadoEm: string;
-  usuario: { id: string; nome: string } | null;
-  area: { codigo: string; nome: string } | null;
-  detalhe: Record<string, unknown> | null;
-}
+export type EventoDto = EventoChamadoDto;
 
 export interface FiltrosChamados {
   status?: StatusChamado[];
@@ -79,10 +55,7 @@ export interface FiltrosChamados {
   limite?: number;
 }
 
-export interface ResultadoAcao {
-  chamado: ChamadoDto;
-  respostaEnviada: boolean; // a botoeira foi avisada?
-}
+export type ResultadoAcao = ResultadoAcaoDto;
 
 // ---------------------------------------------------------------------------
 //  SQL

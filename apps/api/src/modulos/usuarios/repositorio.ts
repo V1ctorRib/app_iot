@@ -1,14 +1,8 @@
+import type { UsuarioDto } from "@botoeira/contrato";
 import type { Executor } from "../../compartilhado/db.js";
 import type { Perfil, UsuarioAtual } from "../../compartilhado/tipos.js";
 
-export interface UsuarioDto {
-  id: string;
-  nome: string;
-  email: string;
-  perfil: Perfil;
-  ativo: boolean;
-  areas: { id: string; codigo: string; nome: string }[];
-}
+export type { UsuarioDto } from "@botoeira/contrato";
 
 const SELECT_USUARIO = `
   SELECT u.id, u.nome, u.email, u.perfil, u.ativo,
