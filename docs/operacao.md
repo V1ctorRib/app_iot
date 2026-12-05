@@ -24,6 +24,7 @@ Copie `backend/.env.example` para `backend/.env`. Os campos mais importantes:
 - `MQTT_URL`, `MQTT_RAIZ`: broker e raiz de tópicos. Precisam ser **iguais** aos do firmware (`MQTT_BROKER` e `TOPICO_RAIZ`).
 - `PUSH_HABILITADO`: `true` envia push pelo Expo Push Service (precisa do APK configurado, veja [apk.md](apk.md)).
 - `BOTOEIRA_OFFLINE_MINUTOS`: minutos offline antes de avisar a gestão (RF13).
+- `SALA_SEM_CHAMADO_MINUTOS` (padrão 2): se a botoeira fica "aguardando" por mais que isso e o sistema não tem nenhum chamado da sala, a gestão é avisada (o chamado se perdeu no caminho; vá até a sala).
 
 O backend aplica as migrações do banco sozinho ao iniciar (`backend/migrations/*.sql`).
 
@@ -108,6 +109,8 @@ Copie os `.dump` para fora do notebook (pendrive, nuvem). Backup que só existe 
 | Banco corrompido ou notebook trocado | Suba o Docker, rode `./infra/restaurar.sh BACKUP --producao`, depois o backend |
 | Esqueceram a senha do admin | Outro administrador redefine em Cadastros. Se não houver nenhum: `docker compose -f infra/docker-compose.yml exec postgres psql -U botoeira -c "DELETE FROM usuarios WHERE perfil='administrador'"` e reinicie o backend (recria a partir de `ADMIN_EMAIL`/`ADMIN_SENHA`) |
 | Botoeira não muda de estado após "A caminho" | Veja `/saude` (mqtt), a raiz de tópicos e o painel **Botoeiras**. O detalhe do chamado avisa quando a botoeira não foi avisada |
+| Chamado com o selo "Botoeira não acompanha mais" | A botoeira reiniciou ou a sala fez outro pedido. O chamado continua valendo: vá até a sala ou confirme com ela, e conclua ou deixe a sala cancelar. "A caminho" e "Concluir" não aparecem na tela da botoeira |
+| Aviso "sala aguardando, mas o chamado não chegou" | A botoeira está esperando atendimento, mas o chamado não chegou ao sistema (backend ou broker fora do ar na hora do pedido). Vá até a sala |
 
 ## 8. Problemas comuns
 

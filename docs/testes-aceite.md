@@ -10,7 +10,7 @@ Automáticos: `cd backend && npm test` (precisa do PostgreSQL do Docker). Arquiv
 | T04 | Cancelamento pela sala | Automático | ✅ automático |
 | T05 | Emergência | Automático (Segurança + Gestão, push de emergência). **Manual:** alerta com o app fechado, em 2 aparelhos | ✅ backend / ⏳ aparelho |
 | T06 | Botoeira desligada (Last Will) | Automático (status `offline` no painel) + manual: parar a simulação no Wokwi | ✅ automático |
-| T07 | Backend reinicia com chamado aberto | Automático (persistência) + reconciliação pelo estado retido (automático) | ✅ automático |
+| T07 | Backend reinicia com chamado aberto | Automático (persistência). O `ocioso` retido marca o chamado, sem cancelar (T15) | ✅ automático |
 | T08 | Abrir chamado de outra área por ID | Automático (404 + registro em `auditoria_acessos`) | ✅ automático |
 | T09 | Código desconhecido → Triagem | Automático (Triagem + aviso à Gestão) | ✅ automático |
 | T10 | Ação em chamado de outra área | Automático (negado, nada publicado na botoeira, auditoria) | ✅ automático |
@@ -19,6 +19,20 @@ Automáticos: `cd backend && npm test` (precisa do PostgreSQL do Docker). Arquiv
 | T13 | Botoeira assina a resposta de outra sala | **Manual** com o broker privado (`--profile broker`): `mosquitto_sub -u sala-03 -P ... -t 'RAIZ/sala-04/resposta'` deve ser negado | ⏳ piloto |
 | T14 | Várias botoeiras ao mesmo tempo | Automático (12 salas, cada mensagem 2x, sem perda nem duplicação) | ✅ automático |
 
+## Ciclo de vida do chamado (Fase 2, [ADR-0002](adr/0002-ciclo-de-vida-do-chamado.md))
+
+O sistema nunca encerra um chamado sozinho: marca, avisa e deixa uma pessoa decidir.
+
+| ID | Cenário | Como é verificado | Situação |
+|---|---|---|---|
+| T15 | A botoeira reinicia e volta `ocioso` (retido ou não) | Automático: o chamado continua aberto e marcado "botoeira não acompanha mais", a Gestão é avisada (emergência também por push) e "A caminho" não publica na botoeira | ✅ automático |
+| T15b | A botoeira retoma o chamado (reenvio com o mesmo id) | Automático: a marcação sai, não duplica, e ela volta a receber a resposta | ✅ automático |
+| T16 | Sala `aguardando` sem chamado no sistema | Automático: aviso único à Gestão (WebSocket e push) depois de `SALA_SEM_CHAMADO_MINUTOS`, e um novo aviso a cada episódio | ✅ automático |
+| T17 | Pedido novo com outro aberto | Automático: os dois valem, o anterior fica marcado e só o novo recebe a resposta | ✅ automático |
+| T18 | Transferir uma emergência | Automático: a Gestão continua no chamado, e só o destino recebe o push | ✅ automático |
+| — | Ordem das mensagens de uma sala | Automático: `cancelamento` + `ocioso` não marca nada; `ocioso` + chamado novo não marca o novo | ✅ automático |
+| — | Reinício real da botoeira | **Manual no Wokwi** (branch `feat/firmware-robustez`): pedir limpeza, reiniciar com CIMA+BAIXO por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica | ⏳ firmware |
+
 ## Roteiro manual (secao 12, "Como validar o isolamento")
 
 1. `cd backend && npm run seed:demo` cria um agente por área e um gestor (senha `Demo@2026`).
@@ -26,3 +40,9 @@ Automáticos: `cd backend && npm test` (precisa do PostgreSQL do Docker). Arquiv
 3. Entre com cada usuário (um aparelho ou navegador por usuário) e confira lista, push e tempo real. Cada um vê só a própria área, e o gestor vê todas.
 4. Com o token de um agente, tente abrir ou agir em chamado de outra área: tudo responde 404 e aparece em `auditoria_acessos`.
 5. Registre o resultado no relatório de aceite.
+
+### Roteiro manual da Fase 2 (sem a botoeira)
+
+1. Com o backend rodando, `npm run simular:chamado -- limpeza` e abra o chamado no app.
+2. Publique `ocioso` no estado da sala (`mosquitto_pub -t 'RAIZ/sala-03/estado' -m ocioso -r`): o cartão ganha o selo "Botoeira não acompanha mais", o detalhe explica o que fazer e a linha do tempo mostra "(a botoeira reiniciou)".
+3. Publique de novo o mesmo JSON do chamado com `"tentativa": 4`: o selo sai e a linha do tempo mostra "Botoeira voltou a acompanhar".

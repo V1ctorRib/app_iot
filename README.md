@@ -49,8 +49,9 @@ Administrador inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `backend/.env` (troque a
 
 - [docs/operacao.md](docs/operacao.md): configurar, rodar, broker privado, backup e recuperação, problemas comuns
 - [docs/apk.md](docs/apk.md): gerar o APK para instalar no celular e ativar as notificações push
-- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T14 (automáticos e manuais)
+- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T18 (automáticos e manuais)
 - [docs/adr/0001-arquitetura.md](docs/adr/0001-arquitetura.md): decisões de arquitetura e stack
+- [docs/adr/0002-ciclo-de-vida-do-chamado.md](docs/adr/0002-ciclo-de-vida-do-chamado.md): o sistema nunca encerra um chamado sozinho (botoeira que reinicia, pedido novo, transferência)
 
 ## Testes
 
