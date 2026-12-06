@@ -32,6 +32,17 @@ import {
 } from "./operacao.js";
 import { SaudeSistemaDto } from "./sistema.js";
 import {
+  ConfiabilidadeDto,
+  ConsultaAnalise,
+  DesistenciaDto,
+  EmergenciasDto,
+  EquipeAnaliseDto,
+  OndeDto,
+  QuandoDto,
+  RoteamentoDto,
+  VisaoGeralDto,
+} from "./analise.js";
+import {
   ChamadoDetalheDto,
   ChamadoDto,
   ConsultaExportarChamados,
@@ -553,6 +564,64 @@ export const endpoints = {
     acesso: "usuarios.aprovar",
     params: ComId,
     corpo: CorpoMotivo,
+  }),
+
+  // ---- Análise: tudo no escopo de quem pede, com ?de&ate&areaIds ----
+  analiseVisaoGeral: definir({
+    metodo: "GET",
+    url: "/analise/visao-geral",
+    acesso: "analise.ver",
+    consulta: ConsultaAnalise,
+    resposta: VisaoGeralDto,
+  }),
+  analiseQuando: definir({
+    metodo: "GET",
+    url: "/analise/quando",
+    acesso: "analise.ver",
+    consulta: ConsultaAnalise,
+    resposta: QuandoDto,
+  }),
+  analiseOnde: definir({
+    metodo: "GET",
+    url: "/analise/onde",
+    acesso: "analise.ver",
+    consulta: ConsultaAnalise,
+    resposta: OndeDto,
+  }),
+  analiseRoteamento: definir({
+    metodo: "GET",
+    url: "/analise/roteamento",
+    acesso: "analise.ver",
+    consulta: ConsultaAnalise,
+    resposta: RoteamentoDto,
+  }),
+  analiseDesistencia: definir({
+    metodo: "GET",
+    url: "/analise/desistencia",
+    acesso: "analise.ver",
+    consulta: ConsultaAnalise,
+    resposta: DesistenciaDto,
+  }),
+  analiseEquipe: definir({
+    metodo: "GET",
+    url: "/analise/equipe",
+    acesso: "analise.ver_pessoas",
+    consulta: ConsultaAnalise,
+    resposta: EquipeAnaliseDto,
+  }),
+  analiseConfiabilidade: definir({
+    metodo: "GET",
+    url: "/analise/confiabilidade",
+    acesso: "analise.ver",
+    consulta: ConsultaAnalise,
+    resposta: ConfiabilidadeDto,
+  }),
+  analiseEmergencias: definir({
+    metodo: "GET",
+    url: "/analise/emergencias",
+    acesso: "analise.ver",
+    consulta: ConsultaAnalise,
+    resposta: EmergenciasDto,
   }),
 
   // ---- Operacao e painel de parede ----
