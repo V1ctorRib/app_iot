@@ -1,5 +1,5 @@
 // O build web do agente (/app) e o do console (/console) servidos pela API, na mesma origem.
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +10,10 @@ const pasta = (conteudo: string) => {
   const p = mkdtempSync(join(tmpdir(), "botoeira-web-"));
   writeFileSync(join(p, "index.html"), conteudo);
   writeFileSync(join(p, "app.js"), `// ${conteudo}`);
+  // o Expo exporta os assets de pacotes pelo caminho real, que no pnpm passa por node_modules/.pnpm
+  const fonte = join(p, "assets", "__node_modules", ".pnpm", "fonte@1", "node_modules", "fonte");
+  mkdirSync(fonte, { recursive: true });
+  writeFileSync(join(fonte, "Figtree.ttf"), `ttf ${conteudo}`);
   return p;
 };
 
@@ -44,6 +48,12 @@ describe("app e console servidos pela API", () => {
     expect((await get("/console/salas/123")).body).toBe("console");
     expect((await get("/console/painel")).body).toBe("console");
     expect((await get("/app/fila")).body).toBe("agente");
+  });
+
+  it("serve os assets de pacotes do pnpm (fontes), que ficam numa pasta com ponto", async () => {
+    const r = await get("/app/assets/__node_modules/.pnpm/fonte@1/node_modules/fonte/Figtree.ttf");
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toBe("ttf agente");
   });
 
   it("rota de API inexistente continua 404 em JSON", async () => {

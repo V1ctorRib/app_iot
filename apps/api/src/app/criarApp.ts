@@ -240,6 +240,9 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
       prefix: "/app/",
       wildcard: true,
       index: "index.html",
+      // o Expo exporta as fontes e imagens de pacotes em assets/__node_modules/.pnpm/...; com o
+      // padrão ("ignore") elas caíam no index.html. A pasta é só o build, sem segredo nenhum.
+      dotfiles: "allow",
     });
     http.get("/app", (_req, rep) => rep.redirect("/app/"));
   }
