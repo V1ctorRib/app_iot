@@ -102,7 +102,7 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
    * "cancelamento" seguido de "ocioso", ou um "ocioso" seguido de um chamado novo, sao sempre
    * processados na ordem em que a botoeira publicou.
    */
-  async tratar(topico: string, texto: string, _retido: boolean): Promise<void> {
+  async tratar(topico: string, texto: string, retido: boolean): Promise<void> {
     const t = interpretarTopico(this.cfg.MQTT_RAIZ, topico);
     if (t.tipo === "ignorar") return;
 
@@ -132,11 +132,11 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
     await this.filaPorSala.executar(sala, async () => {
       if (t.tipo === "status") {
         if (valor === "online" || valor === "offline")
-          await this.botoeiras.atualizarStatus(sala, valor);
+          await this.botoeiras.atualizarStatus(sala, valor, retido);
         return;
       }
       if (!(ESTADOS as readonly string[]).includes(valor)) return;
-      await this.botoeiras.atualizarEstado(sala, valor);
+      await this.botoeiras.atualizarEstado(sala, valor, retido);
       // "ocioso" (retido ou nao): a botoeira nao acompanha mais nenhum chamado da sala, por
       // exemplo porque reiniciou. Os abertos ficam marcados e a gestao e avisada; nada e cancelado.
       if (valor === "ocioso") await this.chamados.desvincularDaSala(sala, "reinicio");

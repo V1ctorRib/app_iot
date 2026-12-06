@@ -62,7 +62,7 @@ describe("T32 avisos", () => {
   it("botoeira offline: o monitor abre o aviso da gestao e ele fecha sozinho quando ela volta", async () => {
     const ws = ouvirTempoReal(a, gestor.id, "gestor", [await idArea("gestao")]);
     const wsLider = ouvirTempoReal(a, liderLimpeza.id, "lider", [await idArea("limpeza")]);
-    await botoeiraOffline("sala-05");
+    await botoeiraOffline("sala-03");
     await aguardarPush();
 
     const [aviso] = await listar(gestor);
@@ -71,14 +71,14 @@ describe("T32 avisos", () => {
       severidade: "critico",
       titulo: "Botoeira offline",
       areaIds: [],
-      sala: { codigo: "sala-05" },
+      sala: { codigo: "sala-03" },
       ocorrencias: 1,
       resolvidoEm: null,
     });
     expect(await listar(liderLimpeza)).toEqual([]); // sem area: so quem ve todas
     expect(a.push.destinatarios).toEqual([admin.tokenPush, gestor.tokenPush].sort());
 
-    await a.app.botoeiras.atualizarStatus("sala-05", "online");
+    await a.app.botoeiras.atualizarStatus("sala-03", "online");
     expect(await listar(gestor)).toEqual([]);
     const [hoje] = await listar(gestor, "resolvidos_hoje");
     expect(hoje).toMatchObject({
@@ -213,7 +213,7 @@ describe("T32 avisos", () => {
         },
       },
     });
-    await botoeiraOffline("sala-05");
+    await botoeiraOffline("sala-03");
     await aguardarPush();
     expect(await listar(gestor)).toHaveLength(1);
     expect(a.push.enviados).toEqual([]);

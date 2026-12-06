@@ -195,7 +195,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasAprovacoes(http, d.db, hub, push, auditoria, avisos);
   rotasAreas(http, d.db, auditoria, avisos);
   rotasAvisos(http, avisos, fuso);
-  rotasSalas(http, d.db, botoeiras, auditoria);
+  rotasSalas(http, d.db, botoeiras, auditoria, avisos);
   rotasAuditoria(http, auditoria);
   rotasSessoes(http, d.db, auth, auditoria);
   rotasConfiguracoes(http, d.db, config, auditoria);
@@ -238,10 +238,11 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     nome: "monitor.botoeiras",
     intervaloMs: 60_000,
     executar: async (agora) => {
-      const avisos = await config.obter("avisos");
+      const minutos = await config.obter("avisos");
       return {
-        offline: await botoeiras.avisarOfflineProlongado(avisos.botoeiraOfflineMin, agora),
-        semChamado: await botoeiras.avisarAguardandoSemChamado(avisos.salaSemChamadoMin, agora),
+        offline: await botoeiras.avisarOfflineProlongado(minutos.botoeiraOfflineMin, agora),
+        semChamado: await botoeiras.avisarAguardandoSemChamado(minutos.salaSemChamadoMin, agora),
+        salasNovas: await botoeiras.avisarSalasNovas(),
       };
     },
   });

@@ -88,12 +88,14 @@ describe("T39 agendador", () => {
     ).toEqual({
       offline: 0,
       semChamado: 0,
+      salasNovas: 0,
     });
     expect(
       (await a.app.agendador.executar("monitor.botoeiras", a.relogio.avancar(2))).resultado,
     ).toEqual({
       offline: 1,
       semChamado: 0,
+      salasNovas: 0,
     });
   });
 });
