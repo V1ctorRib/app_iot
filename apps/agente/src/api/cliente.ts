@@ -2,6 +2,7 @@
 // @botoeira/cliente-api; aqui só entram o armazenamento seguro e o endereço do servidor.
 // O app NUNCA fala MQTT: tudo passa pela API (regra 2 do projeto).
 import { ClienteApi } from "@botoeira/cliente-api";
+import { Linking } from "react-native";
 import { armazenamento } from "../sessao/armazenamento";
 
 export { ErroRequisicao, mensagemDeErro, type Sessao } from "@botoeira/cliente-api";
@@ -22,3 +23,6 @@ export const api = new ClienteApi({
   prefixo: "botoeira",
   servidorPadrao: SERVIDOR_PADRAO,
 });
+
+/** O console web (operação, avisos, análise e administração) no mesmo servidor. */
+export const abrirConsole = () => void Linking.openURL(`${api.urlServidor}/console`);

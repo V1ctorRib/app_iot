@@ -1,15 +1,18 @@
-// Ajustes locais do aparelho: som e vibracao dos avisos de chamado normal.
+// Ajustes locais do aparelho: som e vibracao dos avisos de chamado normal e a aparencia.
 // (O alerta de emergencia SEMPRE toca e vibra - RF07.)
 import { useEffect, useState } from "react";
 import { armazenamento } from "./armazenamento";
 
+export type Aparencia = "claro" | "escuro" | "sistema";
+
 export interface Preferencias {
   som: boolean;
   vibracao: boolean;
+  aparencia: Aparencia;
 }
 
 const CHAVE = "botoeira.preferencias";
-let atual: Preferencias = { som: true, vibracao: true };
+let atual: Preferencias = { som: true, vibracao: true, aparencia: "sistema" };
 const ouvintes = new Set<(p: Preferencias) => void>();
 
 armazenamento

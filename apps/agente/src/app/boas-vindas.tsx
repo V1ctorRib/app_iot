@@ -1,26 +1,29 @@
-// Questionario do primeiro acesso: nome e area em que a pessoa trabalha no Hub.
-// A partir dai ela so recebe os chamados dessa area. Depois, so o administrador muda a area.
+// Primeiro acesso: o nome e a área em que a pessoa trabalha. Com a aprovação ligada, a área fica
+// pedida até um líder da área ou o administrador aprovar; enquanto isso a tela espera aqui e se
+// atualiza sozinha (/auth/eu a cada 15 s). O servidor não mostra chamado nenhum antes disso.
 import { useQuery } from "@tanstack/react-query";
+import { endpoints } from "@botoeira/contrato";
 import { Redirect } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, mensagemDeErro } from "../api/cliente";
-import { Botao, Campo, Icone, Medalhao, Mensagem, estilos } from "../componentes/ui";
+import { etapaBoasVindas } from "../logica/chamados";
 import { useSessao } from "../sessao/SessaoContext";
-import { cores, espaco, fonte, raio, sombra, sombraForte, visualArea } from "../tema";
-import { endpoints } from "@botoeira/contrato";
+import { Banner, Botao, Campo, Card, Carregando, Pagina, Painel, T, Tile } from "../ui/componentes";
+import { useTema } from "../ui/tema";
 
 const DESCRICAO: Record<string, string> = {
   seguranca: "Apoio, ar-condicionado e emergências",
-  manutencao: "Iluminação, projetor, tomadas, portas",
+  manutencao: "Iluminação, projetor, tomadas e portas",
   limpeza: "Limpeza das salas",
   ti: "Internet e equipamentos de TI",
-  gestao: "Acompanha emergências e a operação",
+  gestao: "Acompanha as emergências e a operação",
 };
 
-export default function BoasVindas() {
-  const { usuario, precisaQuestionario, concluirPrimeiroAcesso, sair } = useSessao();
+function Questionario() {
+  const { usuario, concluirPrimeiroAcesso } = useSessao();
+  const { c } = useTema();
   const [nome, setNome] = useState(usuario?.nome ?? "");
   const [areaId, setAreaId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -28,12 +31,7 @@ export default function BoasVindas() {
   const areas = useQuery({
     queryKey: ["areas"],
     queryFn: () => api.chamar(endpoints.listarAreas),
-    enabled: !!usuario,
   });
-
-  if (!usuario) return <Redirect href="/login" />;
-  if (!precisaQuestionario) return <Redirect href="/fila" />;
-
   const opcoes = (areas.data ?? []).filter((a) => a.codigo !== "triagem");
 
   async function concluir() {
@@ -51,136 +49,146 @@ export default function BoasVindas() {
   }
 
   return (
-    <SafeAreaView style={estilos.tela}>
-      <ScrollView contentContainerStyle={s.conteudo} keyboardShouldPersistTaps="handled">
-        <View style={[s.cartao, sombraForte]}>
-          <View style={s.topo}>
-            <Medalhao
-              icone="hand-left"
-              cor={cores.primaria}
-              fundo={cores.primariaClara}
-              tamanho={56}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={s.titulo} accessibilityRole="header">
-                Boas-vindas!
-              </Text>
-              <Text style={estilos.textoSuave}>
-                Responda 2 perguntas para começar a receber os chamados.
-              </Text>
-            </View>
-          </View>
-
-          <Text style={s.pergunta}>1. Qual é o seu nome?</Text>
-          <Campo
-            rotulo="Nome completo"
-            icone="person-outline"
-            value={nome}
-            onChangeText={setNome}
-            autoCapitalize="words"
-            placeholder="Seu nome"
-          />
-
-          <Text style={s.pergunta}>2. Em qual área você trabalha no Hub?</Text>
-          <Text style={[estilos.textoSuave, { marginBottom: espaco.m }]}>
-            Você vai receber só os chamados dessa área.
-          </Text>
-          <View style={s.grade}>
-            {opcoes.map((a) => {
-              const v = visualArea(a.codigo);
-              const marcada = areaId === a.id;
-              return (
-                <Pressable
-                  key={a.id}
-                  onPress={() => setAreaId(a.id)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: marcada }}
-                  accessibilityLabel={`${a.nome}. ${DESCRICAO[a.codigo] ?? ""}`}
-                  style={({ pressed }) => [
-                    s.opcao,
-                    sombra,
-                    marcada && { borderColor: v.cor, backgroundColor: v.fundo },
-                    pressed && { opacity: 0.9 },
-                  ]}
-                >
-                  <Medalhao
-                    icone={v.icone}
-                    cor={marcada ? "#FFF" : v.cor}
-                    fundo={marcada ? v.cor : v.fundo}
-                    tamanho={44}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[s.opcaoNome, marcada && { color: v.cor }]}>{a.nome}</Text>
-                    {DESCRICAO[a.codigo] && (
-                      <Text style={estilos.textoSuave}>{DESCRICAO[a.codigo]}</Text>
-                    )}
-                  </View>
-                  <Icone
-                    nome={marcada ? "checkmark-circle" : "ellipse-outline"}
-                    tamanho={24}
-                    cor={marcada ? v.cor : "#CBD5E1"}
-                  />
-                </Pressable>
-              );
-            })}
-          </View>
-          {areas.isError && <Mensagem texto={mensagemDeErro(areas.error)} />}
-
-          <Mensagem texto={erro} />
-          <Botao
-            titulo="Começar"
-            icone="arrow-forward"
-            grande
-            onPress={concluir}
-            carregando={enviando}
-            estilo={{ marginTop: espaco.l }}
-          />
-          <Text style={[estilos.textoSuave, { textAlign: "center", marginTop: espaco.s }]}>
-            Escolheu errado depois? Peça ao administrador para corrigir.
-          </Text>
-          <Botao
-            titulo="Sair"
-            variante="fantasma"
-            icone="log-out-outline"
-            onPress={() => {
-              void sair();
-            }}
-          />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <>
+      <Campo
+        rotulo="Seu nome"
+        value={nome}
+        onChangeText={setNome}
+        autoCapitalize="words"
+        placeholder="Nome e sobrenome"
+      />
+      <View style={{ gap: 4 }}>
+        <T v="titleSm">Em qual área você trabalha no Hub?</T>
+        <T v="bodySm" cor="inkMuted">
+          Você vai receber só os chamados dessa área.
+        </T>
+      </View>
+      <Painel>
+        {opcoes.map((a) => {
+          const marcada = areaId === a.id;
+          return (
+            <Pressable
+              key={a.id}
+              onPress={() => setAreaId(a.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: marcada }}
+              accessibilityLabel={`${a.nome}. ${DESCRICAO[a.codigo] ?? ""}`}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                padding: 14,
+                borderRadius: 14,
+                borderWidth: marcada ? 2 : 1,
+                borderColor: marcada ? c.ink : c.line,
+                backgroundColor: c.surface,
+                opacity: pressed ? 0.85 : 1,
+              })}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <T v="titleSm">{a.nome}</T>
+                {DESCRICAO[a.codigo] && (
+                  <T v="bodySm" cor="inkMuted">
+                    {DESCRICAO[a.codigo]}
+                  </T>
+                )}
+              </View>
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  borderWidth: marcada ? 7 : 1.5,
+                  borderColor: marcada ? c.ink : c.lineStrong,
+                }}
+              />
+            </Pressable>
+          );
+        })}
+      </Painel>
+      <Banner tipo="erro" texto={areas.isError ? mensagemDeErro(areas.error) : erro} />
+      <Botao
+        titulo="Enviar"
+        variante="primario"
+        grande
+        carregando={enviando}
+        aoTocar={() => void concluir()}
+      />
+      <T v="caption" cor="inkMuted" style={{ textAlign: "center" }}>
+        Escolheu errado? Depois, só o administrador muda a sua área.
+      </T>
+    </>
   );
 }
 
-const s = StyleSheet.create({
-  conteudo: { flexGrow: 1, padding: espaco.l, alignItems: "center", justifyContent: "center" },
-  cartao: {
-    width: "100%",
-    maxWidth: 560,
-    backgroundColor: cores.cartao,
-    borderRadius: 24,
-    padding: espaco.xl,
-    gap: espaco.xs,
-  },
-  topo: { flexDirection: "row", alignItems: "center", gap: espaco.l, marginBottom: espaco.l },
-  titulo: { fontSize: fonte.titulo, fontWeight: "800", color: cores.texto },
-  pergunta: {
-    fontSize: fonte.media,
-    fontWeight: "800",
-    color: cores.texto,
-    marginTop: espaco.m,
-    marginBottom: espaco.s,
-  },
-  grade: { gap: espaco.s },
-  opcao: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: espaco.m,
-    padding: espaco.m,
-    borderRadius: raio,
-    borderWidth: 2,
-    borderColor: "#EEF2F7",
-    backgroundColor: cores.cartao,
-  },
-  opcaoNome: { fontSize: fonte.media, fontWeight: "700", color: cores.texto },
-});
+function Aguardando() {
+  const { eu, recarregarEu } = useSessao();
+  const [vendo, setVendo] = useState(false);
+  return (
+    <Card estilo={{ gap: 14 }}>
+      <Tile icone="relogio" grande cor="laranja" />
+      <T v="title">Aguardando aprovação</T>
+      <T v="body" cor="inkMuted">
+        Você pediu para entrar na área {eu?.areaSolicitada?.nome ?? "escolhida"}. Um líder da área
+        ou o administrador precisa aprovar. Esta tela muda sozinha quando isso acontecer.
+      </T>
+      <Botao
+        titulo="Ver de novo agora"
+        carregando={vendo}
+        aoTocar={async () => {
+          setVendo(true);
+          await recarregarEu();
+          setVendo(false);
+        }}
+      />
+    </Card>
+  );
+}
+
+export default function BoasVindas() {
+  const { usuario, eu, carregando, sair } = useSessao();
+  const topo = useSafeAreaInsets().top;
+  if (carregando) return <Carregando />;
+  if (!usuario) return <Redirect href="/login" />;
+  if (!eu) return <Redirect href="/fila" />;
+  const etapa = etapaBoasVindas(eu);
+  if (etapa === "pronto") return <Redirect href="/fila" />;
+
+  return (
+    <Pagina
+      cabecalho={
+        <View style={{ paddingTop: 20 + topo, paddingHorizontal: 16, gap: 4 }}>
+          <T v="titleLg" accessibilityRole="header">
+            {etapa === "questionario" ? "Boas-vindas!" : `Olá, ${eu.nome.split(" ")[0]}`}
+          </T>
+          {etapa === "questionario" && (
+            <T v="bodySm" cor="inkMuted">
+              Duas perguntas para começar a receber os chamados.
+            </T>
+          )}
+        </View>
+      }
+    >
+      {etapa === "questionario" && <Questionario />}
+      {etapa === "aguardando" && <Aguardando />}
+      {etapa === "recusado" && (
+        <Banner
+          tipo="erro"
+          titulo="Cadastro recusado"
+          texto="O seu pedido de acesso não foi aprovado. Se for um engano, fale com o administrador do Hub."
+        />
+      )}
+      {etapa === "sem_acesso" && (
+        <Banner
+          titulo="Este usuário não atende chamados"
+          texto={
+            eu.perfil === "painel"
+              ? "Este é o usuário do painel de parede: ele abre na TV, em /console/painel."
+              : "Use o console no computador."
+          }
+        />
+      )}
+      <Botao titulo="Sair" variante="fantasma" icone="sair" aoTocar={() => void sair()} />
+    </Pagina>
+  );
+}

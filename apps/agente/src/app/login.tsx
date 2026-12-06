@@ -1,49 +1,61 @@
+// Entrada (ag-login): e-mail e senha, criar conta e o endereço do servidor (no APK de teste, o IP
+// do notebook). Quem criou a conta agora escolhe a área e espera a aprovação nas boas-vindas.
 import { Redirect } from "expo-router";
-import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, mensagemDeErro } from "../api/cliente";
-import { Botao, Campo, Icone, Mensagem, estilos } from "../componentes/ui";
+import { destinoInicial } from "../logica/chamados";
 import { useSessao } from "../sessao/SessaoContext";
-import { cores, espaco, fonte, sombraForte, useLayout, type NomeIcone } from "../tema";
+import { Banner, Botao, Campo, Caixa, Icone, LARGURA, T } from "../ui/componentes";
+import { useTema } from "../ui/tema";
 
-const RECURSOS: { icone: NomeIcone; texto: string }[] = [
-  { icone: "flash", texto: "Chamados das salas em tempo real" },
-  { icone: "shield-checkmark", texto: "Cada equipe vê só a sua área" },
-  { icone: "warning", texto: "Alerta de emergência em tela cheia" },
-  { icone: "stats-chart", texto: "Histórico e tempos de atendimento" },
-];
+type Ajuda = "senha" | "convite" | null;
+
+const AJUDA: Record<"senha" | "convite", string> = {
+  senha:
+    "Peça ao administrador ou ao líder da sua área um link para criar uma senha nova. O link vale uma vez.",
+  convite:
+    "Abra o link do convite que você recebeu e crie a sua senha. Depois volte aqui e entre com o seu e-mail.",
+};
+
+function Link({ texto, aoTocar }: { texto: string; aoTocar: () => void }) {
+  return (
+    <Pressable onPress={aoTocar} accessibilityRole="button" hitSlop={10}>
+      <T v="bodySm" style={{ textDecorationLine: "underline" }}>
+        {texto}
+      </T>
+    </Pressable>
+  );
+}
 
 export default function Login() {
-  const { usuario, precisaQuestionario, entrar, cadastrar } = useSessao();
-  const [modo, setModo] = useState<"entrar" | "criar">("entrar");
+  const { usuario, eu, carregando, entrar, cadastrar } = useSessao();
+  const { c } = useTema();
+  const topo = useSafeAreaInsets().top;
+  const [criando, setCriando] = useState(false);
   const [nome, setNome] = useState("");
-  const [confirmar, setConfirmar] = useState("");
-  const { largo } = useLayout();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [confirmar, setConfirmar] = useState("");
   const [servidor, setServidor] = useState(api.urlServidor);
   const [mostrarServidor, setMostrarServidor] = useState(false);
+  const [ajuda, setAjuda] = useState<Ajuda>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  useEffect(() => {
-    setServidor(api.urlServidor);
-  }, []);
+  if (usuario && !carregando) return <Redirect href={eu ? destinoInicial(eu) : "/fila"} />;
 
-  if (usuario) return <Redirect href={precisaQuestionario ? "/boas-vindas" : "/fila"} />;
-  const criando = modo === "criar";
-
-  async function aoEntrar() {
+  async function enviar() {
     setErro(null);
     if (criando && nome.trim().length < 2) return setErro("Informe seu nome.");
-    if (!email.trim() || !senha) return setErro("Informe e-mail e senha.");
+    if (!email.trim() || !senha) return setErro("Informe o e-mail e a senha.");
     if (criando && senha.length < 8) return setErro("A senha precisa ter pelo menos 8 caracteres.");
     if (criando && senha !== confirmar) return setErro("As senhas não conferem.");
     setEnviando(true);
     try {
-      if (criando) await cadastrar(nome, email, senha, servidor);
-      else await entrar(email, senha, servidor);
+      if (criando) await cadastrar(nome.trim(), email.trim(), senha, servidor.trim());
+      else await entrar(email.trim(), senha, servidor.trim());
     } catch (e) {
       setErro(mensagemDeErro(e));
     } finally {
@@ -51,208 +63,158 @@ export default function Login() {
     }
   }
 
-  const marca = (
-    <View style={[s.marca, largo && s.marcaLarga]}>
-      <View style={s.logo}>
-        <Icone nome="notifications" tamanho={largo ? 34 : 28} cor={cores.primaria} />
-      </View>
-      <Text style={[s.tituloMarca, largo && { fontSize: 40 }]} accessibilityRole="header">
-        Botoeira Inteligente
-      </Text>
-      <Text style={s.subtituloMarca}>Hub Goiás • Central de chamados das salas</Text>
-      {largo && (
-        <View style={{ gap: espaco.l, marginTop: espaco.xxl }}>
-          {RECURSOS.map((r) => (
-            <View key={r.texto} style={s.recurso}>
-              <View style={s.recursoIcone}>
-                <Icone nome={r.icone} cor="#FFF" tamanho={20} />
-              </View>
-              <Text style={s.recursoTexto}>{r.texto}</Text>
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: c.canvas }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        <View
+          style={{
+            paddingTop: 64 + topo,
+            paddingHorizontal: 24,
+            paddingBottom: 40,
+            backgroundImage: `linear-gradient(180deg, ${c.sky} 0%, ${c.blush} 58%, ${c.canvas} 100%)`,
+          }}
+        >
+          <View style={[LARGURA, { gap: 16, maxWidth: 440 }]}>
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 10,
+                backgroundColor: c.ink,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <T v="title" peso={700} cor="onInk">
+                B
+              </T>
             </View>
-          ))}
+            <T v="headline" accessibilityRole="header">
+              Botoeira{" "}
+              <T v="headline" cor="inkMutedSky">
+                Hub Goiás
+              </T>
+            </T>
+            <T v="body" cor="inkMutedSky">
+              Os chamados das salas, no seu bolso.
+            </T>
+          </View>
         </View>
-      )}
-    </View>
-  );
 
-  const formulario = (
-    <View style={[s.form, sombraForte]}>
-      <View style={{ gap: 4, marginBottom: espaco.l }}>
-        <Text style={s.tituloForm}>{criando ? "Criar conta" : "Entrar"}</Text>
-        <Text style={estilos.textoSuave}>
-          {criando ? "Depois você escolhe a área em que trabalha." : "Use seu e-mail e sua senha."}
-        </Text>
-      </View>
-      {criando && (
-        <Campo
-          rotulo="Nome completo"
-          icone="person-outline"
-          value={nome}
-          onChangeText={setNome}
-          autoCapitalize="words"
-          placeholder="Seu nome"
-        />
-      )}
-      <Campo
-        rotulo="E-mail"
-        icone="mail-outline"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        autoComplete="email"
-        textContentType="emailAddress"
-        placeholder="voce@hubgoias.com.br"
-      />
-      <Campo
-        rotulo="Senha"
-        icone="lock-closed-outline"
-        value={senha}
-        onChangeText={setSenha}
-        secureTextEntry
-        autoComplete="password"
-        textContentType={criando ? "newPassword" : "password"}
-        placeholder={criando ? "Mínimo 8 caracteres" : "Sua senha"}
-        onSubmitEditing={criando ? undefined : aoEntrar}
-        returnKeyType={criando ? "next" : "go"}
-      />
-      {criando && (
-        <Campo
-          rotulo="Confirmar senha"
-          icone="lock-closed-outline"
-          value={confirmar}
-          onChangeText={setConfirmar}
-          secureTextEntry
-          placeholder="Repita a senha"
-          onSubmitEditing={aoEntrar}
-          returnKeyType="go"
-        />
-      )}
-      <Mensagem texto={erro} />
-      <Botao
-        titulo={criando ? "Criar conta" : "Entrar"}
-        icone={criando ? "person-add-outline" : "log-in-outline"}
-        onPress={aoEntrar}
-        carregando={enviando}
-        grande
-        estilo={{ marginTop: espaco.s }}
-      />
-      <Botao
-        titulo={criando ? "Já tenho conta: entrar" : "Não tem conta? Criar conta"}
-        variante="secundaria"
-        icone={criando ? "log-in-outline" : "person-add-outline"}
-        onPress={() => {
-          setModo(criando ? "entrar" : "criar");
-          setErro(null);
-        }}
-        estilo={{ marginTop: espaco.s }}
-      />
-
-      <Botao
-        titulo={mostrarServidor ? "Ocultar servidor" : "Configurar servidor"}
-        icone="server-outline"
-        variante="fantasma"
-        onPress={() => setMostrarServidor((v) => !v)}
-        estilo={{ marginTop: espaco.s }}
-      />
-      {mostrarServidor && (
-        <View>
+        <View style={[LARGURA, { maxWidth: 440, paddingHorizontal: 24, paddingTop: 8, gap: 16 }]}>
+          {criando && (
+            <Campo
+              rotulo="Nome completo"
+              value={nome}
+              onChangeText={setNome}
+              autoCapitalize="words"
+              autoComplete="name"
+              placeholder="Seu nome"
+            />
+          )}
           <Campo
-            rotulo="Endereço do servidor"
-            icone="globe-outline"
-            value={servidor}
-            onChangeText={setServidor}
+            rotulo="E-mail"
+            value={email}
+            onChangeText={setEmail}
             autoCapitalize="none"
             autoCorrect={false}
-            keyboardType="url"
-            placeholder="http://192.168.0.10:3000"
+            keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
+            placeholder="voce@hubgoias.com.br"
           />
-          <Text style={estilos.textoSuave}>
-            No celular, use o IP do notebook na mesma rede Wi-Fi (comando "ipconfig" no Windows).
-          </Text>
+          <Campo
+            rotulo="Senha"
+            value={senha}
+            onChangeText={setSenha}
+            secureTextEntry
+            autoComplete={criando ? "new-password" : "current-password"}
+            textContentType={criando ? "newPassword" : "password"}
+            placeholder={criando ? "Pelo menos 8 caracteres" : "Sua senha"}
+            onSubmitEditing={criando ? undefined : () => void enviar()}
+            returnKeyType={criando ? "next" : "go"}
+          />
+          {criando && (
+            <Campo
+              rotulo="Confirmar a senha"
+              value={confirmar}
+              onChangeText={setConfirmar}
+              secureTextEntry
+              placeholder="Repita a senha"
+              onSubmitEditing={() => void enviar()}
+              returnKeyType="go"
+            />
+          )}
+          <Banner tipo="erro" texto={erro} />
+          <Botao
+            titulo={criando ? "Criar conta" : "Entrar"}
+            variante="primario"
+            grande
+            carregando={enviando}
+            aoTocar={() => void enviar()}
+          />
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            {criando ? (
+              <Link texto="Já tenho conta" aoTocar={() => setCriando(false)} />
+            ) : (
+              <>
+                <Link texto="Esqueci a senha" aoTocar={() => setAjuda("senha")} />
+                <Link texto="Tenho um convite" aoTocar={() => setAjuda("convite")} />
+              </>
+            )}
+          </View>
+          {ajuda && <Banner texto={AJUDA[ajuda]} />}
+          {!criando && (
+            <Botao
+              titulo="Criar uma conta"
+              variante="fantasma"
+              aoTocar={() => {
+                setCriando(true);
+                setErro(null);
+                setAjuda(null);
+              }}
+            />
+          )}
+
+          <Pressable
+            onPress={() => setMostrarServidor((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: mostrarServidor }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "center" }}
+            hitSlop={8}
+          >
+            <T v="caption" cor="inkMuted">
+              Servidor: {servidor}
+            </T>
+            <Icone nome="chevron" tamanho={14} cor={c.inkMuted} />
+          </Pressable>
+          {mostrarServidor && (
+            <Campo
+              rotulo="Endereço do servidor"
+              legenda
+              value={servidor}
+              onChangeText={setServidor}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              placeholder="http://192.168.0.10:3000"
+            />
+          )}
         </View>
-      )}
-    </View>
-  );
 
-  if (largo)
-    return (
-      <View style={s.divisao}>
-        <View style={s.painelMarca}>{marca}</View>
-        <ScrollView
-          style={{ flex: 1, backgroundColor: cores.fundo }}
-          contentContainerStyle={s.ladoForm}
-          keyboardShouldPersistTaps="handled"
-        >
-          {formulario}
-        </ScrollView>
-      </View>
-    );
-
-  return (
-    <View style={[estilos.tela, { backgroundColor: cores.primaria }]}>
-      <SafeAreaView edges={["top"]}>{marca}</SafeAreaView>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          style={s.folha}
-          contentContainerStyle={{ padding: espaco.l, paddingBottom: 48 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {formulario}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+        <View style={[LARGURA, { maxWidth: 440, padding: 24, marginTop: "auto" }]}>
+          <Caixa estilo={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+            <Icone nome="info" tamanho={18} cor={c.inkMuted} />
+            <T v="bodySm" cor="inkMuted" style={{ flex: 1 }}>
+              Criou a conta agora? Você recebe chamados depois que o administrador aprovar a sua
+              área.
+            </T>
+          </Caixa>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
-
-const s = StyleSheet.create({
-  divisao: { flex: 1, flexDirection: "row" },
-  painelMarca: {
-    flex: 1,
-    backgroundColor: cores.primaria,
-    justifyContent: "center",
-    padding: 64,
-    backgroundImage: "linear-gradient(145deg, #0E7490 0%, #155E75 55%, #0F3D4C 100%)",
-  } as never,
-  ladoForm: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: espaco.xxl },
-  marca: { alignItems: "center", paddingTop: espaco.xl, paddingBottom: espaco.xxl, gap: 6 },
-  marcaLarga: { alignItems: "flex-start", paddingTop: 0, paddingBottom: 0 },
-  logo: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: "#FFF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: espaco.s,
-  },
-  tituloMarca: { fontSize: 28, fontWeight: "800", color: "#FFF", letterSpacing: -0.5 },
-  subtituloMarca: { fontSize: fonte.normal, color: "#CFFAFE" },
-  recurso: { flexDirection: "row", alignItems: "center", gap: espaco.m },
-  recursoIcone: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  recursoTexto: { color: "#FFF", fontSize: fonte.media, fontWeight: "600" },
-  folha: {
-    flex: 1,
-    backgroundColor: cores.fundo,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-  },
-  form: {
-    width: "100%",
-    maxWidth: 440,
-    backgroundColor: cores.cartao,
-    borderRadius: 24,
-    padding: espaco.xl,
-  },
-  tituloForm: { fontSize: fonte.titulo, fontWeight: "800", color: cores.texto },
-});

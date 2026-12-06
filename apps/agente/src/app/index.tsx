@@ -1,22 +1,12 @@
 import { Redirect } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
+import { destinoInicial } from "../logica/chamados";
 import { useSessao } from "../sessao/SessaoContext";
-import { cores } from "../tema";
+import { Carregando } from "../ui/componentes";
 
 export default function Inicio() {
-  const { carregando, usuario, precisaQuestionario } = useSessao();
-  if (carregando)
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: cores.fundo,
-        }}
-      >
-        <ActivityIndicator size="large" color={cores.primaria} />
-      </View>
-    );
-  return <Redirect href={!usuario ? "/login" : precisaQuestionario ? "/boas-vindas" : "/fila"} />;
+  const { carregando, usuario, eu } = useSessao();
+  if (carregando) return <Carregando />;
+  // com sessão mas sem /auth/eu (servidor fora do ar), a fila mostra o erro e tenta de novo
+  if (usuario && !eu) return <Redirect href="/fila" />;
+  return <Redirect href={destinoInicial(eu)} />;
 }

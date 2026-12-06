@@ -1,75 +1,249 @@
-// Detalhe do chamado: dados, linha do tempo, reenvios, quem assumiu e as acoes (secao 7).
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+// Detalhe do chamado (ag-detalhe): quanto esperou contra a meta, o que a sala já pediu, concluir
+// com atalhos e observação, transferir com motivo e a linha do tempo.
+import type { ChamadoDetalheDto, StatusChamado } from "@botoeira/contrato";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState, type ReactNode } from "react";
+import { Modal, Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErroRequisicao, mensagemDeErro } from "../../../api/cliente";
-import { useAcaoChamado, useAreas, useChamado, type ResultadoAcao } from "../../../api/consultas";
+import { useAcaoChamado, useAreas, useChamado } from "../../../api/consultas";
 import {
-  decorrido,
-  dataHora,
-  EVENTO,
-  hora,
-  MOTIVO_DESVINCULO,
-  SELO_DESVINCULADO,
-  STATUS,
-  useAgora,
-} from "../../../componentes/formatos";
-import {
-  Botao,
-  Cartao,
-  Icone,
-  Medalhao,
-  Mensagem,
-  Selo,
-  Vazio,
-  estilos,
-} from "../../../componentes/ui";
-import { useSessao, veTodasAsAreas } from "../../../sessao/SessaoContext";
-import {
-  cores,
-  espaco,
-  fonte,
+  ATALHOS_CONCLUIR,
+  contarPedidos,
+  corpoConcluir,
+  duracao,
   iconePedido,
-  useLayout,
-  visualArea,
-  type NomeIcone,
-} from "../../../tema";
+  localDaSala,
+  META_PADRAO_SEG,
+  pedidosHojeNaSala,
+  segundosEntre,
+  situacaoMeta,
+} from "../../../logica/chamados";
+import { hora, useAgora } from "../../../logica/relogio";
+import { useSessao } from "../../../sessao/SessaoContext";
+import {
+  Banner,
+  Botao,
+  Caixa,
+  Campo,
+  Card,
+  Carregando,
+  Chip,
+  Icone,
+  LARGURA,
+  Pagina,
+  Painel,
+  Ponto,
+  T,
+  Tile,
+  Topo,
+  Vazio,
+  type Cor,
+} from "../../../ui/componentes";
+import { useTema } from "../../../ui/tema";
+
+const EVENTO: Record<string, { rotulo: string; cor: Cor }> = {
+  criado: { rotulo: "Enviado pela sala", cor: "azul" },
+  reenviado: { rotulo: "Reenviado pela botoeira", cor: "azul" },
+  sem_rota: { rotulo: "Sem rota: foi para a Triagem", cor: "laranja" },
+  a_caminho: { rotulo: "A caminho", cor: "laranja" },
+  concluido: { rotulo: "Atendido", cor: "verde" },
+  cancelado: { rotulo: "Cancelado pela sala", cor: "cinza" },
+  transferido: { rotulo: "Transferido", cor: "roxo" },
+  encerrado_na_botoeira: { rotulo: "Encerrado na botoeira", cor: "cinza" },
+  resposta_nao_enviada: { rotulo: "A botoeira não foi avisada", cor: "vermelho" },
+  reenvio_ignorado: { rotulo: "Reenvio ignorado", cor: "cinza" },
+  botoeira_desvinculada: { rotulo: "A botoeira deixou de acompanhar", cor: "laranja" },
+  botoeira_revinculada: { rotulo: "A botoeira voltou a acompanhar", cor: "verde" },
+  escalonado: { rotulo: "Passou da meta: a liderança foi avisada", cor: "laranja" },
+};
+
+const MOTIVO_DESVINCULO: Record<string, string> = {
+  reinicio: "a botoeira voltou à tela inicial",
+  pedido_novo: "a sala fez outro pedido",
+};
+
+const STATUS: Record<StatusChamado, { rotulo: string; cor: Cor }> = {
+  aguardando: { rotulo: "Aguardando", cor: "azul" },
+  a_caminho: { rotulo: "A caminho", cor: "laranja" },
+  atendido: { rotulo: "Atendido", cor: "verde" },
+  cancelado: { rotulo: "Cancelado", cor: "cinza" },
+};
+
+function Numero({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <Card estilo={{ flex: 1, padding: 10, gap: 6 }}>
+      <T v="caption" cor="inkMuted">
+        {rotulo}
+      </T>
+      <Caixa estilo={{ padding: 8, flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {children}
+      </Caixa>
+    </Card>
+  );
+}
+
+function textoEvento(e: ChamadoDetalheDto["eventos"][number]) {
+  const base = EVENTO[e.tipo]?.rotulo ?? e.tipo;
+  if (e.tipo === "reenviado" && e.detalhe?.tentativa)
+    return `${base} (${String(e.detalhe.tentativa)}º envio)`;
+  if (e.tipo === "transferido" && e.area)
+    return `${base} para ${e.area.nome}${typeof e.detalhe?.motivo === "string" ? `: ${e.detalhe.motivo}` : ""}`;
+  if (e.tipo === "a_caminho" && e.usuario) return `${e.usuario.nome} a caminho`;
+  if (e.tipo === "concluido" && e.usuario) return `Atendido por ${e.usuario.nome}`;
+  if (e.tipo === "botoeira_desvinculada" && typeof e.detalhe?.motivo === "string")
+    return `${base} (${MOTIVO_DESVINCULO[e.detalhe.motivo] ?? e.detalhe.motivo})`;
+  return e.usuario ? `${base} · ${e.usuario.nome}` : base;
+}
+
+function Transferir({
+  ch,
+  aberta,
+  aoFechar,
+  aoTransferir,
+}: {
+  ch: ChamadoDetalheDto;
+  aberta: boolean;
+  aoFechar: () => void;
+  aoTransferir: (area: { codigo: string; nome: string }, motivo: string) => Promise<void>;
+}) {
+  const { c } = useTema();
+  const baixo = useSafeAreaInsets().bottom;
+  const areas = useAreas();
+  const [area, setArea] = useState<{ codigo: string; nome: string } | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const opcoes = (areas.data ?? []).filter(
+    (a) => a.codigo !== "triagem" && !ch.areas.some((x) => x.id === a.id),
+  );
+  return (
+    <Modal visible={aberta} transparent animationType="slide" onRequestClose={aoFechar}>
+      <Pressable
+        style={{ flex: 1, backgroundColor: "rgba(15, 8, 22, 0.4)" }}
+        onPress={aoFechar}
+        accessibilityLabel="Fechar"
+      />
+      <View
+        style={{
+          backgroundColor: c.canvas,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          paddingBottom: 16 + baixo,
+        }}
+      >
+        <View style={[LARGURA, { padding: 16, gap: 12 }]}>
+          <Topo>
+            <T v="title" accessibilityRole="header">
+              Transferir para
+            </T>
+            <Botao titulo="Fechar" soIcone icone="fechar" variante="fantasma" aoTocar={aoFechar} />
+          </Topo>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {opcoes.map((a) => (
+              <Botao
+                key={a.id}
+                titulo={a.nome}
+                variante={area?.codigo === a.codigo ? "primario" : "padrao"}
+                selecionado={area?.codigo === a.codigo}
+                aoTocar={() => setArea(a)}
+              />
+            ))}
+          </View>
+          <Campo
+            rotulo="Motivo (opcional)"
+            legenda
+            value={motivo}
+            onChangeText={setMotivo}
+            maxLength={200}
+            placeholder="Por que vai para outra área?"
+          />
+          <Botao
+            titulo={area ? `Transferir para ${area.nome}` : "Escolha a área"}
+            variante="primario"
+            grande
+            desabilitado={!area}
+            carregando={enviando}
+            aoTocar={async () => {
+              if (!area) return;
+              setEnviando(true);
+              try {
+                await aoTransferir(area, motivo.trim());
+              } finally {
+                setEnviando(false);
+              }
+            }}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+}
 
 export default function DetalheChamado() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { usuario } = useSessao();
-  const { largo } = useLayout();
-  const { data: c, isLoading, error } = useChamado(id);
-  const { aCaminho, concluir, transferir } = useAcaoChamado();
-  const areas = useAreas();
+  const router = useRouter();
+  const { usuario, eu, pode } = useSessao();
+  const { c } = useTema();
+  const topo = useSafeAreaInsets().top;
   const agora = useAgora(5_000);
+  const { data: ch, isLoading, error } = useChamado(id);
+  const { aCaminho, concluir, transferir } = useAcaoChamado();
   const [msg, setMsg] = useState<{ texto: string; tipo: "erro" | "aviso" | "sucesso" } | null>(
     null,
   );
-  const [escolhendoArea, setEscolhendoArea] = useState(false);
+  const [atalhos, setAtalhos] = useState<string[]>([]);
+  const [observacao, setObservacao] = useState("");
+  const [linhaDoTempo, setLinhaDoTempo] = useState(false);
+  const [transferindo, setTransferindo] = useState(false);
 
-  if (isLoading) return <View style={estilos.tela} />;
-  if (error || !c) {
+  const voltar = () => (router.canGoBack() ? router.back() : router.replace("/fila"));
+  const cabecalho = (extra?: ReactNode) => (
+    <Topo estilo={{ paddingTop: 16 + topo, paddingHorizontal: 12, paddingBottom: 8 }}>
+      <Botao titulo="Voltar" rotulo="Voltar para a fila" soIcone icone="voltar" aoTocar={voltar} />
+      {extra}
+    </Topo>
+  );
+
+  if (isLoading) return <Carregando />;
+  if (error || !ch) {
     const naoExiste = error instanceof ErroRequisicao && error.status === 404;
     return (
-      <View style={estilos.tela}>
+      <Pagina cabecalho={cabecalho()}>
         <Vazio
-          icone="search"
-          texto={naoExiste ? "Chamado não encontrado" : mensagemDeErro(error)}
+          titulo={naoExiste ? "Chamado não encontrado" : "Não deu para abrir o chamado"}
+          texto={naoExiste ? "Ele pode ser de outra área." : mensagemDeErro(error)}
         />
-      </View>
+      </Pagina>
     );
   }
 
-  const emergencia = c.prioridade === "alta";
-  const st = STATUS[c.status];
-  const area = visualArea(c.areas[0]?.codigo);
-  const souQuemAssumiu = c.assumidoPor?.id === usuario?.id;
-  const podeConcluir = c.status === "a_caminho" && (souQuemAssumiu || veTodasAsAreas(usuario));
-  const desvinculado =
-    (c.status === "aguardando" || c.status === "a_caminho") && !!c.botoeiraDesvinculadaEm;
+  const aberto = ch.status === "aguardando" || ch.status === "a_caminho";
+  const souEu = ch.assumidoPor?.id === usuario?.id;
+  const atende = pode("chamados.atender");
+  const podeConcluir =
+    ch.status === "a_caminho" && atende && (souEu || pode("chamados.concluir_de_outros"));
+  const meta = ch.metaRespostaSeg ?? META_PADRAO_SEG;
+  const esperou = segundosEntre(ch.recebidoEm, ch.assumidoEm ?? ch.canceladoEm ?? agora);
+  const sit = situacaoMeta(esperou, meta);
+  const emergencia = ch.prioridade === "alta";
+  const pedidos = contarPedidos(ch.mesmaSala.ultimos);
+  const ultimaObs = ch.mesmaSala.ultimos.find((u) => u.observacao)?.observacao;
 
-  async function executar(fn: () => Promise<ResultadoAcao>, ok: string) {
+  let chip: { texto: string; cor: Cor };
+  if (ch.status === "a_caminho")
+    chip = {
+      texto: `${souEu ? "Você está" : `${ch.assumidoPor?.nome.split(" ")[0] ?? "Alguém"} está`} a caminho · ${duracao(segundosEntre(ch.assumidoEm ?? ch.recebidoEm, agora))}`,
+      cor: "laranja",
+    };
+  else if (ch.status === "aguardando")
+    chip = { texto: `Aguardando · ${duracao(esperou)}`, cor: emergencia ? "vermelho" : "azul" };
+  else
+    chip = {
+      texto: `${STATUS[ch.status].rotulo} às ${hora(ch.concluidoEm ?? ch.canceladoEm)}`,
+      cor: STATUS[ch.status].cor,
+    };
+
+  async function executar(fn: () => Promise<{ respostaEnviada: boolean }>, ok: string) {
     setMsg(null);
     try {
       const r = await fn();
@@ -82,279 +256,260 @@ export default function DetalheChamado() {
               tipo: "aviso",
             },
       );
+      return true;
     } catch (e) {
       setMsg({ texto: mensagemDeErro(e), tipo: "erro" });
+      return false;
     }
   }
 
-  async function transferirPara(codigo: string) {
-    setMsg(null);
-    try {
-      await transferir.mutateAsync({ id: c!.id, area: codigo });
-      setEscolhendoArea(false);
-      setMsg({ texto: "Chamado transferido.", tipo: "sucesso" });
-    } catch (e) {
-      setMsg({ texto: mensagemDeErro(e), tipo: "erro" });
-    }
-  }
-
-  const resumo = (
-    <Cartao estilo={[emergencia && s.cartaoEmergencia]}>
-      <View style={s.cabecalho}>
-        <Medalhao
-          icone={iconePedido(c.pedido)}
-          cor={emergencia ? "#FFF" : area.cor}
-          fundo={emergencia ? cores.emergencia : area.fundo}
-          tamanho={64}
-        />
-        <View style={{ flex: 1, gap: 2 }}>
-          {emergencia && <Text style={s.emergencia}>EMERGÊNCIA</Text>}
-          <Text style={s.sala}>{c.sala.nome}</Text>
-          <Text style={s.pedido}>{c.descricao}</Text>
-        </View>
-      </View>
-      <View style={estilos.linha}>
-        <Selo texto={st.rotulo} icone={st.icone} cor={st.cor} fundo={st.fundo} />
-        {c.areas.map((a) => {
-          const v = visualArea(a.codigo);
-          return <Selo key={a.id} texto={a.nome} icone={v.icone} cor={v.cor} fundo={v.fundo} />;
-        })}
-        {c.tentativas > 1 && (
-          <Selo
-            texto={`${c.tentativas} tentativas`}
-            icone="repeat"
-            cor={cores.aviso}
-            fundo={cores.avisoFundo}
-          />
-        )}
-        {desvinculado && <Selo {...SELO_DESVINCULADO} />}
-      </View>
-      {desvinculado && (
-        <Mensagem
-          tipo="aviso"
-          texto={
-            "A botoeira da sala não acompanha mais este chamado. Ele continua valendo: vá até a sala ou confirme com ela. " +
-            '"A caminho" e "Concluir" ficam registrados aqui, mas não aparecem na tela da botoeira.'
-          }
+  const rodape = aberto && atende && (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {ch.status === "aguardando" && (
+        <Botao
+          titulo="Transferir"
+          grande
+          estilo={{ flex: 1 }}
+          aoTocar={() => setTransferindo(true)}
         />
       )}
-      <View style={s.grade}>
-        <Info
-          icone="time-outline"
-          rotulo="Recebido"
-          valor={`${hora(c.recebidoEm)} • há ${decorrido(c.recebidoEm, agora)}`}
-        />
-        <Info
-          icone="person-outline"
-          rotulo="Quem assumiu"
-          valor={c.assumidoPor ? `${c.assumidoPor.nome} (${hora(c.assumidoEm)})` : "Ninguém ainda"}
-        />
-        <Info
-          icone="hardware-chip-outline"
-          rotulo="Hora na botoeira"
-          valor={c.horaBotoeira ?? "-"}
-        />
-        <Info icone="repeat-outline" rotulo="Envios da botoeira" valor={String(c.tentativas)} />
-        {c.concluidoEm && (
-          <Info
-            icone="checkmark-done-outline"
-            rotulo="Atendido"
-            valor={`${hora(c.concluidoEm)} • ${decorrido(c.recebidoEm, agora, c.concluidoEm)} no total`}
-          />
-        )}
-        {c.canceladoEm && (
-          <Info icone="close-circle-outline" rotulo="Cancelado" valor={hora(c.canceladoEm)} />
-        )}
-      </View>
-      <Text style={estilos.textoSuave}>
-        Código {c.pedido} • ID da botoeira {c.origemId}
-      </Text>
-    </Cartao>
-  );
-
-  const acoes = (
-    <View style={{ gap: espaco.m }}>
-      <Mensagem texto={msg?.texto} tipo={msg?.tipo} />
-      {c.status === "aguardando" && (
+      {ch.status === "aguardando" && (
         <Botao
           titulo="A caminho"
-          icone="walk"
+          variante={emergencia ? "emergencia" : "primario"}
           grande
-          onPress={() =>
-            executar(
-              () => aCaminho.mutateAsync(c.id),
+          estilo={{ flex: 2 }}
+          carregando={aCaminho.isPending}
+          aoTocar={() =>
+            void executar(
+              () => aCaminho.mutateAsync(ch.id),
               "Você assumiu o chamado. A botoeira foi avisada.",
             )
           }
-          carregando={aCaminho.isPending}
-          variante={emergencia ? "perigo" : "primaria"}
-        />
-      )}
-      {c.status === "a_caminho" && !podeConcluir && (
-        <Mensagem
-          tipo="info"
-          texto={`Em atendimento por ${c.assumidoPor?.nome ?? "outra pessoa"}`}
         />
       )}
       {podeConcluir && (
         <Botao
-          titulo="Concluir atendimento"
-          icone="checkmark-circle"
+          titulo="Concluir"
+          variante="primario"
           grande
-          variante="sucesso"
-          onPress={() =>
-            executar(
-              () => concluir.mutateAsync(c.id),
-              'Chamado concluído. A botoeira mostra "Atendido".',
-            )
-          }
+          estilo={{ flex: 1 }}
           carregando={concluir.isPending}
+          aoTocar={async () => {
+            const ok = await executar(
+              () => concluir.mutateAsync({ id: ch.id, ...corpoConcluir(atalhos, observacao) }),
+              'Chamado concluído. A botoeira mostra "Atendido".',
+            );
+            if (ok) {
+              setAtalhos([]);
+              setObservacao("");
+            }
+          }}
         />
       )}
-      {c.status === "aguardando" && (
-        <Botao
-          titulo={escolhendoArea ? "Cancelar transferência" : "Transferir para outra área"}
-          icone="swap-horizontal"
-          variante="secundaria"
-          onPress={() => setEscolhendoArea((v) => !v)}
-        />
-      )}
-      {escolhendoArea && (
-        <Cartao>
-          <Text style={estilos.secao}>Transferir para</Text>
-          <View style={estilos.linha}>
-            {(areas.data ?? [])
-              .filter((a) => !c.areas.some((x) => x.id === a.id))
-              .map((a) => {
-                const v = visualArea(a.codigo);
+    </View>
+  );
+
+  return (
+    <>
+      <Pagina
+        cabecalho={cabecalho(<Chip texto={chip.texto} cor={chip.cor} ponto />)}
+        rodape={rodape || undefined}
+      >
+        <View
+          style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", paddingHorizontal: 4 }}
+        >
+          <Tile icone={iconePedido(ch.pedido)} grande cor={emergencia ? "vermelho" : undefined} />
+          <View style={{ flex: 1, gap: 2 }}>
+            {emergencia && <Chip texto="Emergência" cor="vermelho" forte icone="alerta" />}
+            <T v="titleLg" accessibilityRole="header">
+              {localDaSala(ch.sala)}
+            </T>
+            <T v="body" cor="inkMuted">
+              {ch.descricao}
+            </T>
+            {(eu?.escopo.todas || (eu?.areas.length ?? 0) > 1) && ch.areas.length > 0 && (
+              <T v="caption" cor="inkMuted">
+                {ch.areas.map((a) => a.nome).join(", ")}
+              </T>
+            )}
+          </View>
+        </View>
+
+        <Banner tipo={msg?.tipo} texto={msg?.texto} />
+
+        <Painel>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Numero rotulo={ch.assumidoEm ? "Esperou" : "Esperando"}>
+              <T
+                v="number"
+                cor={sit === "estourou" ? "redInk" : sit === "perto" ? "orangeInk" : "ink"}
+              >
+                {duracao(esperou)}
+              </T>
+            </Numero>
+            <Numero rotulo="Meta">
+              <T v="number">{duracao(meta)}</T>
+            </Numero>
+            <Numero rotulo="Botoeira">
+              <Ponto cor={ch.botoeiraDesvinculadaEm && aberto ? "laranja" : "verde"} />
+              <T v="bodySm" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {ch.botoeiraDesvinculadaEm && aberto
+                  ? "Desligada"
+                  : ch.tentativas > 1
+                    ? `${ch.tentativas} envios`
+                    : "Ligada"}
+              </T>
+            </Numero>
+          </View>
+        </Painel>
+
+        {aberto && ch.botoeiraDesvinculadaEm && (
+          <Banner
+            tipo="aviso"
+            texto='A botoeira da sala não acompanha mais este chamado. Ele continua valendo: vá até a sala ou confirme com ela. "A caminho" e "Concluir" ficam registrados aqui, mas não aparecem na botoeira.'
+          />
+        )}
+
+        {(ch.observacao || ch.etiquetas.length > 0) && (
+          <Caixa estilo={{ gap: 8 }}>
+            <T v="caption" cor="inkMuted">
+              Como foi resolvido
+            </T>
+            {ch.etiquetas.length > 0 && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {ch.etiquetas.map((e) => (
+                  <Chip key={e} texto={e} />
+                ))}
+              </View>
+            )}
+            {ch.observacao && <T v="bodySm">{ch.observacao}</T>}
+          </Caixa>
+        )}
+
+        <Caixa estilo={{ gap: 8 }}>
+          <T v="caption" cor="inkMuted">
+            Nesta sala · {pedidosHojeNaSala(ch.mesmaSala.hojeTotal)}
+          </T>
+          {pedidos.length ? (
+            pedidos.map((p) => (
+              <View
+                key={p.descricao}
+                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+              >
+                <Ponto cor="cinza" />
+                <T v="bodySm" style={{ flex: 1 }}>
+                  {p.descricao}
+                </T>
+                <T v="bodySm" numeros>
+                  {p.vezes}×
+                </T>
+              </View>
+            ))
+          ) : (
+            <T v="bodySm" cor="inkMuted">
+              Nenhum outro pedido desta sala ainda.
+            </T>
+          )}
+          {ultimaObs && (
+            <T v="bodySm" cor="orangeInk">
+              Última observação: “{ultimaObs}”
+            </T>
+          )}
+        </Caixa>
+
+        {podeConcluir && (
+          <View style={{ gap: 8 }}>
+            <T v="titleSm">Concluir o atendimento</T>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {ATALHOS_CONCLUIR.map((a) => {
+                const marcado = atalhos.includes(a);
                 return (
                   <Botao
-                    key={a.id}
-                    titulo={a.nome}
-                    icone={v.icone}
-                    variante="secundaria"
-                    onPress={() => transferirPara(a.codigo)}
-                    carregando={transferir.isPending}
+                    key={a}
+                    titulo={a}
+                    altura={36}
+                    variante={marcado ? "suave" : "padrao"}
+                    selecionado={marcado}
+                    icone={marcado ? "check" : undefined}
+                    aoTocar={() =>
+                      setAtalhos((xs) => (marcado ? xs.filter((x) => x !== a) : [...xs, a]))
+                    }
                   />
                 );
               })}
+            </View>
+            <Campo
+              rotulo="Observação (opcional)"
+              legenda
+              value={observacao}
+              onChangeText={setObservacao}
+              maxLength={500}
+              placeholder="O que você fez?"
+            />
           </View>
-        </Cartao>
-      )}
-    </View>
-  );
+        )}
 
-  const linhaDoTempo = (
-    <Cartao>
-      <Text style={estilos.secao}>Linha do tempo</Text>
-      {c.eventos.map((e, i) => {
-        const ev = EVENTO[e.tipo] ?? {
-          rotulo: e.tipo,
-          icone: "ellipse" as NomeIcone,
-          cor: cores.suave,
-        };
-        const ultimo = i === c.eventos.length - 1;
-        return (
-          <View key={i} style={s.evento}>
-            <View style={{ alignItems: "center" }}>
-              <View style={[s.eventoIcone, { backgroundColor: ev.cor }]}>
-                <Icone nome={ev.icone} tamanho={15} cor="#FFF" />
+        <Caixa estilo={{ paddingVertical: 10, gap: 8 }}>
+          <Pressable
+            onPress={() => setLinhaDoTempo((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: linhaDoTempo }}
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+            hitSlop={8}
+          >
+            <T v="bodySm" peso={500}>
+              Linha do tempo
+            </T>
+            <View style={{ transform: [{ rotate: linhaDoTempo ? "90deg" : "0deg" }] }}>
+              <Icone nome="chevron" tamanho={16} cor={c.inkMuted} />
+            </View>
+          </Pressable>
+          {linhaDoTempo &&
+            ch.eventos.map((e, i) => (
+              <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Ponto cor={EVENTO[e.tipo]?.cor ?? "cinza"} />
+                <T v="bodySm" style={{ flex: 1 }}>
+                  {textoEvento(e)}
+                </T>
+                <T v="caption" cor="inkMuted">
+                  {hora(e.criadoEm)}
+                </T>
               </View>
-              {!ultimo && <View style={s.eventoLinha} />}
-            </View>
-            <View style={{ flex: 1, paddingBottom: ultimo ? 0 : espaco.l }}>
-              <Text style={[estilos.textoNormal, { fontWeight: "700" }]}>
-                {ev.rotulo}
-                {e.tipo === "reenviado" && e.detalhe?.tentativa
-                  ? ` (tentativa ${String(e.detalhe.tentativa)})`
-                  : ""}
-                {e.tipo === "transferido" && e.area ? ` para ${e.area.nome}` : ""}
-                {e.tipo === "botoeira_desvinculada" &&
-                typeof e.detalhe?.motivo === "string" &&
-                MOTIVO_DESVINCULO[e.detalhe.motivo]
-                  ? ` (${MOTIVO_DESVINCULO[e.detalhe.motivo]})`
-                  : ""}
-              </Text>
-              <Text style={estilos.textoSuave}>
-                {dataHora(e.criadoEm)}
-                {e.usuario ? ` • ${e.usuario.nome}` : ""}
-              </Text>
-            </View>
-          </View>
-        );
-      })}
-    </Cartao>
-  );
+            ))}
+          {linhaDoTempo && (
+            <T v="caption" cor="inkSubtle">
+              Código {ch.pedido} · botoeira {ch.origemId}
+              {ch.horaBotoeira ? ` · hora na botoeira ${ch.horaBotoeira}` : ""}
+            </T>
+          )}
+        </Caixa>
 
-  return (
-    <ScrollView style={estilos.tela} contentContainerStyle={estilos.conteudo}>
-      <Stack.Screen options={{ title: c.sala.nome }} />
-      {largo ? (
-        <View style={{ flexDirection: "row", gap: espaco.l, alignItems: "flex-start" }}>
-          <View style={{ flex: 3, gap: espaco.l }}>
-            {resumo}
-            {acoes}
-          </View>
-          <View style={{ flex: 2 }}>{linhaDoTempo}</View>
-        </View>
-      ) : (
-        <>
-          {resumo}
-          {acoes}
-          {linhaDoTempo}
-        </>
-      )}
-    </ScrollView>
+        {ch.status === "a_caminho" && !podeConcluir && (
+          <Banner texto={`Em atendimento por ${ch.assumidoPor?.nome ?? "outra pessoa"}.`} />
+        )}
+      </Pagina>
+
+      <Transferir
+        ch={ch}
+        aberta={transferindo}
+        aoFechar={() => setTransferindo(false)}
+        aoTransferir={async (area, motivo) => {
+          setMsg(null);
+          try {
+            await transferir.mutateAsync({
+              id: ch.id,
+              area: area.codigo,
+              ...(motivo ? { motivo } : {}),
+            });
+            setTransferindo(false);
+            setMsg({ texto: `Chamado transferido para ${area.nome}.`, tipo: "sucesso" });
+          } catch (e) {
+            setTransferindo(false);
+            setMsg({ texto: mensagemDeErro(e), tipo: "erro" });
+          }
+        }}
+      />
+    </>
   );
 }
-
-function Info({ icone, rotulo, valor }: { icone: NomeIcone; rotulo: string; valor: string }) {
-  return (
-    <View style={s.info}>
-      <Icone nome={icone} tamanho={18} cor={cores.suave} />
-      <View style={{ flex: 1 }}>
-        <Text style={estilos.textoSuave}>{rotulo}</Text>
-        <Text style={[estilos.textoNormal, { fontWeight: "600" }]}>{valor}</Text>
-      </View>
-    </View>
-  );
-}
-
-const s = StyleSheet.create({
-  cartaoEmergencia: { borderColor: cores.emergencia, borderWidth: 2, backgroundColor: "#FFF7F7" },
-  cabecalho: { flexDirection: "row", alignItems: "center", gap: espaco.l, marginBottom: espaco.s },
-  emergencia: {
-    color: cores.emergencia,
-    fontWeight: "900",
-    fontSize: fonte.pequena,
-    letterSpacing: 1,
-  },
-  sala: { fontSize: 28, fontWeight: "800", color: cores.texto, letterSpacing: -0.4 },
-  pedido: { fontSize: fonte.media, color: cores.suave },
-  grade: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: espaco.m,
-    marginTop: espaco.m,
-    marginBottom: espaco.s,
-  },
-  info: {
-    flexDirection: "row",
-    gap: espaco.s,
-    alignItems: "flex-start",
-    flexBasis: "46%",
-    flexGrow: 1,
-    backgroundColor: cores.neutroFundo,
-    borderRadius: 12,
-    padding: espaco.m,
-  },
-  evento: { flexDirection: "row", gap: espaco.m },
-  eventoIcone: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  eventoLinha: { width: 2, flex: 1, backgroundColor: cores.borda, marginVertical: 2 },
-});

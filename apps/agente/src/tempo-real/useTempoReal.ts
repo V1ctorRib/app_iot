@@ -1,23 +1,26 @@
-// WebSocket com o backend: atualiza a fila na hora (RF02). O servidor so manda
-// eventos das areas do usuario. Reconecta sozinho; push e consulta periodica sao a reserva.
-import { useQueryClient } from "@tanstack/react-query";
+// WebSocket com o backend: atualiza a fila na hora (RF02). O servidor só manda eventos das áreas
+// do usuário; o app não filtra nada. Reconecta sozinho (@botoeira/cliente-api); push e consulta
+// periódica são a reserva.
+import { abrirTempoReal, type EstadoConexao } from "@botoeira/cliente-api";
+import type { ChamadoDto as Chamado, EventoTempoReal } from "@botoeira/contrato";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createAudioPlayer } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { api } from "../api/cliente";
-import type { ChamadoDto as Chamado } from "@botoeira/contrato";
+import { CHAVES_DE_CHAMADO } from "../api/consultas";
 import { notificarChamadoLocal } from "../notificacoes/push";
 import { preferencias } from "../sessao/preferencias";
 
-export type EstadoConexao = "conectando" | "conectado" | "desconectado";
+export type { EstadoConexao };
 
 let somAviso: ReturnType<typeof createAudioPlayer> | null = null;
 
 /**
- * Chamado novo da area do usuario:
- *  - celular: notificacao do sistema (som + vibracao + banner), via canal Android;
- *    emergencia sempre notifica, mesmo com som/vibracao desligados em Ajustes;
- *  - web: bipe curto (o navegador nao tem notificacao deste app).
+ * Chamado novo da área do usuário:
+ *  - celular: notificação do sistema (som + vibração + banner), via canal Android;
+ *    emergência sempre notifica, mesmo com som/vibração desligados no Perfil;
+ *  - web: bipe curto (o navegador não tem notificação deste app).
  */
 function avisarChamadoNovo(c: Chamado) {
   const p = preferencias();
@@ -29,11 +32,44 @@ function avisarChamadoNovo(c: Chamado) {
   if (p.som && !emergencia) {
     try {
       somAviso ??= createAudioPlayer(require("../../assets/sons/aviso.wav"));
-      somAviso.seekTo(0);
+      void somAviso.seekTo(0);
       somAviso.play();
     } catch {
-      /* navegador pode bloquear audio sem interacao */
+      /* o navegador pode bloquear áudio sem interação */
     }
+  }
+}
+
+const atualizarChamados = (qc: QueryClient) => {
+  for (const k of CHAVES_DE_CHAMADO) void qc.invalidateQueries({ queryKey: [...k] });
+};
+
+/** O que cada evento muda no app. Avisos abertos aparecem numa faixa no topo. */
+export function tratarEvento(qc: QueryClient, e: EventoTempoReal, aoAviso: (t: string) => void) {
+  switch (e.tipo) {
+    case "chamado.novo":
+      atualizarChamados(qc);
+      avisarChamadoNovo(e.dados);
+      return;
+    case "chamado.atualizado":
+    case "chamado.cancelado":
+    case "chamado.removido":
+      atualizarChamados(qc);
+      return;
+    case "aviso.novo":
+      void qc.invalidateQueries({ queryKey: ["avisos"] });
+      aoAviso(`${e.dados.titulo}: ${e.dados.texto}`);
+      return;
+    case "aviso.atualizado":
+    case "aviso.resolvido":
+      void qc.invalidateQueries({ queryKey: ["avisos"] });
+      return;
+    case "turno.atualizado":
+      qc.setQueryData(["turno"], e.dados);
+      void qc.invalidateQueries({ queryKey: ["eu"] });
+      return;
+    default:
+      return;
   }
 }
 
@@ -42,117 +78,32 @@ export function useTempoReal(ativo: boolean, aoAviso: (texto: string) => void): 
   const [estado, setEstado] = useState<EstadoConexao>("conectando");
   const avisoRef = useRef(aoAviso);
   avisoRef.current = aoAviso;
+  const [geracao, setGeracao] = useState(0);
+
+  // Voltando do segundo plano, refaz a conexão na hora (o sistema pode ter fechado o socket)
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") setGeracao((g) => g + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!ativo) return;
-    let ws: WebSocket | null = null;
-    let encerrado = false;
-    let tentativas = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const atualizarChamados = () => {
-      qc.invalidateQueries({ queryKey: ["chamados"] });
-      qc.invalidateQueries({ queryKey: ["chamado"] });
-    };
-
-    async function conectar() {
-      if (encerrado) return;
-      setEstado("conectando");
-      const url = await api.urlTempoReal();
-      if (!url || encerrado) {
-        setEstado("desconectado");
-        return;
-      }
-      ws = new WebSocket(url);
-      ws.onopen = () => {
-        tentativas = 0;
-        setEstado("conectado");
-        atualizarChamados(); // pega o que chegou enquanto estava desconectado
-      };
-      ws.onmessage = (ev) => {
-        if (typeof ev.data !== "string" || ev.data === "pong") return;
-        let msg: { tipo: string; dados: unknown };
-        try {
-          msg = JSON.parse(ev.data);
-        } catch {
-          return;
+    return abrirTempoReal({
+      url: () => api.urlTempoReal(),
+      aoEvento: (e) => tratarEvento(qc, e, (t) => avisoRef.current(t)),
+      aoEstado: (s) => {
+        setEstado(s);
+        if (s === "conectado") {
+          // pega o que mudou enquanto estava desconectado (e permissões trocadas no servidor)
+          atualizarChamados(qc);
+          void qc.invalidateQueries({ queryKey: ["eu"] });
+          void qc.invalidateQueries({ queryKey: ["turno"] });
         }
-        if (msg.tipo.startsWith("chamado.")) {
-          atualizarChamados();
-          const c = msg.dados as Chamado;
-          if (msg.tipo === "chamado.novo") avisarChamadoNovo(c);
-        } else if (msg.tipo === "botoeira.atualizada") {
-          qc.invalidateQueries({ queryKey: ["botoeiras"] });
-        } else if (msg.tipo === "aviso.sem_rota") {
-          const d = msg.dados as { pedido: string };
-          avisoRef.current(`Pedido "${d.pedido}" sem rota foi para a Triagem. Cadastre a rota.`);
-        } else if (msg.tipo === "aviso.botoeira_offline") {
-          const d = msg.dados as { sala: { nome: string } };
-          avisoRef.current(`Botoeira da ${d.sala.nome} está offline.`);
-          qc.invalidateQueries({ queryKey: ["botoeiras"] });
-        } else if (msg.tipo === "aviso.novo_usuario") {
-          const d = msg.dados as { nome: string; area: string };
-          avisoRef.current(`Novo usuário: ${d.nome} entrou na área ${d.area}.`);
-        } else if (msg.tipo === "aviso.botoeira_desvinculada") {
-          const d = msg.dados as {
-            sala: { nome: string };
-            descricao: string;
-            prioridade: string;
-            motivo: string;
-          };
-          const porque = d.motivo === "reinicio" ? "voltou à tela inicial" : "recebeu outro pedido";
-          avisoRef.current(
-            `${d.prioridade === "alta" ? "EMERGÊNCIA: " : ""}a botoeira da ${d.sala.nome} ${porque} e não acompanha mais "${d.descricao}". O chamado continua aberto.`,
-          );
-        } else if (msg.tipo === "aviso.sala_sem_chamado") {
-          const d = msg.dados as { sala: { nome: string } };
-          avisoRef.current(
-            `${d.sala.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.`,
-          );
-          qc.invalidateQueries({ queryKey: ["botoeiras"] });
-        } else if (msg.tipo === "aviso.broker") {
-          const d = msg.dados as { conectado: boolean };
-          avisoRef.current(
-            d.conectado
-              ? "Servidor reconectado às botoeiras."
-              : "Servidor perdeu a conexão com as botoeiras!",
-          );
-        }
-      };
-      ws.onclose = () => {
-        setEstado("desconectado");
-        if (encerrado) return;
-        const espera = Math.min(30_000, 1000 * 2 ** tentativas++);
-        timer = setTimeout(conectar, espera);
-      };
-      ws.onerror = () => ws?.close();
-    }
-
-    conectar();
-    const ping = setInterval(() => {
-      if (ws?.readyState === WebSocket.OPEN) ws.send("ping");
-    }, 25_000);
-    // voltando do segundo plano: reconecta na hora
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active" && ws?.readyState !== WebSocket.OPEN) {
-        clearTimeout(timer);
-        tentativas = 0;
-        if (ws) {
-          ws.onclose = null;
-          ws.close();
-        }
-        conectar();
-      }
+      },
     });
-
-    return () => {
-      encerrado = true;
-      clearTimeout(timer);
-      clearInterval(ping);
-      sub.remove();
-      ws?.close();
-    };
-  }, [ativo, qc]);
+  }, [ativo, qc, geracao]);
 
   return estado;
 }
