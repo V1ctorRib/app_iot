@@ -126,3 +126,14 @@ export const AcessoNegadoDto = z.object({
   ip: z.string().nullable(),
 });
 export type AcessoNegadoDto = z.infer<typeof AcessoNegadoDto>;
+
+// ---- Turno (em serviço) ----
+export const TurnoDto = z.object({
+  emServico: z.boolean(),
+  desde: DataHora.nullable(),
+  /** Retrato das áreas no início do turno. */
+  areas: z.array(AreaResumo),
+});
+export type TurnoDto = z.infer<typeof TurnoDto>;
+
+export const CorpoTurno = z.object({ emServico: z.boolean() });

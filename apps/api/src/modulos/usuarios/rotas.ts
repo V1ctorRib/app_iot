@@ -9,6 +9,7 @@ import { conflito, invalido, naoEncontrado } from "../../compartilhado/erros.js"
 import { idDaRota } from "../../compartilhado/idDaRota.js";
 import type { ContextoAuditoria, ServicoAuditoria } from "../auditoria/servico.js";
 import type { ServicoAvisos } from "../avisos/servico.js";
+import { fecharTurno } from "../turnos/repositorio.js";
 import { caminhoDoLink, gerarToken } from "../autenticacao/tokens.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
 import { buscarUsuarioAdmin, definirAreas, listarUsuariosAdmin } from "./repositorio.js";
@@ -54,6 +55,7 @@ export async function revogarAcessos(
   );
   if (motivo === "desativacao")
     await c.query("DELETE FROM dispositivos_push WHERE usuario_id = $1", [usuarioId]);
+  await fecharTurno(c, usuarioId, motivo === "desativacao" ? "desativacao" : "sessoes_encerradas");
   return new Set(rows.map((r) => r.familia_id)).size;
 }
 

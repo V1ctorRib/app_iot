@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { fecharTurnosSemSessao } from "../turnos/repositorio.js";
 import type { Permissao } from "@botoeira/contrato";
 import type { Origem } from "../../compartilhado/contexto.js";
 import { ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.js";
@@ -234,6 +235,19 @@ export class ServicoAutenticacao {
         WHERE familia_id = ANY($1::uuid[]) AND revogada_em IS NULL
        RETURNING familia_id`,
       [familias, motivo, por],
+    );
+    const donos = await db.query<{ usuario_id: string }>(
+      "SELECT DISTINCT usuario_id FROM sessoes WHERE familia_id = ANY($1::uuid[])",
+      [familias],
+    );
+    await fecharTurnosSemSessao(
+      db,
+      donos.rows.map((r) => r.usuario_id),
+      motivo === "logout"
+        ? "logout"
+        : motivo === "desativacao"
+          ? "desativacao"
+          : "sessoes_encerradas",
     );
     const encerradas = [...new Set(rows.map((r) => r.familia_id))];
     this.aoEncerrar([...new Set([...encerradas, ...familias])], motivo);

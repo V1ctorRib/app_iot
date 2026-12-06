@@ -67,6 +67,12 @@ export class HubTempoReal {
         this.enviar(c, msg);
   }
 
+  /** Para os aparelhos da propria pessoa (ex.: o turno mudou em outro aparelho). */
+  enviarParaUsuario(usuarioId: string, evento: EventoTempoReal): void {
+    const msg = JSON.stringify(evento);
+    for (const c of this.conexoes) if (c.usuarioId === usuarioId) this.enviar(c, msg);
+  }
+
   /** Derruba as conexoes do usuario (logout, desativacao, mudanca de areas). */
   desconectarUsuario(usuarioId: string, motivo = "sessao_encerrada"): void {
     for (const c of this.conexoes) {

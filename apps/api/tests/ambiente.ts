@@ -126,7 +126,7 @@ export async function criarAmbiente(config: Partial<ConfigApp> = {}): Promise<Am
 /** Limpa os dados variaveis, mantendo areas e rotas iniciais. */
 export async function limpar(a: Ambiente): Promise<void> {
   await a.db.query(
-    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, avisos, botoeira_eventos, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
+    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, avisos, botoeira_eventos, turnos, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
   );
   // so a sala da seed (migration 002) fica: as que os testes criam nao vazam para o proximo
   await a.db.query("DELETE FROM salas WHERE codigo <> 'sala-03'");

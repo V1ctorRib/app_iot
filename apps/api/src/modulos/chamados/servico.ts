@@ -12,6 +12,7 @@ import { alcanca, areasDoEscopo, negarAcesso, tem } from "../permissoes/escopo.j
 import { carregarRotas, idDaArea, resolverAreas } from "../areas/roteamento.js";
 import type { ServicoAvisos } from "../avisos/servico.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
+import type { PushDeChamado } from "../notificacoes/pushDeChamado.js";
 import type { ServicoPush } from "../notificacoes/push.js";
 import { garantirSala } from "../salas/servico.js";
 
@@ -153,6 +154,7 @@ export class ServicoChamados {
     private publicador: PublicadorBotoeira,
     private log: { info(m: string): void; warn(m: string): void; error(m: string): void },
     private avisos: ServicoAvisos,
+    private pushDeChamado: PushDeChamado,
   ) {}
 
   // ========================= ENTRADA (botoeira) ============================
@@ -717,8 +719,9 @@ export class ServicoChamados {
     }
     this.hub.enviarParaAreas(areaIds, { tipo: "chamado.novo", dados: dto });
     await this.avisos.resolverPorCondicao([`sala_sem_chamado:${dto.sala.id}`]);
-    const pushes: Promise<void>[] = [
-      this.push.paraAreas(areaIds, {
+    // o push segue o turno e o expediente de cada area (notificacoes/destinatarios.ts)
+    const pushes: Promise<unknown>[] = [
+      this.pushDeChamado.enviar(dto, {
         titulo: dto.prioridade === "alta" ? `EMERGÊNCIA - ${dto.sala.nome}` : dto.sala.nome,
         corpo: dto.descricao,
         dados: { chamadoId: dto.id, prioridade: dto.prioridade },

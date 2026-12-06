@@ -8,6 +8,8 @@ import {
   CorpoPainel,
   CorpoRedefinirSenha,
   CorpoTrocarSenha,
+  CorpoTurno,
+  TurnoDto,
   CorpoDispositivo,
   CorpoEncerrarTodas,
   CorpoLogin,
@@ -128,6 +130,19 @@ export const endpoints = {
   }),
   sair: definir({ metodo: "POST", url: "/auth/logout", acesso: "publico", corpo: CorpoToken }),
   eu: definir({ metodo: "GET", url: "/auth/eu", acesso: "autenticado", resposta: EuDto }),
+  meuTurno: definir({
+    metodo: "GET",
+    url: "/eu/turno",
+    acesso: "turnos.registrar",
+    resposta: TurnoDto,
+  }),
+  definirTurno: definir({
+    metodo: "POST",
+    url: "/eu/turno",
+    acesso: "turnos.registrar",
+    corpo: CorpoTurno,
+    resposta: TurnoDto,
+  }),
   cadastrar: definir({
     metodo: "POST",
     url: "/auth/cadastro",

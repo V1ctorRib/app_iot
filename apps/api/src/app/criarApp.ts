@@ -13,6 +13,9 @@ import { relogioDoSistema, type Relogio } from "../compartilhado/relogio.js";
 import type { Db } from "../compartilhado/db.js";
 import { instalarZod, registrarEndpoint } from "../compartilhado/endpoint.js";
 import { ErroHttp } from "../compartilhado/erros.js";
+import { PushDeChamado } from "../modulos/notificacoes/pushDeChamado.js";
+import { rotasTurnos } from "../modulos/turnos/rotas.js";
+import { expirarTurnos } from "../modulos/turnos/repositorio.js";
 import { ServicoAvisos } from "../modulos/avisos/servico.js";
 import { rotasAvisos } from "../modulos/avisos/rotas.js";
 import { rotasAuditoria } from "../modulos/auditoria/rotas.js";
@@ -179,6 +182,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     { responder: (sala, status) => d.publicador().responder(sala, status) },
     log,
     avisos,
+    new PushDeChamado(d.db, push, config, relogio, fuso),
   );
 
   registrarAutenticacao(http, d.db);
@@ -195,6 +199,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasAprovacoes(http, d.db, hub, push, auditoria, avisos);
   rotasAreas(http, d.db, auditoria, avisos);
   rotasAvisos(http, avisos, fuso);
+  rotasTurnos(http, d.db, hub);
   rotasSalas(http, d.db, botoeiras, auditoria, avisos);
   rotasAuditoria(http, auditoria);
   rotasSessoes(http, d.db, auth, auditoria);
@@ -245,6 +250,18 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
         salasNovas: await botoeiras.avisarSalasNovas(),
       };
     },
+  });
+  // Turno esquecido aberto fecha na duracao maxima (Configuracoes > turnos)
+  agendador.registrar({
+    nome: "turnos.expirar",
+    intervaloMs: 15 * 60_000,
+    executar: async (agora) => ({
+      expirados: await expirarTurnos(
+        d.db,
+        (await config.obter("turnos")).duracaoMaximaHoras,
+        agora,
+      ),
+    }),
   });
   http.addHook("onClose", async () => agendador.parar());
 

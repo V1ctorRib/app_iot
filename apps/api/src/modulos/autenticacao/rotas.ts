@@ -24,7 +24,7 @@ export async function montarEu(db: Db, u: UsuarioAtual): Promise<EuDto> {
   const { rows } = await db.query<{ area: EuDto["areaSolicitada"]; em_servico: boolean }>(
     `SELECT CASE WHEN a.id IS NULL THEN NULL
                  ELSE json_build_object('id', a.id, 'codigo', a.codigo, 'nome', a.nome) END AS area,
-            false AS em_servico
+            EXISTS (SELECT 1 FROM turnos t WHERE t.usuario_id = x.id AND t.fim IS NULL) AS em_servico
        FROM usuarios x LEFT JOIN areas a ON a.id = x.area_solicitada_id WHERE x.id = $1`,
     [u.id],
   );

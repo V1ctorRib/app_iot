@@ -1,4 +1,5 @@
 import type { ChamadoDto } from "./chamados.js";
+import type { TurnoDto } from "./autenticacao.js";
 import type { AvisoDto } from "./avisos.js";
 import type { BotoeiraDto } from "./salas.js";
 
@@ -16,6 +17,8 @@ export interface EventosTempoReal {
   "aviso.novo": AvisoDto;
   "aviso.atualizado": AvisoDto;
   "aviso.resolvido": AvisoDto;
+  /** Para a própria pessoa (os outros aparelhos dela). */
+  "turno.atualizado": TurnoDto;
 }
 
 export type TipoEvento = keyof EventosTempoReal;

@@ -1,4 +1,5 @@
 import type { SituacaoUsuario, UsuarioAdminDto, UsuarioDto } from "@botoeira/contrato";
+import { reabrirSeMudouAreas } from "../turnos/repositorio.js";
 import type { Executor } from "../../compartilhado/db.js";
 import type { Aprovacao } from "@botoeira/contrato";
 import type { Perfil, UsuarioAtual } from "../../compartilhado/tipos.js";
@@ -83,6 +84,7 @@ export async function definirAreas(
       "INSERT INTO usuario_areas (usuario_id, area_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
       [usuarioId, areaIds],
     );
+  await reabrirSeMudouAreas(db, usuarioId);
 }
 
 const SELECT_ADMIN = `
