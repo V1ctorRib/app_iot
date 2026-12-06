@@ -23,6 +23,7 @@ import { ServicoSaude } from "../modulos/saude/servico.js";
 import { rotasAnalise } from "../modulos/analise/rotas.js";
 import { rotasAchados } from "../modulos/achados/rotas.js";
 import { ServicoAchados } from "../modulos/achados/servico.js";
+import { ServicoRetencao } from "../modulos/retencao/servico.js";
 import { ServicoAnalise } from "../modulos/analise/servico.js";
 import { rotasDeRoteamento } from "../modulos/areas/rotasDaSala.js";
 import { SimuladorDeRotas } from "../modulos/areas/simulador.js";
@@ -305,6 +306,13 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     nome: "achados.completo",
     diariaAs: 3,
     executar: (agora) => achados.rodar("completo", agora),
+  });
+  // Retencao: apaga o que passou do prazo de cada tabela (Configuracoes), as 4h
+  const retencao = new ServicoRetencao(d.db, config);
+  agendador.registrar({
+    nome: "retencao",
+    diariaAs: 4,
+    executar: (agora) => retencao.executar(agora),
   });
   http.addHook("onClose", async () => {
     agendador.parar();
