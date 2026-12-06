@@ -19,6 +19,8 @@ import { expirarTurnos } from "../modulos/turnos/repositorio.js";
 import { ServicoAvisos } from "../modulos/avisos/servico.js";
 import { rotasAvisos } from "../modulos/avisos/rotas.js";
 import { rotasOperacao } from "../modulos/operacao/rotas.js";
+import { rotasDeRoteamento } from "../modulos/areas/rotasDaSala.js";
+import { SimuladorDeRotas } from "../modulos/areas/simulador.js";
 import { ServicoOperacao } from "../modulos/operacao/servico.js";
 import { rotasAuditoria } from "../modulos/auditoria/rotas.js";
 import { ServicoAuditoria } from "../modulos/auditoria/servico.js";
@@ -177,6 +179,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   auth.aoEncerrar = (familias) => hub.desconectarSessoes(familias);
   const avisos = new ServicoAvisos(d.db, hub, push, config, relogio, log);
   const botoeiras = new ServicoBotoeiras(d.db, hub, avisos);
+  const pushDeChamado = new PushDeChamado(d.db, push, config, relogio, fuso);
   const chamados = new ServicoChamados(
     d.db,
     hub,
@@ -184,7 +187,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     { responder: (sala, status) => d.publicador().responder(sala, status) },
     log,
     avisos,
-    new PushDeChamado(d.db, push, config, relogio, fuso),
+    pushDeChamado,
     config,
   );
 
@@ -201,6 +204,13 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasUsuarios(http, d.db, hub, auditoria, avisos);
   rotasAprovacoes(http, d.db, hub, push, auditoria, avisos);
   rotasAreas(http, d.db, auditoria, avisos);
+  rotasDeRoteamento(
+    http,
+    d.db,
+    auditoria,
+    avisos,
+    new SimuladorDeRotas(d.db, chamados, pushDeChamado, config, relogio, fuso),
+  );
   rotasAvisos(http, avisos, fuso);
   rotasTurnos(http, d.db, hub);
   rotasOperacao(http, d.db, new ServicoOperacao(d.db, relogio, fuso));

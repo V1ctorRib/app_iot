@@ -22,7 +22,8 @@ import {
   resolverFiltroDeAreas,
   tem,
 } from "../permissoes/escopo.js";
-import { carregarRotas, idDaArea, resolverAreas } from "../areas/roteamento.js";
+import { carregarRotas, carregarRotasDaSala, idDaArea, resolverRota } from "../areas/roteamento.js";
+import { prazoDaEtapa } from "./metas.js";
 import type { ServicoAvisos } from "../avisos/servico.js";
 import type { ServicoConfiguracoes } from "../configuracoes/servico.js";
 import { dentroDoExpediente } from "../notificacoes/expediente.js";
@@ -190,7 +191,8 @@ export class ServicoChamados {
   // ========================= ENTRADA (botoeira) ============================
 
   /** A meta da area principal; a emergencia pode ter uma meta de resposta propria. */
-  private async metaDoChamado(
+  /** A meta que o chamado guarda ao chegar (o simulador usa a mesma). */
+  async metaDoChamado(
     areaId: string,
     prioridade: "normal" | "alta",
   ): Promise<{ resposta: number; atendimento: number | null }> {
@@ -279,7 +281,12 @@ export class ServicoChamados {
           }
         }
 
-        let areaIds = resolverAreas(msg.pedido, msg.prioridade, await carregarRotas(c));
+        let { areaIds } = resolverRota(
+          msg.pedido,
+          msg.prioridade,
+          await carregarRotas(c),
+          await carregarRotasDaSala(c, salaId),
+        );
         const semRota = areaIds.length === 0;
         if (semRota) areaIds = [await idDaArea(c, "triagem")];
 
@@ -438,7 +445,7 @@ export class ServicoChamados {
       const meta = c.meta_resposta_seg ?? 600;
       const espera = (agora.getTime() - c.recebido_em.getTime()) / 1000;
       for (const [i, e] of etapas.entries()) {
-        const prazo = e.aposMin !== undefined ? e.aposMin * 60 : (e.multiploMeta ?? 1) * meta;
+        const prazo = prazoDaEtapa(e, meta);
         if (espera < prazo) continue;
         const etapa = i + 1;
         const ins = await this.db.query(

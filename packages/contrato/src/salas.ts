@@ -87,5 +87,63 @@ export const NovaRota = z.object({
   motivo: MotivoOpcional,
 });
 
+export const AlteracaoRota = z.object({
+  areaId: z.string().uuid().optional(),
+  prioridadeMinima: Prioridade.nullable().optional(),
+  motivo: MotivoOpcional,
+});
+
+/** Padrões nas linhas, áreas nas colunas; cada célula é uma rota. */
+export const MatrizRotasDto = z.object({
+  areas: z.array(AreaResumo),
+  linhas: z.array(
+    z.object({
+      padrao: z.string(),
+      celulas: z.array(
+        z.object({
+          areaId: z.string(),
+          rotaId: z.string(),
+          prioridadeMinima: Prioridade.nullable(),
+        }),
+      ),
+      /** Salas com exceção para este padrão. */
+      excecoes: z.number().int(),
+    }),
+  ),
+});
+export type MatrizRotasDto = z.infer<typeof MatrizRotasDto>;
+
+export const ParamsRotaDaSala = z.object({ id: z.string(), rotaId: z.string() });
+
+export const CorpoSimularRota = z.object({
+  sala: z.string().uuid(),
+  pedido: z.string().trim().toLowerCase().min(1).max(64),
+  prioridade: Prioridade.default("normal"),
+  /** Quando simular (expediente, turnos e a espera daquela hora). Padrão: agora. */
+  em: z.coerce.date().optional(),
+});
+
+export const SimulacaoRotaDto = z.object({
+  areas: z.array(AreaResumo),
+  origem: z.enum(["sala", "geral", "triagem"]),
+  /** O padrão que decidiu; nulo quando foi para a Triagem. */
+  regra: z.string().nullable(),
+  metaRespostaSeg: z.number().int(),
+  metaAtendimentoSeg: z.number().int().nullable(),
+  dentroDoExpediente: z.array(z.object({ area: AreaResumo, dentro: z.boolean() })),
+  escalonamento: z.array(
+    z.object({ etapa: z.number().int(), prazoSeg: z.number().int(), avisar: z.string() }),
+  ),
+  destinatarios: z.object({
+    pessoas: z.array(z.object({ id: z.string(), nome: z.string() })),
+    /** Áreas sem ninguém em serviço: o push vai pela regra de reserva. */
+    ninguemEmServico: z.array(z.string()),
+    foraDoExpediente: z.array(z.string()),
+  }),
+  /** Mediana da espera nessa hora do dia, nos últimos 30 dias, nas mesmas áreas. */
+  esperaMedianaNessaHoraSeg: z.number().int().nullable(),
+});
+export type SimulacaoRotaDto = z.infer<typeof SimulacaoRotaDto>;
+
 export const SaudeDto = z.object({ ok: z.boolean(), banco: z.boolean(), mqtt: z.boolean() });
 export type SaudeDto = z.infer<typeof SaudeDto>;
