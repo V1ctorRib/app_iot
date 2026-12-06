@@ -9,6 +9,7 @@ export const Dispositivo = z.object({
   rotulo: z.string().trim().max(60).optional(),
   versaoApp: z.string().trim().max(30).optional(),
 });
+export type Dispositivo = z.infer<typeof Dispositivo>;
 
 export const CorpoLogin = z.object({
   email: z.string().email(),

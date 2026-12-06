@@ -51,6 +51,30 @@ describe("ClienteApi", () => {
     expect((f.mock.calls[1]![1]!.headers as Record<string, string>).authorization).toBe("Bearer A");
   });
 
+  it("manda o aparelho junto no login, para aparecer nas sessões", async () => {
+    const f = vi.fn().mockResolvedValueOnce(
+      resposta(200, {
+        tokenAcesso: "A",
+        tokenRenovacao: "R".repeat(20),
+        expiraEmSegundos: 900,
+        usuario: { id: "u", nome: "Ana", email: "a@x", perfil: "agente", ativo: true, areas: [] },
+        permissoes: [],
+      }),
+    );
+    const c = new ClienteApi({
+      armazenamento: memoria(),
+      prefixo: "botoeira",
+      servidorPadrao: "http://s",
+      fetch: f,
+    });
+    await c.login("a@x", "s", { plataforma: "android", rotulo: "Moto G", versaoApp: "2.0.0" });
+    expect(JSON.parse(f.mock.calls[0]![1]!.body as string)).toEqual({
+      email: "a@x",
+      senha: "s",
+      dispositivo: { plataforma: "android", rotulo: "Moto G", versaoApp: "2.0.0" },
+    });
+  });
+
   it("adota a sessão de outra entrada (convite, painel) e avisa quem ouve", async () => {
     const arm = memoria();
     const c = new ClienteApi({

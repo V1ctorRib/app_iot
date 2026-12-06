@@ -2,6 +2,7 @@
 // Usado pelo app do agente e pelo console. Nenhum dos dois fala MQTT: tudo passa pela API.
 import type {
   ArgumentosDe,
+  Dispositivo,
   Endpoint,
   ErroApi,
   RespostaDe,
@@ -128,8 +129,11 @@ export class ClienteApi {
     };
   }
 
-  async login(email: string, senha: string): Promise<Sessao> {
-    const r = await this.chamar(endpoints.login, { corpo: { email, senha } });
+  /** O dispositivo (plataforma, rótulo, versão) aparece em "Onde você está conectado" e em Acessos. */
+  async login(email: string, senha: string, dispositivo?: Dispositivo): Promise<Sessao> {
+    const r = await this.chamar(endpoints.login, {
+      corpo: { email, senha, ...(dispositivo ? { dispositivo } : {}) },
+    });
     const s = this.paraSessao(r);
     await this.salvar(s);
     return s;
