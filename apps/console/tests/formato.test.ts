@@ -31,3 +31,26 @@ describe("formato", () => {
     ]);
   });
 });
+
+describe("período da análise", () => {
+  it("7 dias vai do começo do primeiro dia ao fim de hoje", async () => {
+    const { periodoDe, consultaDoPeriodo } = await import("../src/telas/analise/comum");
+    const p = periodoDe("7");
+    const c = consultaDoPeriodo(p, "a1");
+    expect(c.ate.getTime() - c.de.getTime()).toBe(7 * 86_400_000);
+    expect(c.de.getHours()).toBe(0);
+    expect(c.areaIds).toEqual(["a1"]);
+    expect(consultaDoPeriodo(periodoDe("hoje")).areaIds).toBeUndefined();
+  });
+
+  it("a variação diz se melhorou, com a direção certa para cada indicador", async () => {
+    const { variacao } = await import("../src/telas/analise/comum");
+    const min = (v: number) => `${v} min`;
+    expect(variacao({ valor: 4, anterior: 5, delta: -1 }, min, true)).toEqual({
+      texto: "−1 min vs período anterior",
+      cor: "verde",
+    });
+    expect(variacao({ valor: 80, anterior: 85, delta: -5 }, min).cor).toBe("laranja");
+    expect(variacao({ valor: 1, anterior: null, delta: null }, min).texto).toMatch(/Sem período/);
+  });
+});
