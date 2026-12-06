@@ -58,6 +58,18 @@ export const CorpoDispositivo = z.object({
   plataforma: z.enum(["android", "ios", "web"]),
 });
 
+export const CorpoAceitarConvite = z.object({
+  token: z.string().min(20),
+  senha: z.string(),
+  dispositivo: Dispositivo.optional(),
+});
+
+export const CorpoRedefinirSenha = z.object({ token: z.string().min(20), senha: z.string() });
+
+export const CorpoTrocarSenha = z.object({ senhaAtual: z.string().min(1), senhaNova: z.string() });
+
+export const CorpoPainel = z.object({ codigo: z.string().trim().toUpperCase().min(6).max(12) });
+
 // ---- Sessões e acessos ----
 
 export const SessaoAparelhoDto = z.object({

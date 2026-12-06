@@ -122,6 +122,40 @@ export class ServicoPush {
     );
   }
 
+  /** Pessoas especificas (ex.: "seu cadastro foi aprovado"). */
+  async paraUsuarios(ids: string[], msg: MensagemPush): Promise<void> {
+    const { rows } = await this.db.query<{ token: string }>(
+      `SELECT DISTINCT d.token FROM dispositivos_push d
+         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo
+        WHERE u.id = ANY($1::uuid[])`,
+      [ids],
+    );
+    await this.disparar(
+      rows.map((r) => r.token),
+      msg,
+    );
+  }
+
+  /** Quem pode aprovar o cadastro: lideres da area pedida e quem aprova em todas as areas. */
+  async paraAprovadores(areaId: string | null, msg: MensagemPush): Promise<void> {
+    const { rows } = await this.db.query<{ token: string }>(
+      `SELECT DISTINCT d.token FROM dispositivos_push d
+         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo AND u.aprovacao = 'aprovado'
+        WHERE u.perfil = ANY($2)
+           OR (u.perfil = ANY($3) AND EXISTS (SELECT 1 FROM usuario_areas ua
+                WHERE ua.usuario_id = u.id AND ua.area_id = $1))`,
+      [
+        areaId,
+        perfisCom("usuarios.aprovar", "chamados.ver_todas_areas"),
+        perfisCom("usuarios.aprovar"),
+      ],
+    );
+    await this.disparar(
+      rows.map((r) => r.token),
+      msg,
+    );
+  }
+
   private async disparar(tokens: string[], msg: MensagemPush): Promise<void> {
     if (tokens.length === 0) return;
     const { tokensInvalidos } = await this.enviador.enviar(tokens, msg);

@@ -70,6 +70,7 @@ export class ServicoAutenticacao {
     private assinar: AssinarToken,
     private acessoMinutos: number,
     private renovacaoDias: number,
+    readonly painelDias = 180,
   ) {}
 
   /**

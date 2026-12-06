@@ -57,20 +57,21 @@ describe("T27 auditoria na mesma transacao", () => {
     const ti = await idArea("ti");
     const r = await req("PATCH", `/admin/usuarios/${agente.id}`, {
       areaIds: [ti],
-      senha: "OutraSenha@456",
       motivo: "Mudou de equipe",
     });
     expect(r.statusCode).toBe(200);
+    const link = await req("POST", `/admin/usuarios/${agente.id}/redefinicao-senha`);
+    const token = link.json().token as string;
 
-    const [senha, alteracao] = await entradas();
-    expect(senha!.acao).toBe("usuario.senha_definida");
+    const [redefinicao, alteracao] = await entradas();
+    expect(redefinicao!.acao).toBe("usuario.redefinicao_senha");
     expect(alteracao!.acao).toBe("usuario.alterar");
     expect(alteracao!.ator?.nome).toBe("Admin Auditoria");
     expect(alteracao!.motivo).toBe("Mudou de equipe");
     expect(alteracao!.antes?.areaIds).toEqual([limpeza]);
     expect(alteracao!.depois?.areaIds).toEqual([ti]);
     const tudo = JSON.stringify(await entradas());
-    expect(tudo).not.toContain("OutraSenha");
+    expect(tudo).not.toContain(token);
     expect(tudo).not.toContain("argon");
   });
 
@@ -181,7 +182,6 @@ describe("T28 desfazer pela auditoria", () => {
     await req("POST", "/admin/usuarios", {
       nome: "Novo Usuario",
       email: "novo@teste.local",
-      senha: "SenhaForte@123",
       perfil: "agente",
     });
     const [criacao] = await entradas();

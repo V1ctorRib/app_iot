@@ -29,10 +29,20 @@ import { rotasConfiguracoes } from "../modulos/configuracoes/rotas.js";
 import { ServicoConfiguracoes } from "../modulos/configuracoes/servico.js";
 import { ServicoBotoeiras } from "../modulos/salas/servico.js";
 import { rotasUsuarios } from "../modulos/usuarios/rotas.js";
+import { rotasAprovacoes } from "../modulos/usuarios/aprovacoes.js";
 
 export interface DependenciasApp {
   config: Pick<Config, "JWT_SEGREDO" | "ACESSO_MINUTOS" | "RENOVACAO_DIAS" | "CORS_ORIGENS"> &
-    Partial<Pick<Config, "CADASTRO_ABERTO" | "CADASTRO_DOMINIOS" | "TRUST_PROXY">>;
+    Partial<
+      Pick<
+        Config,
+        | "CADASTRO_ABERTO"
+        | "CADASTRO_DOMINIOS"
+        | "TRUST_PROXY"
+        | "PAINEL_RENOVACAO_DIAS"
+        | "FUSO_HORARIO"
+      >
+    >;
   db: Db;
   enviadorPush: EnviadorPush;
   /** Quem avisa a botoeira (MQTT). Resolvido tarde para quebrar a dependencia circular. */
@@ -144,6 +154,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     (p) => http.jwt.sign(p),
     d.config.ACESSO_MINUTOS,
     d.config.RENOVACAO_DIAS,
+    d.config.PAINEL_RENOVACAO_DIAS,
   );
   auth.aoEncerrar = (familias) => hub.desconectarSessoes(familias);
   const botoeiras = new ServicoBotoeiras(d.db, hub, push, log.error);
@@ -156,7 +167,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   );
 
   registrarAutenticacao(http, d.db);
-  rotasAutenticacao(http, d.db, auth, hub, push, {
+  rotasAutenticacao(http, d.db, auth, hub, push, config, {
     cadastroAberto: d.config.CADASTRO_ABERTO !== false,
     dominiosPermitidos: (d.config.CADASTRO_DOMINIOS ?? "")
       .split(",")
@@ -165,7 +176,8 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   });
   rotasChamados(http, chamados);
   rotasRelatorios(http, d.db);
-  rotasUsuarios(http, d.db, auth, hub, auditoria);
+  rotasUsuarios(http, d.db, hub, auditoria);
+  rotasAprovacoes(http, d.db, hub, push, auditoria);
   rotasAreas(http, d.db, auditoria);
   rotasSalas(http, d.db, botoeiras, auditoria);
   rotasAuditoria(http, auditoria);

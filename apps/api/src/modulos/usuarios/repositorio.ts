@@ -1,4 +1,4 @@
-import type { UsuarioDto } from "@botoeira/contrato";
+import type { SituacaoUsuario, UsuarioAdminDto, UsuarioDto } from "@botoeira/contrato";
 import type { Executor } from "../../compartilhado/db.js";
 import type { Aprovacao } from "@botoeira/contrato";
 import type { Perfil, UsuarioAtual } from "../../compartilhado/tipos.js";
@@ -83,4 +83,81 @@ export async function definirAreas(
       "INSERT INTO usuario_areas (usuario_id, area_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
       [usuarioId, areaIds],
     );
+}
+
+const SELECT_ADMIN = `
+  SELECT u.id, u.nome, u.email, u.perfil, u.ativo, u.aprovacao, u.ultimo_acesso_em, u.criado_em,
+         CASE WHEN u.bloqueado_ate > now() THEN u.bloqueado_ate END AS bloqueado_ate,
+         CASE WHEN NOT u.ativo THEN 'desativado'
+              WHEN u.aprovacao = 'recusado' THEN 'recusado'
+              WHEN u.aprovacao = 'pendente' THEN 'pendente'
+              WHEN u.senha_hash IS NULL AND u.perfil <> 'painel' THEN 'convidado'
+              WHEN u.bloqueado_ate > now() THEN 'bloqueado'
+              ELSE 'ativo' END AS situacao,
+         CASE WHEN s.id IS NULL THEN NULL
+              ELSE json_build_object('id', s.id, 'codigo', s.codigo, 'nome', s.nome) END AS area_solicitada,
+         COALESCE((SELECT json_agg(json_build_object('id', a.id, 'codigo', a.codigo, 'nome', a.nome) ORDER BY a.nome)
+                     FROM usuario_areas ua JOIN areas a ON a.id = ua.area_id WHERE ua.usuario_id = u.id), '[]') AS areas
+    FROM usuarios u LEFT JOIN areas s ON s.id = u.area_solicitada_id`;
+
+interface LinhaAdmin {
+  id: string;
+  nome: string;
+  email: string;
+  perfil: UsuarioAdminDto["perfil"];
+  ativo: boolean;
+  aprovacao: UsuarioAdminDto["aprovacao"];
+  ultimo_acesso_em: Date | null;
+  criado_em: Date;
+  bloqueado_ate: Date | null;
+  situacao: SituacaoUsuario;
+  area_solicitada: UsuarioAdminDto["areaSolicitada"];
+  areas: UsuarioAdminDto["areas"];
+}
+
+const paraAdmin = (r: LinhaAdmin): UsuarioAdminDto => ({
+  id: r.id,
+  nome: r.nome,
+  email: r.email,
+  perfil: r.perfil,
+  ativo: r.ativo,
+  areas: r.areas,
+  aprovacao: r.aprovacao,
+  situacao: r.situacao,
+  areaSolicitada: r.area_solicitada,
+  ultimoAcessoEm: r.ultimo_acesso_em?.toISOString() ?? null,
+  criadoEm: r.criado_em.toISOString(),
+  bloqueadoAte: r.bloqueado_ate?.toISOString() ?? null,
+});
+
+export interface FiltrosUsuarios {
+  q?: string;
+  perfil?: string;
+  areaId?: string;
+  situacao?: SituacaoUsuario;
+  limite?: number;
+}
+
+export async function listarUsuariosAdmin(
+  db: Executor,
+  f: FiltrosUsuarios = {},
+): Promise<UsuarioAdminDto[]> {
+  const { rows } = await db.query<LinhaAdmin>(
+    `SELECT * FROM (${SELECT_ADMIN}) x
+      WHERE ($1::text IS NULL OR x.nome ILIKE '%' || $1 || '%' OR x.email ILIKE '%' || $1 || '%')
+        AND ($2::text IS NULL OR x.perfil = $2)
+        AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM usuario_areas ua WHERE ua.usuario_id = x.id AND ua.area_id = $3))
+        AND ($4::text IS NULL OR x.situacao = $4)
+      ORDER BY x.nome LIMIT $5`,
+    [f.q ?? null, f.perfil ?? null, f.areaId ?? null, f.situacao ?? null, f.limite ?? 500],
+  );
+  return rows.map(paraAdmin);
+}
+
+export async function buscarUsuarioAdmin(
+  db: Executor,
+  id: string,
+): Promise<UsuarioAdminDto | null> {
+  const { rows } = await db.query<LinhaAdmin>(`${SELECT_ADMIN} WHERE u.id = $1`, [id]);
+  return rows[0] ? paraAdmin(rows[0]) : null;
 }

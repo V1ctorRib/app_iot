@@ -10,7 +10,12 @@ import type { HubTempoReal } from "../notificacoes/hub.js";
 import type { ServicoPush } from "../notificacoes/push.js";
 import { buscarUsuario, definirAreas } from "../usuarios/repositorio.js";
 import { validarForcaSenha } from "./senhas.js";
+import { emTransacao as transacao } from "../../compartilhado/db.js";
+import { naoAutenticado } from "../../compartilhado/erros.js";
+import type { ServicoConfiguracoes } from "../configuracoes/servico.js";
+import { gerarHashSenha, senhaConfere } from "./senhas.js";
 import { registrarTentativa, type ServicoAutenticacao } from "./servico.js";
+import { consumirToken } from "./tokens.js";
 
 /** /auth/eu: o usuario, o que ele pode fazer e a situacao do cadastro. */
 export async function montarEu(db: Db, u: UsuarioAtual): Promise<EuDto> {
@@ -44,6 +49,7 @@ export function rotasAutenticacao(
   auth: ServicoAutenticacao,
   hub: HubTempoReal,
   push: ServicoPush,
+  config: ServicoConfiguracoes,
   opcoes: OpcoesCadastro,
 ) {
   // Limite contra forca bruta por IP (alem do bloqueio por usuario): 20 logins ERRADOS por minuto;
@@ -120,15 +126,30 @@ export function rotasAutenticacao(
       );
     const fraca = validarForcaSenha(d.senha);
     if (fraca) throw invalido(fraca);
-    return auth.cadastrar(d.nome, d.email, d.senha, "aprovado", { origem: origemDe(req) });
+    // com a politica de aprovacao, a pessoa espera um lider ou o administrador aprovar
+    const { politica } = await config.obter("cadastro");
+    return auth.cadastrar(
+      d.nome,
+      d.email,
+      d.senha,
+      politica === "automatica" ? "aprovado" : "pendente",
+      {
+        origem: origemDe(req),
+      },
+    );
   });
 
   // ---- Questionario do primeiro acesso: nome + area em que trabalha ----
-  // So vale enquanto o agente ainda nao tem area; depois, so o administrador muda (aba Cadastros).
+  // Vale uma vez. Com aprovacao, a area fica "solicitada" ate um lider ou o administrador aprovar;
+  // com a politica automatica, ja vale. Depois, so o administrador muda a area.
   registrarEndpoint(app, endpoints.primeiroAcesso, async (req) => {
     const u = req.usuario;
     const d = req.body;
-    if (!["agente", "lider"].includes(u.perfil) || u.areaIds.length > 0)
+    const { rows } = await db.query<{ area_solicitada_id: string | null }>(
+      "SELECT area_solicitada_id FROM usuarios WHERE id = $1",
+      [u.id],
+    );
+    if (u.perfil !== "agente" || u.areaIds.length > 0 || rows[0]?.area_solicitada_id)
       throw conflito(
         "ja_configurado",
         "Sua área já foi definida. Para mudar, fale com o administrador.",
@@ -138,23 +159,121 @@ export function rotasAutenticacao(
       [d.areaId],
     );
     if (!area.rows[0]) throw invalido("Área inválida");
+    const pendente = u.aprovacao === "pendente";
 
     await emTransacao(db, async (c) => {
       await c.query("UPDATE usuarios SET nome = $2 WHERE id = $1", [u.id, d.nome]);
-      await definirAreas(c, u.id, [d.areaId]);
+      if (pendente)
+        await c.query("UPDATE usuarios SET area_solicitada_id = $2 WHERE id = $1", [
+          u.id,
+          d.areaId,
+        ]);
+      else await definirAreas(c, u.id, [d.areaId]);
     });
     hub.desconectarUsuario(u.id, "permissoes_alteradas"); // reconecta ja inscrito na area nova
 
-    // A gestao fica sabendo de quem entrou e em qual area (permite corrigir/desativar)
+    // A gestao fica sabendo de quem entrou e em qual area; com aprovacao, quem aprova e avisado
     const aviso = { nome: d.nome, email: u.email, area: area.rows[0].nome };
     hub.enviarParaGestao({ tipo: "aviso.novo_usuario", dados: aviso });
-    void push
-      .paraGestao({
-        titulo: "Novo usuário cadastrado",
-        corpo: `${d.nome} entrou na área ${aviso.area}`,
-      })
-      .catch(() => undefined);
+    const envio = pendente
+      ? push.paraAprovadores(d.areaId, {
+          titulo: "Cadastro aguardando aprovação",
+          corpo: `${d.nome} quer entrar na área ${aviso.area}`,
+          dados: { tipo: "aprovacao" },
+        })
+      : push.paraGestao({
+          titulo: "Novo usuário cadastrado",
+          corpo: `${d.nome} entrou na área ${aviso.area}`,
+        });
+    void envio.catch(() => undefined);
     return (await buscarUsuario(db, u.id))!;
+  });
+
+  // ---- Convite, redefinicao e troca de senha ----
+  registrarEndpoint(app, endpoints.aceitarConvite, async (req) => {
+    const fraca = validarForcaSenha(req.body.senha);
+    if (fraca) throw invalido(fraca);
+    const hash = await gerarHashSenha(req.body.senha);
+    const usuarioId = await transacao(db, async (c) => {
+      const id = await consumirToken(c, req.body.token, "convite");
+      if (!id) throw conflito("link_invalido", "Este convite venceu ou já foi usado. Peça outro.");
+      const { rowCount } = await c.query(
+        "UPDATE usuarios SET senha_hash = $2, tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $1 AND ativo",
+        [id, hash],
+      );
+      if (!rowCount)
+        throw conflito("link_invalido", "Este convite venceu ou já foi usado. Peça outro.");
+      return id;
+    });
+    return auth.emitir(usuarioId, null, { ...req.body.dispositivo, origem: origemDe(req) });
+  });
+
+  registrarEndpoint(app, endpoints.redefinirSenha, async (req) => {
+    const fraca = validarForcaSenha(req.body.senha);
+    if (fraca) throw invalido(fraca);
+    const hash = await gerarHashSenha(req.body.senha);
+    const usuarioId = await transacao(db, async (c) => {
+      const id = await consumirToken(c, req.body.token, "redefinicao");
+      if (!id) throw conflito("link_invalido", "Este link venceu ou já foi usado. Peça outro.");
+      await c.query(
+        "UPDATE usuarios SET senha_hash = $2, tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $1",
+        [id, hash],
+      );
+      return id;
+    });
+    // senha nova: todos os aparelhos entram de novo
+    await auth.revogarTudo(usuarioId, "senha_alterada");
+    hub.desconectarUsuario(usuarioId, "sessao_encerrada");
+  });
+
+  registrarEndpoint(app, endpoints.trocarSenha, async (req) => {
+    const u = req.usuario;
+    const { rows } = await db.query<{ senha_hash: string | null }>(
+      "SELECT senha_hash FROM usuarios WHERE id = $1",
+      [u.id],
+    );
+    if (!rows[0]?.senha_hash || !(await senhaConfere(rows[0].senha_hash, req.body.senhaAtual)))
+      throw invalido("A senha atual não confere");
+    const fraca = validarForcaSenha(req.body.senhaNova);
+    if (fraca) throw invalido(fraca);
+    await db.query("UPDATE usuarios SET senha_hash = $2 WHERE id = $1", [
+      u.id,
+      await gerarHashSenha(req.body.senhaNova),
+    ]);
+    // os outros aparelhos entram de novo; este continua
+    const { rows: outras } = await db.query<{ familia_id: string }>(
+      "SELECT DISTINCT familia_id FROM sessoes WHERE usuario_id = $1 AND revogada_em IS NULL AND familia_id <> $2",
+      [u.id, u.sessaoId],
+    );
+    await auth.encerrarFamilias(
+      db,
+      outras.map((r) => r.familia_id),
+      "senha_alterada",
+      u.id,
+    );
+  });
+
+  // ---- Painel de parede: entra pelo codigo de uso unico ----
+  registrarEndpoint(app, endpoints.entrarPainel, async (req) => {
+    const usuarioId = await transacao(db, async (c) => {
+      const id = await consumirToken(c, req.body.codigo, "painel");
+      if (!id) return null;
+      const { rowCount } = await c.query(
+        "SELECT 1 FROM usuarios WHERE id = $1 AND ativo AND perfil = 'painel'",
+        [id],
+      );
+      return rowCount ? id : null;
+    });
+    if (!usuarioId) {
+      await registrarTentativa(db, { ip: req.ip }, "senha_errada");
+      throw naoAutenticado("Código inválido ou vencido. Gere outro no console.");
+    }
+    return auth.emitir(usuarioId, null, {
+      plataforma: "painel",
+      rotulo: "Painel de parede",
+      origem: origemDe(req),
+      dias: auth.painelDias,
+    });
   });
 
   // Registro do token de push do aparelho

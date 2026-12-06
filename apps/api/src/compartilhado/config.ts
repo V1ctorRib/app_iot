@@ -26,6 +26,10 @@ const objeto = z.object({
   JWT_SEGREDO: z.string().min(32, "JWT_SEGREDO precisa ter pelo menos 32 caracteres"),
   ACESSO_MINUTOS: z.coerce.number().int().positive().default(15),
   RENOVACAO_DIAS: z.coerce.number().int().positive().default(30),
+  // O painel de parede (TV) fica meses sem ninguem para entrar de novo
+  PAINEL_RENOVACAO_DIAS: z.coerce.number().int().positive().default(180),
+  // Fuso das contas de dia e hora (analise, expediente, "hoje")
+  FUSO_HORARIO: z.string().default("America/Sao_Paulo"),
   ADMIN_EMAIL: z.string().email().optional().or(z.literal("")),
   ADMIN_SENHA: z.string().optional(),
   ADMIN_NOME: z.string().default("Administrador"),
