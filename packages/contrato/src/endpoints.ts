@@ -20,6 +20,9 @@ import {
   SessaoDeUsuarioDto,
   SessaoDto,
   TentativasAgrupadasDto,
+  CorpoTutorialVisto,
+  TutorialId,
+  TutorialVistoDto,
 } from "./autenticacao.js";
 import { AvisoDto, ConsultaAvisos, CorpoResolverAviso } from "./avisos.js";
 import {
@@ -168,6 +171,14 @@ export const endpoints = {
     url: "/eu/turno",
     acesso: "turnos.registrar",
     resposta: TurnoDto,
+  }),
+  marcarTutorial: definir({
+    metodo: "POST",
+    url: "/eu/tutoriais/:id",
+    acesso: "autenticado",
+    params: z.object({ id: TutorialId }),
+    corpo: CorpoTutorialVisto,
+    resposta: TutorialVistoDto,
   }),
   definirTurno: definir({
     metodo: "POST",

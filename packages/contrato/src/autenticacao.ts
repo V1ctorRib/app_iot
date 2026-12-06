@@ -32,6 +32,24 @@ export const SessaoDto = z.object({
 export type SessaoDto = z.infer<typeof SessaoDto>;
 
 /** Quem está logado, com o que pode fazer. O app usa para mostrar telas; o servidor confere sempre. */
+/** Os tutoriais guiados: o do app (agente e líder) e o do console (líder, gestão e administração). */
+export const TutorialId = z.enum(["app", "console"]);
+export type TutorialId = z.infer<typeof TutorialId>;
+
+/** Quem já viu (ou pulou) um tutorial, e em qual versão. Uma versão nova é oferecida de novo. */
+export const TutorialVistoDto = z.object({
+  id: TutorialId,
+  versao: z.number().int().min(1),
+  pulado: z.boolean(),
+  vistoEm: DataHora,
+});
+export type TutorialVistoDto = z.infer<typeof TutorialVistoDto>;
+
+export const CorpoTutorialVisto = z.object({
+  versao: z.number().int().min(1).max(1000),
+  pulado: z.boolean(),
+});
+
 export const EuDto = UsuarioDto.extend({
   permissoes: z.array(Permissao),
   escopo: Escopo,
@@ -40,6 +58,7 @@ export const EuDto = UsuarioDto.extend({
   areaSolicitada: AreaResumo.nullable(),
   emServico: z.boolean(),
   sessaoId: z.string(),
+  tutoriais: z.array(TutorialVistoDto),
 });
 export type EuDto = z.infer<typeof EuDto>;
 

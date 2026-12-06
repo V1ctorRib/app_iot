@@ -75,6 +75,8 @@ export function eu(perfil: keyof typeof PERMISSOES, extra: Partial<EuDto> = {}):
     areaSolicitada: null,
     emServico: false,
     sessaoId: "s1",
+    // os testes de tela já viram o tutorial; o teste do tutorial passa tutoriais: []
+    tutoriais: [{ id: "console", versao: 1000, pulado: false, vistoEm: "2026-12-01T12:00:00Z" }],
     ...extra,
   };
 }
