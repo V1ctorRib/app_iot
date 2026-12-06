@@ -11,7 +11,13 @@ import {
 export const ChamadoDto = z.object({
   id: z.string(),
   origemId: z.string(),
-  sala: z.object({ id: z.string(), codigo: z.string(), nome: z.string() }),
+  sala: z.object({
+    id: z.string(),
+    codigo: z.string(),
+    nome: z.string(),
+    andar: z.string().nullable(),
+    bloco: z.string().nullable(),
+  }),
   pedido: z.string(),
   descricao: z.string(),
   prioridade: Prioridade,
@@ -32,6 +38,9 @@ export const ChamadoDto = z.object({
   metaAtendimentoSeg: z.number().int().nullable(),
   /** A última etapa de escalonamento vencida (1, 2...), ou nulo. */
   escalonamentoEtapa: z.number().int().nullable(),
+  /** O que quem concluiu anotou. */
+  observacao: z.string().nullable(),
+  etiquetas: z.array(z.string()),
 });
 export type ChamadoDto = z.infer<typeof ChamadoDto>;
 
@@ -44,7 +53,26 @@ export const EventoChamadoDto = z.object({
 });
 export type EventoChamadoDto = z.infer<typeof EventoChamadoDto>;
 
-export const ChamadoDetalheDto = ChamadoDto.extend({ eventos: z.array(EventoChamadoDto) });
+/** A sala hoje: ajuda quem vai atender a ver se o problema se repete. */
+export const MesmaSalaDto = z.object({
+  hojeTotal: z.number().int(),
+  hojeMesmoPedido: z.number().int(),
+  ultimos: z.array(
+    z.object({
+      id: z.string(),
+      pedido: z.string(),
+      descricao: z.string(),
+      status: StatusChamado,
+      recebidoEm: DataHora,
+      observacao: z.string().nullable(),
+    }),
+  ),
+});
+
+export const ChamadoDetalheDto = ChamadoDto.extend({
+  eventos: z.array(EventoChamadoDto),
+  mesmaSala: MesmaSalaDto,
+});
 export type ChamadoDetalheDto = z.infer<typeof ChamadoDetalheDto>;
 
 export const ResultadoAcaoDto = z.object({
@@ -55,7 +83,15 @@ export const ResultadoAcaoDto = z.object({
 export type ResultadoAcaoDto = z.infer<typeof ResultadoAcaoDto>;
 
 export const FiltrosChamados = z.object({
+  ids: listaNaConsulta(z.string().uuid()).optional(),
   status: listaNaConsulta(StatusChamado).optional(),
+  prioridade: Prioridade.optional(),
+  pedido: z.string().optional(),
+  assumidoPor: z.string().uuid().optional(),
+  /** Busca no pedido, na descrição, na sala e na observação. */
+  q: z.string().trim().max(100).optional(),
+  /** Paginação: recebidos antes deste instante. */
+  antes: z.coerce.date().optional(),
   de: z.coerce.date().optional(),
   ate: z.coerce.date().optional(),
   sala: z.string().optional(),
@@ -64,7 +100,51 @@ export const FiltrosChamados = z.object({
   limite: z.coerce.number().int().optional(),
 });
 
-export const CorpoTransferir = z.object({ area: z.string().min(1) });
+export const CorpoTransferir = z.object({
+  area: z.string().min(1),
+  motivo: z.string().trim().max(200).optional(),
+});
+
+export const CorpoConcluir = z
+  .object({
+    observacao: z.string().trim().max(500).optional(),
+    etiquetas: z.array(z.string().trim().min(1).max(30)).max(5).optional(),
+  })
+  .default({});
+
+export const MeusChamadosDto = z.object({
+  emAndamento: z.array(ChamadoDto),
+  concluidosHoje: z.array(ChamadoDto),
+});
+
+export const ConsultaExportarChamados = z
+  .object({
+    de: z.coerce.date(),
+    ate: z.coerce.date(),
+    area: z.string().optional(),
+    status: listaNaConsulta(StatusChamado).optional(),
+  })
+  .refine((c) => c.ate >= c.de, { message: "O fim vem depois do início" })
+  .refine((c) => c.ate.getTime() - c.de.getTime() <= 366 * 86_400_000, {
+    message: "O período vai até 366 dias",
+  });
+
+// ---- Filtros salvos ----
+export const TelaFiltro = z.enum(["historico", "analise", "auditoria"]);
+export const FiltroSalvoDto = z.object({
+  id: z.string(),
+  tela: TelaFiltro,
+  nome: z.string(),
+  filtros: z.record(z.string(), z.unknown()),
+  criadoEm: DataHora,
+});
+export type FiltroSalvoDto = z.infer<typeof FiltroSalvoDto>;
+export const NovoFiltroSalvo = z.object({
+  tela: TelaFiltro,
+  nome: z.string().trim().min(1).max(60),
+  filtros: z.record(z.string(), z.unknown()),
+});
+export const ConsultaFiltros = z.object({ tela: TelaFiltro });
 
 export const LinhaRelatorioTempos = z.object({
   area: z.string(),

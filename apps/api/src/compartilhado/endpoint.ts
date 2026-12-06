@@ -15,7 +15,8 @@ import type { z } from "zod";
  */
 export function instalarZod(app: FastifyInstance): void {
   app.setValidatorCompiler<z.ZodType>(({ schema }) => (dados) => {
-    const r = schema.safeParse(dados);
+    // sem corpo o Fastify entrega null: vira undefined, para o .default() do schema valer
+    const r = schema.safeParse(dados ?? undefined);
     return r.success ? { value: r.data } : { error: r.error };
   });
   app.setSerializerCompiler<z.ZodType>(

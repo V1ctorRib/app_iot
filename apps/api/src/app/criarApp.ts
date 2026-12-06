@@ -194,7 +194,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
       .map((x) => x.trim().toLowerCase().replace(/^@/, ""))
       .filter(Boolean),
   });
-  rotasChamados(http, chamados);
+  rotasChamados(http, d.db, chamados, fuso);
   rotasRelatorios(http, d.db);
   rotasUsuarios(http, d.db, hub, auditoria, avisos);
   rotasAprovacoes(http, d.db, hub, push, auditoria, avisos);

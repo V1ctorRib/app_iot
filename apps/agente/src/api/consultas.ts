@@ -52,7 +52,7 @@ export function useAcaoChamado() {
       onSettled: atualizar,
     }),
     concluir: useMutation({
-      mutationFn: (id: string) => api.chamar(endpoints.concluir, { params: { id } }),
+      mutationFn: (id: string) => api.chamar(endpoints.concluir, { params: { id }, corpo: {} }),
       onSettled: atualizar,
     }),
     transferir: useMutation({

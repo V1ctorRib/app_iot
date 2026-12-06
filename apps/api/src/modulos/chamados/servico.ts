@@ -1,4 +1,11 @@
-import type { ChamadoDto, EventoChamadoDto, ResultadoAcaoDto } from "@botoeira/contrato";
+import type {
+  ChamadoDetalheDto,
+  ChamadoDto,
+  EventoChamadoDto,
+  FiltrosChamados as FiltrosDoContrato,
+  ResultadoAcaoDto,
+} from "@botoeira/contrato";
+import type { z } from "zod";
 import type pg from "pg";
 import { emTransacao, ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.js";
 import { conflito, invalido, naoEncontrado, proibido } from "../../compartilhado/erros.js";
@@ -49,15 +56,7 @@ export type MotivoDesvinculo = "reinicio" | "pedido_novo";
 
 export type EventoDto = EventoChamadoDto;
 
-export interface FiltrosChamados {
-  status?: StatusChamado[];
-  de?: Date;
-  ate?: Date;
-  sala?: string;
-  area?: string;
-  ordem?: "fila" | "recentes";
-  limite?: number;
-}
+export type FiltrosChamados = Partial<z.infer<typeof FiltrosDoContrato>>;
 
 export type ResultadoAcao = ResultadoAcaoDto;
 
@@ -70,7 +69,9 @@ const SELECT_CHAMADO = `
          c.botoeira_desvinculada_em, c.meta_resposta_seg, c.meta_atendimento_seg,
          (SELECT max((e.detalhe->>'etapa')::int) FROM chamado_eventos e
            WHERE e.chamado_id = c.id AND e.tipo = 'escalonado') AS escalonamento_etapa,
-         c.sala_id, s.codigo AS sala_codigo, s.nome AS sala_nome,
+         c.observacao, c.etiquetas,
+         c.sala_id, s.codigo AS sala_codigo, s.nome AS sala_nome, s.andar AS sala_andar,
+         s.bloco AS sala_bloco,
          c.assumido_por, u.nome AS assumido_nome,
          COALESCE((SELECT json_agg(json_build_object('id', a.id, 'codigo', a.codigo, 'nome', a.nome) ORDER BY a.nome)
                      FROM chamado_areas ca JOIN areas a ON a.id = ca.area_id
@@ -97,9 +98,13 @@ interface Linha {
   meta_resposta_seg: number | null;
   meta_atendimento_seg: number | null;
   escalonamento_etapa: number | null;
+  observacao: string | null;
+  etiquetas: string[];
   sala_id: string;
   sala_codigo: string;
   sala_nome: string;
+  sala_andar: string | null;
+  sala_bloco: string | null;
   assumido_por: string | null;
   assumido_nome: string | null;
   areas: { id: string; codigo: string; nome: string }[];
@@ -111,7 +116,13 @@ function paraDto(r: Linha): ChamadoDto {
   return {
     id: r.id,
     origemId: r.origem_id,
-    sala: { id: r.sala_id, codigo: r.sala_codigo, nome: r.sala_nome },
+    sala: {
+      id: r.sala_id,
+      codigo: r.sala_codigo,
+      nome: r.sala_nome,
+      andar: r.sala_andar,
+      bloco: r.sala_bloco,
+    },
     pedido: r.pedido,
     descricao: r.descricao,
     prioridade: r.prioridade,
@@ -129,6 +140,8 @@ function paraDto(r: Linha): ChamadoDto {
     metaRespostaSeg: r.meta_resposta_seg,
     metaAtendimentoSeg: r.meta_atendimento_seg,
     escalonamentoEtapa: r.escalonamento_etapa,
+    observacao: r.observacao,
+    etiquetas: r.etiquetas,
   };
 }
 
@@ -469,7 +482,19 @@ export class ServicoChamados {
         "EXISTS (SELECT 1 FROM chamado_areas ca WHERE ca.chamado_id = c.id AND ca.area_id = ANY(?::uuid[]))",
         escopo,
       );
+    if (f.ids?.length) add("c.id = ANY(?::uuid[])", f.ids);
     if (f.status?.length) add("c.status = ANY(?)", f.status);
+    if (f.prioridade) add("c.prioridade = ?", f.prioridade);
+    if (f.pedido) add("c.pedido = ?", f.pedido);
+    if (f.assumidoPor) add("c.assumido_por = ?", f.assumidoPor);
+    if (f.antes) add("c.recebido_em < ?", f.antes);
+    if (f.q) {
+      const termo = `%${f.q.replace(/[!%_]/g, (x) => "!" + x)}%`;
+      add(
+        `concat_ws(' ', c.pedido, c.descricao, s.nome, s.codigo, c.observacao) ILIKE ? ESCAPE '!'`,
+        termo,
+      );
+    }
     if (f.de) add("c.recebido_em >= ?", f.de);
     if (f.ate) add("c.recebido_em <= ?", f.ate);
     if (f.sala) add("s.codigo = ?", f.sala);
@@ -491,7 +516,68 @@ export class ServicoChamados {
     return rows.map(paraDto);
   }
 
-  async detalhar(u: UsuarioAtual, id: string): Promise<ChamadoDto & { eventos: EventoDto[] }> {
+  /** Os chamados da sala hoje (no fuso), so das areas que a pessoa ve (regra 1). */
+  private async mesmaSala(u: UsuarioAtual, dto: ChamadoDto, fuso: string) {
+    const escopo = areasDoEscopo(u);
+    const { rows } = await this.db.query<{
+      id: string;
+      pedido: string;
+      descricao: string;
+      status: StatusChamado;
+      recebido_em: Date;
+      observacao: string | null;
+      hoje: boolean;
+    }>(
+      `SELECT c.id, c.pedido, c.descricao, c.status, c.recebido_em, c.observacao,
+              (c.recebido_em AT TIME ZONE $3)::date = (now() AT TIME ZONE $3)::date AS hoje
+         FROM chamados c
+        WHERE c.sala_id = $1 AND c.id <> $2
+          AND ($4::uuid[] IS NULL OR EXISTS (SELECT 1 FROM chamado_areas ca
+                WHERE ca.chamado_id = c.id AND ca.area_id = ANY($4::uuid[])))
+        ORDER BY c.recebido_em DESC LIMIT 50`,
+      [dto.sala.id, dto.id, fuso, escopo],
+    );
+    const hoje = rows.filter((r) => r.hoje);
+    return {
+      hojeTotal: hoje.length + 1,
+      hojeMesmoPedido: hoje.filter((r) => r.pedido === dto.pedido).length + 1,
+      ultimos: rows.slice(0, 5).map((r) => ({
+        id: r.id,
+        pedido: r.pedido,
+        descricao: r.descricao,
+        status: r.status,
+        recebidoEm: r.recebido_em.toISOString(),
+        observacao: r.observacao,
+      })),
+    };
+  }
+
+  /** O que a pessoa esta atendendo e o que ela concluiu hoje (no fuso da operacao). */
+  async meus(
+    u: UsuarioAtual,
+    fuso: string,
+  ): Promise<{ emAndamento: ChamadoDto[]; concluidosHoje: ChamadoDto[] }> {
+    const { rows } = await this.db.query<Linha>(
+      `${SELECT_CHAMADO}
+        WHERE c.assumido_por = $1
+          AND (c.status = 'a_caminho'
+               OR (c.status = 'atendido'
+                   AND (c.concluido_em AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date))
+        ORDER BY c.status = 'a_caminho' DESC, COALESCE(c.concluido_em, c.assumido_em) DESC`,
+      [u.id, fuso],
+    );
+    const todos = rows.map(paraDto);
+    return {
+      emAndamento: todos.filter((c) => c.status === "a_caminho"),
+      concluidosHoje: todos.filter((c) => c.status === "atendido"),
+    };
+  }
+
+  async detalhar(
+    u: UsuarioAtual,
+    id: string,
+    fuso = "America/Sao_Paulo",
+  ): Promise<ChamadoDetalheDto> {
     const dto = await this.buscarVisivel(this.db, u, id, "ver");
     const { rows } = await this.db.query<{
       tipo: string;
@@ -511,6 +597,7 @@ export class ServicoChamados {
     );
     return {
       ...dto,
+      mesmaSala: await this.mesmaSala(u, dto, fuso),
       eventos: rows.map((e) => ({
         tipo: e.tipo,
         criadoEm: e.criado_em.toISOString(),
@@ -551,7 +638,11 @@ export class ServicoChamados {
   }
 
   /** "Concluir": so quem assumiu, ou gestor/administrador (RF05). */
-  async concluir(u: UsuarioAtual, id: string): Promise<ResultadoAcao> {
+  async concluir(
+    u: UsuarioAtual,
+    id: string,
+    nota: { observacao?: string; etiquetas?: string[] } = {},
+  ): Promise<ResultadoAcao> {
     const { dto, avisarBotoeira } = await emTransacao(this.db, async (c) => {
       await travarSalaDoChamado(c, id);
       const atual = await this.buscarVisivel(c, u, id, "concluir", true);
@@ -565,11 +656,22 @@ export class ServicoChamados {
         );
 
       const avisar = await this.ehOChamadoAtivoDaSala(c, id);
+      const etiquetas = [...new Set((nota.etiquetas ?? []).map((e) => e.toLowerCase()))];
       await c.query(
-        `UPDATE chamados SET status = 'atendido', concluido_em = now(), atualizado_em = now() WHERE id = $1`,
-        [id],
+        `UPDATE chamados SET status = 'atendido', concluido_em = now(), atualizado_em = now(),
+                observacao = $2, etiquetas = $3 WHERE id = $1`,
+        [id, nota.observacao || null, etiquetas],
       );
-      await this.evento(c, id, "concluido", u.id, this.areaDoUsuario(u, atual), null);
+      await this.evento(
+        c,
+        id,
+        "concluido",
+        u.id,
+        this.areaDoUsuario(u, atual),
+        nota.observacao || etiquetas.length
+          ? { observacao: nota.observacao || null, etiquetas }
+          : null,
+      );
       return { dto: (await this.buscar(c, id))!, avisarBotoeira: avisar };
     });
     return this.posAcao(dto, avisarBotoeira, "concluido");
@@ -579,7 +681,12 @@ export class ServicoChamados {
    * Transferencia entre areas (RF14 e D6). O agente tira so as areas dele; gestor e administrador
    * tiram todas, menos a Gestao. A Gestao nunca sai: numa emergencia, ela continua acompanhando.
    */
-  async transferir(u: UsuarioAtual, id: string, areaCodigo: string): Promise<ChamadoDto> {
+  async transferir(
+    u: UsuarioAtual,
+    id: string,
+    areaCodigo: string,
+    motivo?: string,
+  ): Promise<ChamadoDto> {
     const { antes, depois, destino } = await emTransacao(this.db, async (c) => {
       await travarSalaDoChamado(c, id);
       const atual = await this.buscarVisivel(c, u, id, "transferir", true);
@@ -620,6 +727,7 @@ export class ServicoChamados {
         de: atual.areas.filter((a) => saem.includes(a.id)).map((a) => a.codigo),
         para: areaCodigo,
         mantidas: atual.areas.filter((a) => ficam.includes(a.id)).map((a) => a.codigo),
+        ...(motivo ? { motivo } : {}),
       });
       return { antes: atual, depois: (await this.buscar(c, id))!, destino };
     });

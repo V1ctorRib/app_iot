@@ -46,7 +46,7 @@ export default function Ajustes() {
     await notificarChamadoLocal({
       id: "teste",
       origemId: "teste",
-      sala: { id: "teste", codigo: "teste", nome: "Teste" },
+      sala: { id: "teste", codigo: "teste", nome: "Teste", andar: null, bloco: null },
       pedido: emergencia ? "emergencia" : "limpeza",
       descricao: emergencia ? "Teste do alarme de emergência" : "Teste de notificação",
       prioridade: emergencia ? "alta" : "normal",
@@ -64,6 +64,8 @@ export default function Ajustes() {
       metaRespostaSeg: null,
       metaAtendimentoSeg: null,
       escalonamentoEtapa: null,
+      observacao: null,
+      etiquetas: [],
     });
     setPush("Notificação de teste enviada. Ela deve aparecer no topo da tela, com som e vibração.");
   }
