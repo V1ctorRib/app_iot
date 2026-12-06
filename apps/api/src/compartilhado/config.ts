@@ -40,9 +40,6 @@ const objeto = z.object({
   MQTT_RAIZ: z.string().default("hubgoias7f3a/botoeira"),
   PUSH_HABILITADO: booleano,
   EXPO_ACCESS_TOKEN: z.string().optional(),
-  BOTOEIRA_OFFLINE_MINUTOS: z.coerce.number().int().positive().default(5),
-  // Sala "aguardando" sem nenhum chamado no sistema ha mais destes minutos: avisa a gestao
-  SALA_SEM_CHAMADO_MINUTOS: z.coerce.number().int().positive().default(2),
   WEB_DIR: z.string().optional(),
   // Autocadastro pelo app (a propria pessoa cria a conta e escolhe a area)
   CADASTRO_ABERTO: booleano,

@@ -79,14 +79,14 @@ export class ServicoBotoeiras {
   }
 
   /** RF13: avisa a gestao sobre botoeiras offline ha mais de `minutos`. */
-  async avisarOfflineProlongado(minutos: number): Promise<number> {
+  async avisarOfflineProlongado(minutos: number, agora = new Date()): Promise<number> {
     const { rows } = await this.db.query<{ codigo: string; nome: string }>(
       `UPDATE botoeiras b SET offline_avisado = true
          FROM salas s
         WHERE s.id = b.sala_id AND s.ativa AND b.status = 'offline' AND NOT b.offline_avisado
-          AND (b.ultimo_sinal_em IS NULL OR b.ultimo_sinal_em < now() - make_interval(mins => $1))
+          AND (b.ultimo_sinal_em IS NULL OR b.ultimo_sinal_em < $2::timestamptz - make_interval(mins => $1))
        RETURNING s.codigo, s.nome`,
-      [minutos],
+      [minutos, agora],
     );
     for (const s of rows) {
       this.hub.enviarParaGestao({ tipo: "aviso.botoeira_offline", dados: { sala: s } });
@@ -108,18 +108,18 @@ export class ServicoBotoeiras {
    * que ela acompanhe: o chamado se perdeu no caminho (ex.: backend fora do ar). Avisa a gestao uma
    * vez por episodio, para alguem ir ate a sala.
    */
-  async avisarAguardandoSemChamado(minutos: number): Promise<number> {
+  async avisarAguardandoSemChamado(minutos: number, agora = new Date()): Promise<number> {
     const { rows } = await this.db.query<{ codigo: string; nome: string }>(
       `UPDATE botoeiras b SET aguardando_avisado = true
          FROM salas s
         WHERE s.id = b.sala_id AND s.ativa AND b.status <> 'offline' AND b.estado = 'aguardando'
           AND NOT b.aguardando_avisado
-          AND b.estado_desde <= now() - make_interval(mins => $1)
+          AND b.estado_desde <= $2::timestamptz - make_interval(mins => $1)
           AND NOT EXISTS (SELECT 1 FROM chamados c
                            WHERE c.sala_id = b.sala_id AND c.status IN ('aguardando', 'a_caminho')
                              AND c.botoeira_desvinculada_em IS NULL)
        RETURNING s.codigo, s.nome`,
-      [minutos],
+      [minutos, agora],
     );
     for (const s of rows) {
       this.hub.enviarParaGestao({ tipo: "aviso.sala_sem_chamado", dados: { sala: s, minutos } });

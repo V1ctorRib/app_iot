@@ -79,20 +79,13 @@ mqtt = new IntegracaoMqtt(config, app.chamados, app.botoeiras, app.hub, log);
 await app.http.listen({ port: config.PORTA, host: config.HOST });
 mqtt.conectar();
 
-// RF13: aviso de botoeira offline por tempo prolongado
-// e sala "aguardando" sem chamado no sistema (o chamado se perdeu no caminho)
-const monitor = setInterval(() => {
-  app.botoeiras
-    .avisarOfflineProlongado(config.BOTOEIRA_OFFLINE_MINUTOS)
-    .catch((e) => log.error(String(e)));
-  app.botoeiras
-    .avisarAguardandoSemChamado(config.SALA_SEM_CHAMADO_MINUTOS)
-    .catch((e) => log.error(String(e)));
-}, 60_000);
+// Tarefas periodicas (monitor das botoeiras, escalonamento, achados, retencao): ADR-0007
+await app.agendador.registrarEvento("backend_iniciado").catch(() => undefined);
+app.agendador.iniciar();
 
 async function encerrar(sinal: string) {
   log.info(`recebido ${sinal}, encerrando...`);
-  clearInterval(monitor);
+  app.agendador.parar();
   await mqtt?.encerrar().catch(() => undefined);
   await app.http.close();
   await db.end();

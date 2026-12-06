@@ -7,7 +7,9 @@ import fastifyJwt from "@fastify/jwt";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
+import { Agendador } from "../agendador/agendador.js";
 import type { Config } from "../compartilhado/config.js";
+import { relogioDoSistema, type Relogio } from "../compartilhado/relogio.js";
 import type { Db } from "../compartilhado/db.js";
 import { instalarZod, registrarEndpoint } from "../compartilhado/endpoint.js";
 import { ErroHttp } from "../compartilhado/erros.js";
@@ -52,6 +54,8 @@ export interface DependenciasApp {
   /** Pasta com o build web do app (apps/agente/dist). Opcional. */
   pastaWeb?: string;
   logger?: boolean;
+  /** Relogio do agendador e das contas de tempo (os testes usam um falso). */
+  relogio?: Relogio;
   /** Para onde vao os logs (padrao: saida padrao). Usado nos testes. */
   destinoLog?: { write(linha: string): void };
 }
@@ -64,6 +68,9 @@ export interface App {
   auth: ServicoAutenticacao;
   auditoria: ServicoAuditoria;
   config: ServicoConfiguracoes;
+  agendador: Agendador;
+  relogio: Relogio;
+  fuso: string;
 }
 
 /** TRUST_PROXY ("10.0.0.5,172.16.0.0/12") -> lista para o Fastify; vazio -> false. */
@@ -148,6 +155,9 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   const hub = new HubTempoReal();
   const auditoria = new ServicoAuditoria(d.db);
   const config = new ServicoConfiguracoes(d.db);
+  const relogio = d.relogio ?? relogioDoSistema;
+  const fuso = d.config.FUSO_HORARIO ?? "America/Sao_Paulo";
+  const agendador = new Agendador(d.db, relogio, fuso, log);
   const push = new ServicoPush(d.db, d.enviadorPush);
   const auth = new ServicoAutenticacao(
     d.db,
@@ -216,5 +226,20 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     return rep.code(banco ? 200 : 503).send({ ok: banco && mqtt, banco, mqtt });
   });
 
-  return { http, hub, chamados, botoeiras, auth, auditoria, config };
+  // RF13: botoeira offline por tempo prolongado, e sala "aguardando" sem chamado no sistema
+  // (o chamado se perdeu no caminho). Os minutos vem das Configuracoes (avisos).
+  agendador.registrar({
+    nome: "monitor.botoeiras",
+    intervaloMs: 60_000,
+    executar: async (agora) => {
+      const avisos = await config.obter("avisos");
+      return {
+        offline: await botoeiras.avisarOfflineProlongado(avisos.botoeiraOfflineMin, agora),
+        semChamado: await botoeiras.avisarAguardandoSemChamado(avisos.salaSemChamadoMin, agora),
+      };
+    },
+  });
+  http.addHook("onClose", async () => agendador.parar());
+
+  return { http, hub, chamados, botoeiras, auth, auditoria, config, agendador, relogio, fuso };
 }

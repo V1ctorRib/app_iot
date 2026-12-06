@@ -54,11 +54,28 @@ export class PushFalso implements EnviadorPush {
   }
 }
 
+/** Relogio dos testes: comeca agora e anda quando o teste manda. */
+export class RelogioFalso {
+  constructor(public atual = new Date()) {}
+  agora(): Date {
+    return new Date(this.atual);
+  }
+  avancar(minutos: number): Date {
+    this.atual = new Date(this.atual.getTime() + minutos * 60_000);
+    return this.agora();
+  }
+  definir(d: Date | string): Date {
+    this.atual = new Date(d);
+    return this.agora();
+  }
+}
+
 export interface Ambiente {
   db: Db;
   app: App;
   mqtt: PublicadorFalso;
   push: PushFalso;
+  relogio: RelogioFalso;
 }
 
 const SENHA = "SenhaForte@123";
@@ -78,6 +95,7 @@ export async function criarAppDeTeste(
   push: PushFalso,
   config: Partial<ConfigApp> = {},
   destinoLog?: { write(linha: string): void },
+  relogio?: RelogioFalso,
 ): Promise<App> {
   const app = await criarApp({
     config: { ...CONFIG_TESTE, ...config },
@@ -87,6 +105,7 @@ export async function criarAppDeTeste(
     mqttConectado: () => true,
     logger: destinoLog !== undefined,
     destinoLog,
+    relogio,
   });
   await app.http.ready();
   return app;
@@ -99,14 +118,15 @@ export async function criarAmbiente(config: Partial<ConfigApp> = {}): Promise<Am
   await migrar(db);
   const mqtt = new PublicadorFalso();
   const push = new PushFalso();
-  const app = await criarAppDeTeste(db, mqtt, push, config);
-  return { db, app, mqtt, push };
+  const relogio = new RelogioFalso();
+  const app = await criarAppDeTeste(db, mqtt, push, config, undefined, relogio);
+  return { db, app, mqtt, push, relogio };
 }
 
 /** Limpa os dados variaveis, mantendo areas e rotas iniciais. */
 export async function limpar(a: Ambiente): Promise<void> {
   await a.db.query(
-    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
+    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
   );
   await a.db.query("SELECT semear_configuracoes()");
   a.app.config.limparCache();
@@ -114,6 +134,7 @@ export async function limpar(a: Ambiente): Promise<void> {
   a.mqtt.online = true;
   a.push.enviados = [];
   a.push.falhar = false;
+  a.relogio.definir(new Date());
 }
 
 export interface UsuarioTeste {
