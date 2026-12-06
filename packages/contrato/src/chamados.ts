@@ -27,6 +27,11 @@ export const ChamadoDto = z.object({
   canceladoEm: DataHora.nullable(),
   /** A botoeira deixou de acompanhar o chamado (reiniciou ou a sala fez outro pedido). Ele continua valendo. */
   botoeiraDesvinculadaEm: DataHora.nullable(),
+  /** A meta vigente quando o chamado chegou (segundos). */
+  metaRespostaSeg: z.number().int().nullable(),
+  metaAtendimentoSeg: z.number().int().nullable(),
+  /** A última etapa de escalonamento vencida (1, 2...), ou nulo. */
+  escalonamentoEtapa: z.number().int().nullable(),
 });
 export type ChamadoDto = z.infer<typeof ChamadoDto>;
 

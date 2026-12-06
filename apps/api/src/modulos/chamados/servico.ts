@@ -11,6 +11,8 @@ import {
 import { alcanca, areasDoEscopo, negarAcesso, tem } from "../permissoes/escopo.js";
 import { carregarRotas, idDaArea, resolverAreas } from "../areas/roteamento.js";
 import type { ServicoAvisos } from "../avisos/servico.js";
+import type { ServicoConfiguracoes } from "../configuracoes/servico.js";
+import { dentroDoExpediente } from "../notificacoes/expediente.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
 import type { PushDeChamado } from "../notificacoes/pushDeChamado.js";
 import type { ServicoPush } from "../notificacoes/push.js";
@@ -65,7 +67,9 @@ export type ResultadoAcao = ResultadoAcaoDto;
 const SELECT_CHAMADO = `
   SELECT c.id, c.origem_id, c.pedido, c.descricao, c.prioridade, c.status, c.tentativas,
          c.hora_botoeira, c.sem_rota, c.recebido_em, c.assumido_em, c.concluido_em, c.cancelado_em,
-         c.botoeira_desvinculada_em,
+         c.botoeira_desvinculada_em, c.meta_resposta_seg, c.meta_atendimento_seg,
+         (SELECT max((e.detalhe->>'etapa')::int) FROM chamado_eventos e
+           WHERE e.chamado_id = c.id AND e.tipo = 'escalonado') AS escalonamento_etapa,
          c.sala_id, s.codigo AS sala_codigo, s.nome AS sala_nome,
          c.assumido_por, u.nome AS assumido_nome,
          COALESCE((SELECT json_agg(json_build_object('id', a.id, 'codigo', a.codigo, 'nome', a.nome) ORDER BY a.nome)
@@ -90,6 +94,9 @@ interface Linha {
   concluido_em: Date | null;
   cancelado_em: Date | null;
   botoeira_desvinculada_em: Date | null;
+  meta_resposta_seg: number | null;
+  meta_atendimento_seg: number | null;
+  escalonamento_etapa: number | null;
   sala_id: string;
   sala_codigo: string;
   sala_nome: string;
@@ -119,6 +126,9 @@ function paraDto(r: Linha): ChamadoDto {
     concluidoEm: iso(r.concluido_em),
     canceladoEm: iso(r.cancelado_em),
     botoeiraDesvinculadaEm: iso(r.botoeira_desvinculada_em),
+    metaRespostaSeg: r.meta_resposta_seg,
+    metaAtendimentoSeg: r.meta_atendimento_seg,
+    escalonamentoEtapa: r.escalonamento_etapa,
   };
 }
 
@@ -155,9 +165,27 @@ export class ServicoChamados {
     private log: { info(m: string): void; warn(m: string): void; error(m: string): void },
     private avisos: ServicoAvisos,
     private pushDeChamado: PushDeChamado,
+    private config: ServicoConfiguracoes,
   ) {}
 
   // ========================= ENTRADA (botoeira) ============================
+
+  /** A meta da area principal; a emergencia pode ter uma meta de resposta propria. */
+  private async metaDoChamado(
+    areaId: string,
+    prioridade: "normal" | "alta",
+  ): Promise<{ resposta: number; atendimento: number | null }> {
+    const metas = await this.config.obter("metas", areaId);
+    const emergencia = await this.config.obter("emergencia");
+    const respostaMin =
+      prioridade === "alta" && emergencia.metaRespostaMin !== null
+        ? emergencia.metaRespostaMin
+        : metas.respostaMin;
+    return {
+      resposta: respostaMin * 60,
+      atendimento: metas.atendimentoMin === null ? null : metas.atendimentoMin * 60,
+    };
+  }
 
   /**
    * Chamado vindo da botoeira. Idempotente: reenvio (mesma sala + origem_id, ainda aberto)
@@ -236,10 +264,12 @@ export class ServicoChamados {
         const semRota = areaIds.length === 0;
         if (semRota) areaIds = [await idDaArea(c, "triagem")];
 
+        const meta = await this.metaDoChamado(areaIds[0]!, msg.prioridade);
         const ins = await c.query<{ id: string }>(
           `INSERT INTO chamados (origem_id, sala_id, pedido, descricao, prioridade, area_principal_id, status,
-                                 tentativas, hora_botoeira, sem_rota, recebido_em)
-           VALUES ($1, $2, $3, $4, $5, $6, 'aguardando', $7, $8, $9, $10) RETURNING id`,
+                                 tentativas, hora_botoeira, sem_rota, recebido_em, meta_resposta_seg,
+                                 meta_atendimento_seg)
+           VALUES ($1, $2, $3, $4, $5, $6, 'aguardando', $7, $8, $9, $10, $11, $12) RETURNING id`,
           [
             msg.id,
             salaId,
@@ -251,6 +281,8 @@ export class ServicoChamados {
             msg.hora ?? null,
             semRota,
             recebidoEm,
+            meta.resposta,
+            meta.atendimento,
           ],
         );
         const id = ins.rows[0]!.id;
@@ -352,6 +384,72 @@ export class ServicoChamados {
       await this.responderBotoeira(salaCodigo, "concluido");
       return true;
     });
+  }
+
+  // ========================= ESCALONAMENTO (agendador) =====================
+
+  /**
+   * Chamados aguardando ha mais que cada etapa (multiplo da meta de resposta, ou minutos fixos da
+   * area principal) ganham o evento `escalonado`, uma vez por etapa, e o aviso para os lideres ou a
+   * gestao. Nunca muda o status nem as areas (regra 4). Fora do expediente da area, so emergencia.
+   * Olha so as ultimas 24 h: um chamado esquecido ha dias nao gera aviso novo a cada minuto.
+   */
+  async escalonar(agora: Date, fuso: string): Promise<number> {
+    const { rows } = await this.db.query<{
+      id: string;
+      area_principal_id: string;
+      prioridade: "normal" | "alta";
+      recebido_em: Date;
+      meta_resposta_seg: number | null;
+    }>(
+      `SELECT id, area_principal_id, prioridade, recebido_em, meta_resposta_seg FROM chamados
+        WHERE status = 'aguardando' AND recebido_em <= $1::timestamptz
+          AND recebido_em > $1::timestamptz - interval '24 hours'`,
+      [agora],
+    );
+    let escalonados = 0;
+    for (const c of rows) {
+      const { etapas } = await this.config.obter("escalonamento", c.area_principal_id);
+      if (etapas.length === 0) continue;
+      if (
+        c.prioridade !== "alta" &&
+        !dentroDoExpediente(await this.config.obter("expediente", c.area_principal_id), agora, fuso)
+      )
+        continue;
+      const meta = c.meta_resposta_seg ?? 600;
+      const espera = (agora.getTime() - c.recebido_em.getTime()) / 1000;
+      for (const [i, e] of etapas.entries()) {
+        const prazo = e.aposMin !== undefined ? e.aposMin * 60 : (e.multiploMeta ?? 1) * meta;
+        if (espera < prazo) continue;
+        const etapa = i + 1;
+        const ins = await this.db.query(
+          `INSERT INTO chamado_eventos (chamado_id, tipo, detalhe, criado_em)
+           VALUES ($1, 'escalonado', $2, $3)
+           ON CONFLICT (chamado_id, ((detalhe->>'etapa')::int)) WHERE tipo = 'escalonado' DO NOTHING
+           RETURNING id`,
+          [c.id, { etapa, avisar: e.avisar, prazoSeg: prazo }, agora],
+        );
+        if (!ins.rowCount) continue;
+        escalonados++;
+        const dto = await this.buscar(this.db, c.id);
+        if (!dto) continue;
+        const areaIds = dto.areas.map((a) => a.id);
+        await this.avisos.abrir({
+          tipo: "escalonamento",
+          chave: `escalonamento:${dto.id}:${etapa}`,
+          severidade: dto.prioridade === "alta" || etapa > 1 ? "critico" : "atencao",
+          areaIds,
+          salaId: dto.sala.id,
+          chamadoId: dto.id,
+          titulo: `${dto.sala.nome}: chamado sem resposta`,
+          texto: `"${dto.descricao}" espera há ${Math.floor(espera / 60)} min (meta de ${Math.round(meta / 60)} min).`,
+          dados: { etapa, prazoSeg: prazo },
+          para: [e.avisar],
+        });
+        this.hub.enviarParaAreas(areaIds, { tipo: "chamado.atualizado", dados: dto });
+      }
+    }
+    return escalonados;
   }
 
   // ========================= CONSULTAS (app) ===============================

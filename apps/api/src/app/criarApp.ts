@@ -183,6 +183,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     log,
     avisos,
     new PushDeChamado(d.db, push, config, relogio, fuso),
+    config,
   );
 
   registrarAutenticacao(http, d.db);
@@ -250,6 +251,12 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
         salasNovas: await botoeiras.avisarSalasNovas(),
       };
     },
+  });
+  // Escalonamento: chamado aguardando alem da meta avisa os lideres e depois a gestao
+  agendador.registrar({
+    nome: "chamados.escalonar",
+    intervaloMs: 60_000,
+    executar: async (agora) => ({ escalonados: await chamados.escalonar(agora, fuso) }),
   });
   // Turno esquecido aberto fecha na duracao maxima (Configuracoes > turnos)
   agendador.registrar({

@@ -61,6 +61,9 @@ export default function Ajustes() {
       concluidoEm: null,
       canceladoEm: null,
       botoeiraDesvinculadaEm: null,
+      metaRespostaSeg: null,
+      metaAtendimentoSeg: null,
+      escalonamentoEtapa: null,
     });
     setPush("Notificação de teste enviada. Ela deve aparecer no topo da tela, com som e vibração.");
   }

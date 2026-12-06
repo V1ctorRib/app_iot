@@ -23,6 +23,8 @@ export interface NovoAviso {
   chamadoId?: string | null;
   usuarioId?: string | null;
   dados?: Record<string, unknown>;
+  /** Quem recebe o push, no lugar de avisos.destinos (ex.: a etapa do escalonamento). */
+  para?: ("gestao" | "lideres")[];
 }
 
 type Log = { error(m: string): void };
@@ -129,7 +131,7 @@ export class ServicoAvisos {
         tipo: novo ? "aviso.novo" : "aviso.atualizado",
         dados: dto,
       });
-      if (novo) await this.pushDaAbertura(dto);
+      if (novo) await this.pushDaAbertura(dto, a.para);
       return dto;
     } catch (e) {
       this.log.error(`falha ao abrir o aviso ${a.chave}: ${(e as Error).message}`);
@@ -236,11 +238,12 @@ export class ServicoAvisos {
     }
   }
 
-  private async pushDaAbertura(dto: AvisoDto): Promise<void> {
+  private async pushDaAbertura(dto: AvisoDto, para?: ("gestao" | "lideres")[]): Promise<void> {
     const destino = (await this.config.obter("avisos")).destinos[dto.tipo];
-    if (!destino?.push || destino.para.length === 0) return;
+    const quem = para ?? destino?.para ?? [];
+    if (!destino?.push || quem.length === 0) return;
     void this.push
-      .paraAviso(dto.areaIds, destino.para, {
+      .paraAviso(dto.areaIds, quem, {
         titulo: dto.titulo,
         corpo: dto.texto,
         dados: { avisoId: dto.id, ...(dto.chamadoId ? { chamadoId: dto.chamadoId } : {}) },
