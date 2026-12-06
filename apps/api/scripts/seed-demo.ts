@@ -188,14 +188,18 @@ await db.query(
 );
 
 // ---- Turnos: dias uteis das 8h as 17h; na Manutencao, o Mauro so de manha ----
-for (let d = 28; d >= 1; d--) {
+for (let d = 28; d >= 0; d--) {
   if (diaDaSemana(d) > 5) continue;
+  // hoje: só se o expediente já começou; quem está no horário fica em serviço (turno aberto)
+  if (d === 0 && local(0, 8) > HOJE) continue;
   for (const u of usuarios.filter((x) => x.perfil === "agente")) {
-    const fim = u.email === "manutencao2@demo.local" ? 12 : 17;
+    const fimDoDia = local(d, u.email === "manutencao2@demo.local" ? 12 : 17);
+    const fim = d === 0 && fimDoDia > HOJE ? null : fimDoDia;
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO turnos (usuario_id, inicio, fim, encerrado_por) VALUES ($1, $2, $3, 'proprio')
+      `INSERT INTO turnos (usuario_id, inicio, fim, encerrado_por)
+       VALUES ($1, $2, $3, CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE 'proprio' END)
        RETURNING id`,
-      [ids[u.email], local(d, 8), local(d, fim)],
+      [ids[u.email], local(d, 8), fim],
     );
     await db.query(
       "INSERT INTO turno_areas (turno_id, area_id) SELECT $1, area_id FROM usuario_areas WHERE usuario_id = $2",
@@ -276,6 +280,21 @@ async function chamado(c: {
     "INSERT INTO chamado_eventos (chamado_id, tipo, detalhe, criado_em) VALUES ($1, 'criado', $2, $3)",
     [id, { tentativa: 1 }, c.recebido],
   );
+  if (assumido)
+    await db.query(
+      "INSERT INTO chamado_eventos (chamado_id, tipo, usuario_id, criado_em) VALUES ($1, 'a_caminho', $2, $3)",
+      [id, quem, assumido],
+    );
+  if (concluido)
+    await db.query(
+      "INSERT INTO chamado_eventos (chamado_id, tipo, usuario_id, criado_em) VALUES ($1, 'concluido', $2, $3)",
+      [id, quem, concluido],
+    );
+  if (cancelado)
+    await db.query(
+      "INSERT INTO chamado_eventos (chamado_id, tipo, criado_em) VALUES ($1, 'cancelado', $2)",
+      [id, cancelado],
+    );
   if (c.transferidoDe)
     await db.query(
       `INSERT INTO chamado_eventos (chamado_id, tipo, area_id, detalhe, criado_em)
@@ -291,10 +310,12 @@ async function chamado(c: {
   return id;
 }
 
-for (let d = 28; d >= 1; d--) {
+for (let d = 28; d >= 0; d--) {
   const dia = diaDaSemana(d);
   const util = dia <= 5;
   for (let hora = 7; hora < 22; hora++) {
+    // hoje, só o que já teve tempo de ser concluído
+    if (d === 0 && local(0, hora + 1) > new Date(HOJE.getTime() - 3_600_000)) break;
     for (const area of Object.keys(RITMO)) {
       const ritmo = (util ? RITMO[area]! : RITMO[area]! / 4) * (hora >= 8 && hora < 18 ? 1 : 0.2);
       // a Manutencao fica sobrecarregada as tercas e quintas a tarde, com uma pessoa so
@@ -318,7 +339,7 @@ for (let d = 28; d >= 1; d--) {
     }
   }
   // uma emergencia por semana
-  if (d % 7 === 3)
+  if (d % 7 === 3 && d > 0)
     await chamado({
       sala: escolher(salas).codigo,
       area: "seguranca",

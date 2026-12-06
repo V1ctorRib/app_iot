@@ -51,6 +51,28 @@ describe("ClienteApi", () => {
     expect((f.mock.calls[1]![1]!.headers as Record<string, string>).authorization).toBe("Bearer A");
   });
 
+  it("adota a sessão de outra entrada (convite, painel) e avisa quem ouve", async () => {
+    const arm = memoria();
+    const c = new ClienteApi({
+      armazenamento: arm,
+      prefixo: "botoeira.console",
+      servidorPadrao: "http://s",
+      agora: () => 1000,
+    });
+    const ouvinte = vi.fn();
+    c.aoMudarSessao(ouvinte);
+    const s = await c.adotar({
+      tokenAcesso: "A",
+      tokenRenovacao: "R",
+      expiraEmSegundos: 60,
+      usuario: { ...usuario, perfil: "painel" },
+    } as never);
+    expect(s.expiraEm).toBe(61_000);
+    expect(c.sessaoAtual?.usuario.perfil).toBe("painel");
+    expect(JSON.parse(arm.dados.get("botoeira.console.sessao")!).tokenAcesso).toBe("A");
+    expect(ouvinte).toHaveBeenCalledWith(s);
+  });
+
   it("renova uma vez só quando várias chamadas pegam o token vencido", async () => {
     const arm = memoria();
     let agora = 0;

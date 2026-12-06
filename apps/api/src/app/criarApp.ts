@@ -68,6 +68,8 @@ export interface DependenciasApp {
   mqttConectado?: () => boolean;
   /** Pasta com o build web do app (apps/agente/dist). Opcional. */
   pastaWeb?: string;
+  /** Pasta com o build do console (apps/console/dist). Opcional. */
+  pastaConsole?: string;
   logger?: boolean;
   /** Relogio do agendador e das contas de tempo (os testes usam um falso). */
   relogio?: Relogio;
@@ -239,15 +241,31 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
       wildcard: true,
       index: "index.html",
     });
-    http.get("/", (_req, rep) => rep.redirect("/app/"));
     http.get("/app", (_req, rep) => rep.redirect("/app/"));
   }
+  // Console web (build do apps/console) em /console: gestão, administração e o painel de parede
+  const comConsole = !!d.pastaConsole && existsSync(join(d.pastaConsole, "index.html"));
+  if (comConsole) {
+    await http.register(fastifyStatic, {
+      root: d.pastaConsole!,
+      prefix: "/console/",
+      wildcard: true,
+      index: "index.html",
+      decorateReply: !comApp,
+    });
+    http.get("/console", (_req, rep) => rep.redirect("/console/"));
+  }
+  // A raiz leva ao console quando ele existe (no computador); o app do agente fica em /app
+  if (comConsole || comApp)
+    http.get("/", (_req, rep) => rep.redirect(comConsole ? "/console/" : "/app/"));
   // Rota inexistente: sempre por aqui. O 404 padrao do Fastify registra a URL inteira no log,
   // com a query (ex.: um token na URL do WebSocket digitada errado).
   http.setNotFoundHandler((req, rep) => {
     // SPA: rotas do app (ex.: /app/fila) devolvem o index.html
     if (comApp && req.method === "GET" && req.url.startsWith("/app/"))
-      return rep.sendFile("index.html");
+      return rep.sendFile("index.html", d.pastaWeb!);
+    if (comConsole && req.method === "GET" && req.url.startsWith("/console/"))
+      return rep.sendFile("index.html", d.pastaConsole!);
     return rep.code(404).send({ codigo: "nao_encontrado", mensagem: "Rota não encontrada" });
   });
 

@@ -41,6 +41,7 @@ const objeto = z.object({
   PUSH_HABILITADO: booleano,
   EXPO_ACCESS_TOKEN: z.string().optional(),
   WEB_DIR: z.string().optional(),
+  CONSOLE_WEB_DIR: z.string().optional(),
   // Autocadastro pelo app (a propria pessoa cria a conta e escolhe a area)
   CADASTRO_ABERTO: booleano,
   // Opcional: so aceita e-mails desses dominios, separados por virgula (ex.: hubgoias.com.br)

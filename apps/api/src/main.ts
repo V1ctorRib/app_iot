@@ -67,6 +67,10 @@ const app = await criarApp({
   pastaWeb: config.WEB_DIR
     ? resolve(config.WEB_DIR)
     : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agente", "dist"),
+  // build do console: pnpm --filter @botoeira/console build
+  pastaConsole: config.CONSOLE_WEB_DIR
+    ? resolve(config.CONSOLE_WEB_DIR)
+    : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "console", "dist"),
 });
 
 const log = {

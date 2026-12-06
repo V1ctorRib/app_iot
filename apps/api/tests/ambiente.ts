@@ -96,8 +96,10 @@ export async function criarAppDeTeste(
   config: Partial<ConfigApp> = {},
   destinoLog?: { write(linha: string): void },
   relogio?: RelogioFalso,
+  extra: Partial<DependenciasApp> = {},
 ): Promise<App> {
   const app = await criarApp({
+    ...extra,
     config: { ...CONFIG_TESTE, ...config },
     db,
     enviadorPush: push,

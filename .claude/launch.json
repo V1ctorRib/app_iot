@@ -8,6 +8,12 @@
       "port": 3000
     },
     {
+      "name": "console",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@botoeira/console", "dev"],
+      "port": 5173
+    },
+    {
       "name": "agente",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@botoeira/agente", "web"],

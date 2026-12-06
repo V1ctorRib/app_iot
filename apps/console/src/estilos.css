@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "@botoeira/design-system/tokens.css";
+@import "@botoeira/design-system/theme.css";
+/* em camada, para os utilitários do Tailwind poderem ajustar as classes do Base Nuvem */
+@import "@botoeira/design-system/base.css" layer(components);
+
+html,
+body {
+  margin: 0;
+  background: var(--bn-canvas);
+}
+.app {
+  min-height: 100vh;
+}
+.menu {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  max-height: 100vh;
+  overflow-y: auto;
+}

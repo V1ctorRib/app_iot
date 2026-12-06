@@ -143,6 +143,13 @@ export class ClienteApi {
     return s;
   }
 
+  /** Guarda a sessão devolvida por outra entrada (convite aceito, código do painel). */
+  async adotar(r: SessaoDto): Promise<Sessao> {
+    const s = this.paraSessao(r);
+    await this.salvar(s);
+    return s;
+  }
+
   /** Atualiza os dados do usuário guardados na sessão (ex.: depois do primeiro acesso). */
   async atualizarUsuario(usuario: UsuarioDto) {
     if (this.sessao) await this.salvar({ ...this.sessao, usuario });
