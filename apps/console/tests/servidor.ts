@@ -38,10 +38,30 @@ const PERMISSOES: Record<string, Permissao[]> = {
     "config.ver",
   ],
   painel: ["painel.ver"],
+  administrador: [
+    "chamados.ver",
+    "chamados.ver_todas_areas",
+    "chamados.exportar",
+    "operacao.ver",
+    "avisos.receber",
+    "avisos.resolver",
+    "analise.ver",
+    "analise.ver_pessoas",
+    "sistema.ver",
+    "painel.ver",
+    "config.ver",
+    "config.gerir",
+    "usuarios.aprovar",
+    "usuarios.gerir",
+    "areas.gerir",
+    "salas.gerir",
+    "rotas.gerir",
+    "auditoria.ver",
+  ],
 };
 
 export function eu(perfil: keyof typeof PERMISSOES, extra: Partial<EuDto> = {}): EuDto {
-  const todas = perfil === "gestor" || perfil === "painel";
+  const todas = perfil === "gestor" || perfil === "painel" || perfil === "administrador";
   return {
     id: `u-${perfil}`,
     nome: `Pessoa ${perfil}`,
@@ -76,6 +96,22 @@ export function entrarComo(pessoa: EuDto) {
     http.get(`${API}/avisos`, () => HttpResponse.json([])),
     http.get(`${API}/aprovacoes`, () => HttpResponse.json([])),
   );
+}
+
+/** Guarda os corpos mandados a um POST, PUT ou PATCH, e responde com o JSON dado. */
+export function receber(
+  metodo: "post" | "put" | "patch",
+  caminho: string,
+  resposta: JsonBodyType = {},
+) {
+  const corpos: unknown[] = [];
+  servidor.use(
+    http[metodo](`${API}${caminho}`, async ({ request }) => {
+      corpos.push(await request.json().catch(() => null));
+      return HttpResponse.json(resposta);
+    }),
+  );
+  return corpos;
 }
 
 /** Responde um GET com um JSON e guarda as URLs pedidas. */
