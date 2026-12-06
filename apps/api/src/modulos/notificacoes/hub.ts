@@ -53,6 +53,20 @@ export class HubTempoReal {
       if (c.permissoes.has("avisos.receber") && c.escopo.todas) this.enviar(c, msg);
   }
 
+  /**
+   * Avisos: para quem recebe avisos e alcanca alguma area do aviso. Aviso sem area e da operacao
+   * toda: so para quem ve todas as areas.
+   */
+  enviarAviso(areaIds: readonly string[], evento: EventoTempoReal): void {
+    const msg = JSON.stringify(evento);
+    for (const c of this.conexoes)
+      if (
+        c.permissoes.has("avisos.receber") &&
+        (areaIds.length === 0 ? c.escopo.todas : alcanca(c, areaIds))
+      )
+        this.enviar(c, msg);
+  }
+
   /** Derruba as conexoes do usuario (logout, desativacao, mudanca de areas). */
   desconectarUsuario(usuarioId: string, motivo = "sessao_encerrada"): void {
     for (const c of this.conexoes) {

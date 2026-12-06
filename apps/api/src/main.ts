@@ -74,7 +74,9 @@ const log = {
   warn: (m: string) => app.http.log.warn(m),
   error: (m: string) => app.http.log.error(m),
 };
-mqtt = new IntegracaoMqtt(config, app.chamados, app.botoeiras, app.hub, log);
+mqtt = new IntegracaoMqtt(config, app.chamados, app.botoeiras, app.avisos, log, (tipo) =>
+  app.agendador.registrarEvento(tipo),
+);
 
 await app.http.listen({ port: config.PORTA, host: config.HOST });
 mqtt.conectar();

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app/criarApp.js";
 import { ServicoPush } from "../../src/modulos/notificacoes/push.js";
+import { ServicoAvisos } from "../../src/modulos/avisos/servico.js";
 import { ServicoBotoeiras } from "../../src/modulos/salas/servico.js";
 import {
   auth,
@@ -59,12 +60,15 @@ describe("1.4 o processo nao cai por causa de um aviso", () => {
       const enviador = new PushFalso();
       enviador.falhar = true;
       const erros: string[] = [];
-      const botoeiras = new ServicoBotoeiras(
+      const avisos = new ServicoAvisos(
         a.db,
         a.app.hub,
         new ServicoPush(a.db, enviador),
-        (m) => erros.push(m),
+        a.app.config,
+        a.relogio,
+        { error: (m) => erros.push(m) },
       );
+      const botoeiras = new ServicoBotoeiras(a.db, a.app.hub, avisos);
       await botoeiras.atualizarStatus("sala-09", "online");
       await botoeiras.atualizarStatus("sala-09", "offline");
       expect(await botoeiras.avisarOfflineProlongado(0)).toBe(1);

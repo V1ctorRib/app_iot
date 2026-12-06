@@ -156,6 +156,41 @@ export class ServicoPush {
     );
   }
 
+  /**
+   * Destinatarios de um aviso (avisos.destinos nas Configuracoes). 'gestao': quem recebe avisos e ve
+   * todas as areas. 'lideres': os lideres das areas do aviso; sem lider nessas areas, vai para a
+   * gestao, para o aviso nunca ficar sem ninguem.
+   */
+  async paraAviso(
+    areaIds: readonly string[],
+    para: readonly ("gestao" | "lideres")[],
+    msg: MensagemPush,
+  ): Promise<void> {
+    const lideres = perfisCom("avisos.receber").filter((p) => !PERFIS_GESTAO().includes(p));
+    let gestao = para.includes("gestao");
+    if (para.includes("lideres") && !gestao) {
+      const { rows } = await this.db.query(
+        `SELECT 1 FROM usuarios u JOIN usuario_areas ua ON ua.usuario_id = u.id
+          WHERE u.ativo AND u.aprovacao = 'aprovado' AND u.perfil = ANY($2)
+            AND ua.area_id = ANY($1::uuid[]) LIMIT 1`,
+        [areaIds, lideres],
+      );
+      gestao = rows.length === 0;
+    }
+    const { rows } = await this.db.query<{ token: string }>(
+      `SELECT DISTINCT d.token FROM dispositivos_push d
+         JOIN usuarios u ON u.id = d.usuario_id AND u.ativo AND u.aprovacao = 'aprovado'
+        WHERE ($4 AND u.perfil = ANY($2))
+           OR ($5 AND u.perfil = ANY($3) AND EXISTS (SELECT 1 FROM usuario_areas ua
+                WHERE ua.usuario_id = u.id AND ua.area_id = ANY($1::uuid[])))`,
+      [areaIds, PERFIS_GESTAO(), lideres, gestao, para.includes("lideres")],
+    );
+    await this.disparar(
+      rows.map((r) => r.token),
+      msg,
+    );
+  }
+
   private async disparar(tokens: string[], msg: MensagemPush): Promise<void> {
     if (tokens.length === 0) return;
     const { tokensInvalidos } = await this.enviador.enviar(tokens, msg);

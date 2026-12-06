@@ -13,6 +13,8 @@ import { relogioDoSistema, type Relogio } from "../compartilhado/relogio.js";
 import type { Db } from "../compartilhado/db.js";
 import { instalarZod, registrarEndpoint } from "../compartilhado/endpoint.js";
 import { ErroHttp } from "../compartilhado/erros.js";
+import { ServicoAvisos } from "../modulos/avisos/servico.js";
+import { rotasAvisos } from "../modulos/avisos/rotas.js";
 import { rotasAuditoria } from "../modulos/auditoria/rotas.js";
 import { ServicoAuditoria } from "../modulos/auditoria/servico.js";
 import { registrarAutenticacao } from "../modulos/autenticacao/plugin.js";
@@ -65,6 +67,7 @@ export interface App {
   hub: HubTempoReal;
   chamados: ServicoChamados;
   botoeiras: ServicoBotoeiras;
+  avisos: ServicoAvisos;
   auth: ServicoAutenticacao;
   auditoria: ServicoAuditoria;
   config: ServicoConfiguracoes;
@@ -167,17 +170,19 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     d.config.PAINEL_RENOVACAO_DIAS,
   );
   auth.aoEncerrar = (familias) => hub.desconectarSessoes(familias);
-  const botoeiras = new ServicoBotoeiras(d.db, hub, push, log.error);
+  const avisos = new ServicoAvisos(d.db, hub, push, config, relogio, log);
+  const botoeiras = new ServicoBotoeiras(d.db, hub, avisos);
   const chamados = new ServicoChamados(
     d.db,
     hub,
     push,
     { responder: (sala, status) => d.publicador().responder(sala, status) },
     log,
+    avisos,
   );
 
   registrarAutenticacao(http, d.db);
-  rotasAutenticacao(http, d.db, auth, hub, push, config, {
+  rotasAutenticacao(http, d.db, auth, hub, push, config, avisos, {
     cadastroAberto: d.config.CADASTRO_ABERTO !== false,
     dominiosPermitidos: (d.config.CADASTRO_DOMINIOS ?? "")
       .split(",")
@@ -186,9 +191,10 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   });
   rotasChamados(http, chamados);
   rotasRelatorios(http, d.db);
-  rotasUsuarios(http, d.db, hub, auditoria);
-  rotasAprovacoes(http, d.db, hub, push, auditoria);
-  rotasAreas(http, d.db, auditoria);
+  rotasUsuarios(http, d.db, hub, auditoria, avisos);
+  rotasAprovacoes(http, d.db, hub, push, auditoria, avisos);
+  rotasAreas(http, d.db, auditoria, avisos);
+  rotasAvisos(http, avisos, fuso);
   rotasSalas(http, d.db, botoeiras, auditoria);
   rotasAuditoria(http, auditoria);
   rotasSessoes(http, d.db, auth, auditoria);
@@ -241,5 +247,17 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   });
   http.addHook("onClose", async () => agendador.parar());
 
-  return { http, hub, chamados, botoeiras, auth, auditoria, config, agendador, relogio, fuso };
+  return {
+    http,
+    hub,
+    chamados,
+    botoeiras,
+    avisos,
+    auth,
+    auditoria,
+    config,
+    agendador,
+    relogio,
+    fuso,
+  };
 }

@@ -8,6 +8,7 @@ import { ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.
 import { conflito, invalido, naoEncontrado } from "../../compartilhado/erros.js";
 import { idDaRota } from "../../compartilhado/idDaRota.js";
 import type { ContextoAuditoria, ServicoAuditoria } from "../auditoria/servico.js";
+import type { ServicoAvisos } from "../avisos/servico.js";
 import { caminhoDoLink, gerarToken } from "../autenticacao/tokens.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
 import { buscarUsuarioAdmin, definirAreas, listarUsuariosAdmin } from "./repositorio.js";
@@ -81,6 +82,7 @@ export function rotasUsuarios(
   db: Db,
   hub: HubTempoReal,
   auditoria: ServicoAuditoria,
+  avisos: ServicoAvisos,
 ) {
   for (const acao of ACOES_REVERSIVEIS)
     auditoria.registrarDesfazedor(acao, {
@@ -268,6 +270,7 @@ export function rotasUsuarios(
       }),
     );
     hub.desconectarUsuario(id, "permissoes_alteradas");
+    await avisos.resolverPorCondicao([`cadastro_pendente:${id}`]);
     return (await buscarUsuarioAdmin(db, id))!;
   });
 

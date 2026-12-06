@@ -12,6 +12,7 @@ import { buscarUsuario, definirAreas } from "../usuarios/repositorio.js";
 import { validarForcaSenha } from "./senhas.js";
 import { emTransacao as transacao } from "../../compartilhado/db.js";
 import { naoAutenticado } from "../../compartilhado/erros.js";
+import type { ServicoAvisos } from "../avisos/servico.js";
 import type { ServicoConfiguracoes } from "../configuracoes/servico.js";
 import { gerarHashSenha, senhaConfere } from "./senhas.js";
 import { registrarTentativa, type ServicoAutenticacao } from "./servico.js";
@@ -50,6 +51,7 @@ export function rotasAutenticacao(
   hub: HubTempoReal,
   push: ServicoPush,
   config: ServicoConfiguracoes,
+  avisos: ServicoAvisos,
   opcoes: OpcoesCadastro,
 ) {
   // Limite contra forca bruta por IP (alem do bloqueio por usuario): 20 logins ERRADOS por minuto;
@@ -172,20 +174,25 @@ export function rotasAutenticacao(
     });
     hub.desconectarUsuario(u.id, "permissoes_alteradas"); // reconecta ja inscrito na area nova
 
-    // A gestao fica sabendo de quem entrou e em qual area; com aprovacao, quem aprova e avisado
-    const aviso = { nome: d.nome, email: u.email, area: area.rows[0].nome };
-    hub.enviarParaGestao({ tipo: "aviso.novo_usuario", dados: aviso });
-    const envio = pendente
-      ? push.paraAprovadores(d.areaId, {
-          titulo: "Cadastro aguardando aprovação",
-          corpo: `${d.nome} quer entrar na área ${aviso.area}`,
-          dados: { tipo: "aprovacao" },
-        })
-      : push.paraGestao({
+    // Com aprovacao, abre o aviso para quem aprova (os lideres da area); sem, a gestao so fica sabendo
+    if (pendente)
+      await avisos.abrir({
+        tipo: "cadastro_pendente",
+        chave: `cadastro_pendente:${u.id}`,
+        severidade: "info",
+        areaIds: [d.areaId],
+        usuarioId: u.id,
+        titulo: "Cadastro aguardando aprovação",
+        texto: `${d.nome} quer entrar na área ${area.rows[0].nome}`,
+        dados: { nome: d.nome, email: u.email, area: area.rows[0].nome },
+      });
+    else
+      void push
+        .paraGestao({
           titulo: "Novo usuário cadastrado",
-          corpo: `${d.nome} entrou na área ${aviso.area}`,
-        });
-    void envio.catch(() => undefined);
+          corpo: `${d.nome} entrou na área ${area.rows[0].nome}`,
+        })
+        .catch(() => undefined);
     return (await buscarUsuario(db, u.id))!;
   });
 

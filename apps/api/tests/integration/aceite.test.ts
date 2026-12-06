@@ -340,7 +340,7 @@ describe("regras adicionais", () => {
       { MQTT_URL: "", MQTT_RAIZ: raiz },
       a.app.chamados,
       a.app.botoeiras,
-      a.app.hub,
+      a.app.avisos,
       { info() {}, warn() {}, error() {} },
     );
     await mqtt.tratar(
@@ -370,7 +370,7 @@ describe("ciclo de vida do chamado", () => {
       { MQTT_URL: "", MQTT_RAIZ: raiz },
       a.app.chamados,
       a.app.botoeiras,
-      a.app.hub,
+      a.app.avisos,
       { info() {}, warn() {}, error() {} },
     );
   const estado = (m: IntegracaoMqtt, sala: string, valor: string, retido = false) =>
@@ -406,10 +406,10 @@ describe("ciclo de vida do chamado", () => {
       expect(d.eventos.find((e) => e.tipo === "botoeira_desvinculada")?.detalhe).toEqual({
         motivo: "reinicio",
       });
-      expect(ws.msgs.find((x) => x.tipo === "aviso.botoeira_desvinculada")?.dados).toMatchObject({
-        chamadoId,
-        motivo: "reinicio",
-      });
+      expect(
+        ws.msgs.find((x) => x.tipo === "aviso.novo" && x.dados.tipo === "botoeira_desvinculada")
+          ?.dados,
+      ).toMatchObject({ chamadoId, dados: { motivo: "reinicio" } });
 
       // Continua na fila e pode ser atendido, mas a botoeira nao recebe resposta sobre ele
       expect(await listar(limpeza, "?status=aguardando")).toHaveLength(1);
@@ -456,7 +456,9 @@ describe("ciclo de vida do chamado", () => {
     expect(await a.app.botoeiras.avisarAguardandoSemChamado(0)).toBe(1);
     expect(await a.app.botoeiras.avisarAguardandoSemChamado(0)).toBe(0); // uma vez por episodio
     ws.sair();
-    expect(ws.msgs.filter((x) => x.tipo === "aviso.sala_sem_chamado")).toHaveLength(1);
+    expect(
+      ws.msgs.filter((x) => x.tipo === "aviso.novo" && x.dados.tipo === "sala_sem_chamado"),
+    ).toHaveLength(1);
     await aguardarPush();
     expect(a.push.destinatarios).toEqual([admin.tokenPush, gestor.tokenPush].sort());
 

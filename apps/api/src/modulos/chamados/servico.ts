@@ -10,6 +10,7 @@ import {
 } from "../../compartilhado/tipos.js";
 import { alcanca, areasDoEscopo, negarAcesso, tem } from "../permissoes/escopo.js";
 import { carregarRotas, idDaArea, resolverAreas } from "../areas/roteamento.js";
+import type { ServicoAvisos } from "../avisos/servico.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
 import type { ServicoPush } from "../notificacoes/push.js";
 import { garantirSala } from "../salas/servico.js";
@@ -102,7 +103,7 @@ function paraDto(r: Linha): ChamadoDto {
   return {
     id: r.id,
     origemId: r.origem_id,
-    sala: { codigo: r.sala_codigo, nome: r.sala_nome },
+    sala: { id: r.sala_id, codigo: r.sala_codigo, nome: r.sala_nome },
     pedido: r.pedido,
     descricao: r.descricao,
     prioridade: r.prioridade,
@@ -151,6 +152,7 @@ export class ServicoChamados {
     private push: ServicoPush,
     private publicador: PublicadorBotoeira,
     private log: { info(m: string): void; warn(m: string): void; error(m: string): void },
+    private avisos: ServicoAvisos,
   ) {}
 
   // ========================= ENTRADA (botoeira) ============================
@@ -298,6 +300,7 @@ export class ServicoChamados {
           dto.areas.map((a) => a.id),
           { tipo: "chamado.cancelado", dados: dto },
         );
+      await this.avisos.resolverDoChamado(id, ["botoeira_desvinculada", "escalonamento"]);
       return id;
     });
   }
@@ -638,15 +641,19 @@ export class ServicoChamados {
       if (!dto) continue;
       const areaIds = dto.areas.map((a) => a.id);
       this.hub.enviarParaAreas(areaIds, { tipo: "chamado.atualizado", dados: dto });
-      this.hub.enviarParaGestao({
-        tipo: "aviso.botoeira_desvinculada",
-        dados: {
-          chamadoId: dto.id,
-          sala: dto.sala,
-          descricao: dto.descricao,
-          prioridade: dto.prioridade,
-          motivo,
-        },
+      await this.avisos.abrir({
+        tipo: "botoeira_desvinculada",
+        chave: `botoeira_desvinculada:${dto.id}`,
+        severidade: dto.prioridade === "alta" ? "critico" : "atencao",
+        areaIds,
+        salaId: dto.sala.id,
+        chamadoId: dto.id,
+        titulo: `${dto.sala.nome}: a botoeira não acompanha mais o chamado`,
+        texto:
+          motivo === "reinicio"
+            ? `A botoeira voltou à tela inicial. O chamado "${dto.descricao}" continua aberto: alguém precisa ir até a sala.`
+            : `A sala fez outro pedido. O chamado "${dto.descricao}" continua aberto.`,
+        dados: { motivo, prioridade: dto.prioridade, descricao: dto.descricao },
       });
       if (dto.prioridade === "alta")
         void this.push
@@ -693,6 +700,10 @@ export class ServicoChamados {
       dto.areas.map((a) => a.id),
       { tipo: "chamado.atualizado", dados: dto },
     );
+    await this.avisos.resolverDoChamado(
+      dto.id,
+      status === "concluido" ? ["botoeira_desvinculada", "escalonamento"] : ["escalonamento"],
+    );
     return { chamado: dto, respostaEnviada };
   }
 
@@ -705,6 +716,7 @@ export class ServicoChamados {
       return;
     }
     this.hub.enviarParaAreas(areaIds, { tipo: "chamado.novo", dados: dto });
+    await this.avisos.resolverPorCondicao([`sala_sem_chamado:${dto.sala.id}`]);
     const pushes: Promise<void>[] = [
       this.push.paraAreas(areaIds, {
         titulo: dto.prioridade === "alta" ? `EMERGÊNCIA - ${dto.sala.nome}` : dto.sala.nome,
@@ -714,18 +726,17 @@ export class ServicoChamados {
       }),
     ];
     if (semRota) {
-      // T09: a Gestao e avisada de que falta cadastrar a rota
-      this.hub.enviarParaGestao({
-        tipo: "aviso.sem_rota",
-        dados: { pedido: dto.pedido, chamadoId: dto.id },
+      // T09: a Gestao e avisada de que falta cadastrar a rota (um aviso por pedido; repete, soma)
+      await this.avisos.abrir({
+        tipo: "sem_rota",
+        chave: `sem_rota:${dto.pedido}`,
+        severidade: "atencao",
+        chamadoId: dto.id,
+        salaId: dto.sala.id,
+        titulo: "Rota não cadastrada",
+        texto: `Pedido "${dto.pedido}" de ${dto.sala.nome} foi para a Triagem`,
+        dados: { pedido: dto.pedido, prioridade: dto.prioridade },
       });
-      pushes.push(
-        this.push.paraAreas([await idDaArea(this.db, "gestao")], {
-          titulo: "Rota não cadastrada",
-          corpo: `Pedido "${dto.pedido}" de ${dto.sala.nome} foi para a Triagem`,
-          dados: { chamadoId: dto.id },
-        }),
-      );
     }
     void Promise.all(pushes).catch((e) => this.log.error(`push: ${(e as Error).message}`));
   }

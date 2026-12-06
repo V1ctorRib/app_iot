@@ -1,7 +1,7 @@
 import type { BotoeiraDto } from "@botoeira/contrato";
 import type { Db, Executor } from "../../compartilhado/db.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
-import type { ServicoPush } from "../notificacoes/push.js";
+import type { ServicoAvisos } from "../avisos/servico.js";
 
 export type { BotoeiraDto } from "@botoeira/contrato";
 
@@ -42,8 +42,7 @@ export class ServicoBotoeiras {
   constructor(
     private db: Db,
     private hub: HubTempoReal,
-    private push: ServicoPush,
-    private logErro: (m: string) => void = () => undefined,
+    private avisos: ServicoAvisos,
   ) {}
 
   async listar(): Promise<BotoeiraDto[]> {
@@ -61,6 +60,7 @@ export class ServicoBotoeiras {
         WHERE sala_id = $1`,
       [salaId, status],
     );
+    if (status === "online") await this.avisos.resolverPorCondicao([`botoeira_offline:${salaId}`]);
     await this.notificar(salaId);
   }
 
@@ -75,31 +75,31 @@ export class ServicoBotoeiras {
         WHERE sala_id = $1`,
       [salaId, estado],
     );
+    if (estado !== "aguardando")
+      await this.avisos.resolverPorCondicao([`sala_sem_chamado:${salaId}`]);
     await this.notificar(salaId);
   }
 
   /** RF13: avisa a gestao sobre botoeiras offline ha mais de `minutos`. */
   async avisarOfflineProlongado(minutos: number, agora = new Date()): Promise<number> {
-    const { rows } = await this.db.query<{ codigo: string; nome: string }>(
+    const { rows } = await this.db.query<{ id: string; codigo: string; nome: string }>(
       `UPDATE botoeiras b SET offline_avisado = true
          FROM salas s
         WHERE s.id = b.sala_id AND s.ativa AND b.status = 'offline' AND NOT b.offline_avisado
           AND (b.ultimo_sinal_em IS NULL OR b.ultimo_sinal_em < $2::timestamptz - make_interval(mins => $1))
-       RETURNING s.codigo, s.nome`,
+       RETURNING s.id, s.codigo, s.nome`,
       [minutos, agora],
     );
-    for (const s of rows) {
-      this.hub.enviarParaGestao({ tipo: "aviso.botoeira_offline", dados: { sala: s } });
-      // Push em segundo plano: uma falha aqui (banco, rede) nunca pode derrubar o processo.
-      void this.push
-        .paraGestao({
-          titulo: "Botoeira offline",
-          corpo: `${s.nome} está sem conexão há mais de ${minutos} min`,
-        })
-        .catch((e) =>
-          this.logErro(`falha no push de botoeira offline (${s.codigo}): ${(e as Error).message}`),
-        );
-    }
+    for (const s of rows)
+      await this.avisos.abrir({
+        tipo: "botoeira_offline",
+        chave: `botoeira_offline:${s.id}`,
+        severidade: "critico",
+        salaId: s.id,
+        titulo: "Botoeira offline",
+        texto: `${s.nome} está sem conexão há mais de ${minutos} min`,
+        dados: { minutos },
+      });
     return rows.length;
   }
 
@@ -109,7 +109,7 @@ export class ServicoBotoeiras {
    * vez por episodio, para alguem ir ate a sala.
    */
   async avisarAguardandoSemChamado(minutos: number, agora = new Date()): Promise<number> {
-    const { rows } = await this.db.query<{ codigo: string; nome: string }>(
+    const { rows } = await this.db.query<{ id: string; codigo: string; nome: string }>(
       `UPDATE botoeiras b SET aguardando_avisado = true
          FROM salas s
         WHERE s.id = b.sala_id AND s.ativa AND b.status <> 'offline' AND b.estado = 'aguardando'
@@ -118,20 +118,19 @@ export class ServicoBotoeiras {
           AND NOT EXISTS (SELECT 1 FROM chamados c
                            WHERE c.sala_id = b.sala_id AND c.status IN ('aguardando', 'a_caminho')
                              AND c.botoeira_desvinculada_em IS NULL)
-       RETURNING s.codigo, s.nome`,
+       RETURNING s.id, s.codigo, s.nome`,
       [minutos, agora],
     );
-    for (const s of rows) {
-      this.hub.enviarParaGestao({ tipo: "aviso.sala_sem_chamado", dados: { sala: s, minutos } });
-      void this.push
-        .paraGestao({
-          titulo: "Sala aguardando sem chamado",
-          corpo: `${s.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.`,
-        })
-        .catch((e) =>
-          this.logErro(`falha no push de sala sem chamado (${s.codigo}): ${(e as Error).message}`),
-        );
-    }
+    for (const s of rows)
+      await this.avisos.abrir({
+        tipo: "sala_sem_chamado",
+        chave: `sala_sem_chamado:${s.id}`,
+        severidade: "critico",
+        salaId: s.id,
+        titulo: "Sala aguardando sem chamado",
+        texto: `${s.nome} mostra "aguardando", mas não há chamado aberto da sala: o pedido não chegou ou a botoeira não soube do fim. Vá até a sala.`,
+        dados: { minutos },
+      });
     return rows.length;
   }
 

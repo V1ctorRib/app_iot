@@ -6,6 +6,7 @@ import { ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.
 import { conflito, naoEncontrado } from "../../compartilhado/erros.js";
 import { idDaRota } from "../../compartilhado/idDaRota.js";
 import type { ServicoAuditoria } from "../auditoria/servico.js";
+import type { ServicoAvisos } from "../avisos/servico.js";
 
 interface RetratoArea {
   id: string;
@@ -38,7 +39,12 @@ async function retratoRota(c: Executor, id: string, travar = false): Promise<Ret
 }
 
 /** Areas e tabela de rotas (RF10, secao 3, regra 1: editavel sem mudar o firmware). */
-export function rotasAreas(app: FastifyInstance, db: Db, auditoria: ServicoAuditoria) {
+export function rotasAreas(
+  app: FastifyInstance,
+  db: Db,
+  auditoria: ServicoAuditoria,
+  avisos: ServicoAvisos,
+) {
   auditoria.registrarDesfazedor("area.alterar", {
     atual: (c, id) => retratoArea(c, id, true),
     restaurar: async (c, id, antes) => {
@@ -148,7 +154,7 @@ export function rotasAreas(app: FastifyInstance, db: Db, auditoria: ServicoAudit
   registrarEndpoint(app, endpoints.adminCriarRota, async (req) => {
     const d = req.body;
     try {
-      return await auditoria.mudar(
+      const criada = await auditoria.mudar(
         { ator: req.usuario, origem: origemDe(req), motivo: d.motivo },
         async (c, auditar) => {
           const { rows } = await c.query<{ id: string }>(
@@ -166,6 +172,9 @@ export function rotasAreas(app: FastifyInstance, db: Db, auditoria: ServicoAudit
           return { id };
         },
       );
+      // a rota nova pode resolver pedidos que estavam indo para a Triagem
+      await avisos.reavaliarSemRota();
+      return criada;
     } catch (e) {
       if (ehViolacaoUnica(e))
         throw conflito("rota_existente", "Esta rota já existe para essa área");

@@ -19,6 +19,7 @@ import {
   SessaoDto,
   TentativasAgrupadasDto,
 } from "./autenticacao.js";
+import { AvisoDto, ConsultaAvisos, CorpoResolverAviso } from "./avisos.js";
 import {
   ChamadoDetalheDto,
   ChamadoDto,
@@ -439,6 +440,23 @@ export const endpoints = {
     acesso: "usuarios.aprovar",
     params: ComId,
     corpo: CorpoMotivo,
+  }),
+
+  // ---- Avisos da operacao ----
+  listarAvisos: definir({
+    metodo: "GET",
+    url: "/avisos",
+    acesso: "avisos.receber",
+    consulta: ConsultaAvisos,
+    resposta: z.array(AvisoDto),
+  }),
+  resolverAviso: definir({
+    metodo: "POST",
+    url: "/avisos/:id/resolver",
+    acesso: "avisos.resolver",
+    params: ComId,
+    corpo: CorpoResolverAviso,
+    resposta: AvisoDto,
   }),
 
   // ---- Acessos (administrador) ----

@@ -1,4 +1,5 @@
 import type { ChamadoDto } from "./chamados.js";
+import type { AvisoDto } from "./avisos.js";
 import type { BotoeiraDto } from "./salas.js";
 
 /**
@@ -12,18 +13,9 @@ export interface EventosTempoReal {
   "chamado.cancelado": ChamadoDto;
   "chamado.removido": { id: string };
   "botoeira.atualizada": BotoeiraDto;
-  "aviso.sem_rota": { pedido: string; chamadoId: string };
-  "aviso.botoeira_offline": { sala: { codigo: string; nome: string } };
-  "aviso.sala_sem_chamado": { sala: { codigo: string; nome: string }; minutos: number };
-  "aviso.broker": { conectado: boolean };
-  "aviso.novo_usuario": { nome: string; email: string; area: string };
-  "aviso.botoeira_desvinculada": {
-    chamadoId: string;
-    sala: { codigo: string; nome: string };
-    descricao: string;
-    prioridade: "normal" | "alta";
-    motivo: "reinicio" | "pedido_novo";
-  };
+  "aviso.novo": AvisoDto;
+  "aviso.atualizado": AvisoDto;
+  "aviso.resolvido": AvisoDto;
 }
 
 export type TipoEvento = keyof EventosTempoReal;

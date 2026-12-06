@@ -46,7 +46,7 @@ export default function Ajustes() {
     await notificarChamadoLocal({
       id: "teste",
       origemId: "teste",
-      sala: { codigo: "teste", nome: "Teste" },
+      sala: { id: "teste", codigo: "teste", nome: "Teste" },
       pedido: emergencia ? "emergencia" : "limpeza",
       descricao: emergencia ? "Teste do alarme de emergência" : "Teste de notificação",
       prioridade: emergencia ? "alta" : "normal",

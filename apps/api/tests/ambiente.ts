@@ -126,7 +126,7 @@ export async function criarAmbiente(config: Partial<ConfigApp> = {}): Promise<Am
 /** Limpa os dados variaveis, mantendo areas e rotas iniciais. */
 export async function limpar(a: Ambiente): Promise<void> {
   await a.db.query(
-    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
+    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, avisos, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
   );
   await a.db.query("SELECT semear_configuracoes()");
   a.app.config.limparCache();

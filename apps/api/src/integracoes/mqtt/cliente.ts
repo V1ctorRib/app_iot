@@ -4,7 +4,7 @@ import mqtt, { type MqttClient } from "mqtt";
 import type { Config } from "../../compartilhado/config.js";
 import { FilaPorChave } from "../../compartilhado/filaPorChave.js";
 import type { PublicadorBotoeira, ServicoChamados } from "../../modulos/chamados/servico.js";
-import type { HubTempoReal } from "../../modulos/notificacoes/hub.js";
+import type { ServicoAvisos } from "../../modulos/avisos/servico.js";
 import type { ServicoBotoeiras } from "../../modulos/salas/servico.js";
 import { ESTADOS, interpretarTopico, mensagemDaBotoeira } from "./contrato.js";
 
@@ -27,8 +27,12 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
     >,
     private chamados: ServicoChamados,
     private botoeiras: ServicoBotoeiras,
-    private hub: HubTempoReal,
+    private avisos: ServicoAvisos,
     private log: Log,
+    /** Grava em eventos_sistema (tela de Saude). */
+    private registrarEvento: (
+      tipo: "broker_conectado" | "broker_desconectado",
+    ) => Promise<void> = async () => undefined,
   ) {}
 
   get conectado(): boolean {
@@ -60,8 +64,11 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
           if (e) this.log.error(`falha ao assinar topicos: ${e.message}`);
         },
       );
-      if (!this.estavaConectado)
-        this.hub.enviarParaGestao({ tipo: "aviso.broker", dados: { conectado: true } });
+      // Ao (re)conectar, fecha o aviso do broker, inclusive um que ficou aberto antes de reiniciar
+      if (!this.estavaConectado) {
+        void this.registrarEvento("broker_conectado").catch(() => undefined);
+        void this.avisos.resolverPorCondicao(["broker"]);
+      }
       this.estavaConectado = true;
     });
 
@@ -69,7 +76,15 @@ export class IntegracaoMqtt implements PublicadorBotoeira {
       if (this.estavaConectado) {
         // Operabilidade: alerta quando o backend perde o broker
         this.log.error("MQTT desconectado - tentando reconectar");
-        this.hub.enviarParaGestao({ tipo: "aviso.broker", dados: { conectado: false } });
+        void this.registrarEvento("broker_desconectado").catch(() => undefined);
+        void this.avisos.abrir({
+          tipo: "broker",
+          chave: "broker",
+          severidade: "critico",
+          titulo: "Sem conexão com as botoeiras",
+          texto:
+            "O servidor perdeu a conexão com o broker MQTT. Os chamados novos não chegam até ele voltar.",
+        });
       }
       this.estavaConectado = false;
     });

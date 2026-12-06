@@ -8,6 +8,7 @@ import { registrarEndpoint } from "../../compartilhado/endpoint.js";
 import { conflito, invalido, naoEncontrado } from "../../compartilhado/erros.js";
 import { idDaRota } from "../../compartilhado/idDaRota.js";
 import type { ServicoAuditoria } from "../auditoria/servico.js";
+import type { ServicoAvisos } from "../avisos/servico.js";
 import type { HubTempoReal } from "../notificacoes/hub.js";
 import type { ServicoPush } from "../notificacoes/push.js";
 import { alcanca, areasDoEscopo, negarAcesso, tem } from "../permissoes/escopo.js";
@@ -20,6 +21,7 @@ export function rotasAprovacoes(
   hub: HubTempoReal,
   push: ServicoPush,
   auditoria: ServicoAuditoria,
+  avisos: ServicoAvisos,
 ) {
   registrarEndpoint(app, endpoints.listarAprovacoes, async (req) => {
     const { rows } = await db.query<{
@@ -106,6 +108,7 @@ export function rotasAprovacoes(
     });
     // reconecta ja com as permissoes; avisa a pessoa no celular
     hub.desconectarUsuario(id, "permissoes_alteradas");
+    await avisos.resolverPorCondicao([`cadastro_pendente:${id}`]);
     void push
       .paraUsuarios([id], {
         titulo: "Cadastro aprovado",
@@ -141,5 +144,6 @@ export function rotasAprovacoes(
       },
     );
     hub.desconectarUsuario(id, "sessao_encerrada");
+    await avisos.resolverPorCondicao([`cadastro_pendente:${id}`]);
   });
 }

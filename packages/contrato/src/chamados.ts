@@ -11,7 +11,7 @@ import {
 export const ChamadoDto = z.object({
   id: z.string(),
   origemId: z.string(),
-  sala: z.object({ codigo: z.string(), nome: z.string() }),
+  sala: z.object({ id: z.string(), codigo: z.string(), nome: z.string() }),
   pedido: z.string(),
   descricao: z.string(),
   prioridade: Prioridade,
