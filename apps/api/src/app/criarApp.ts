@@ -25,6 +25,8 @@ import { type EnviadorPush, ServicoPush } from "../modulos/notificacoes/push.js"
 import { rotasTempoReal } from "../modulos/notificacoes/rotas.js";
 import { rotasSalas } from "../modulos/salas/rotas.js";
 import { rotasSessoes } from "../modulos/sessoes/rotas.js";
+import { rotasConfiguracoes } from "../modulos/configuracoes/rotas.js";
+import { ServicoConfiguracoes } from "../modulos/configuracoes/servico.js";
 import { ServicoBotoeiras } from "../modulos/salas/servico.js";
 import { rotasUsuarios } from "../modulos/usuarios/rotas.js";
 
@@ -51,6 +53,7 @@ export interface App {
   botoeiras: ServicoBotoeiras;
   auth: ServicoAutenticacao;
   auditoria: ServicoAuditoria;
+  config: ServicoConfiguracoes;
 }
 
 /** TRUST_PROXY ("10.0.0.5,172.16.0.0/12") -> lista para o Fastify; vazio -> false. */
@@ -134,6 +137,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
 
   const hub = new HubTempoReal();
   const auditoria = new ServicoAuditoria(d.db);
+  const config = new ServicoConfiguracoes(d.db);
   const push = new ServicoPush(d.db, d.enviadorPush);
   const auth = new ServicoAutenticacao(
     d.db,
@@ -166,6 +170,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasSalas(http, d.db, botoeiras, auditoria);
   rotasAuditoria(http, auditoria);
   rotasSessoes(http, d.db, auth, auditoria);
+  rotasConfiguracoes(http, d.db, config, auditoria);
   rotasTempoReal(http, d.db, hub);
 
   // App web (build do apps/agente) servido em /app, na mesma origem da API
@@ -199,5 +204,5 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     return rep.code(banco ? 200 : 503).send({ ok: banco && mqtt, banco, mqtt });
   });
 
-  return { http, hub, chamados, botoeiras, auth, auditoria };
+  return { http, hub, chamados, botoeiras, auth, auditoria, config };
 }

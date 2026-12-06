@@ -39,6 +39,13 @@ import {
 } from "./salas.js";
 import { AlteracaoUsuario, NovoUsuario, UsuarioDto } from "./usuarios.js";
 import { AuditoriaDto, CorpoMotivo, FiltrosAuditoria } from "./auditoria.js";
+import {
+  ChaveConfiguracao,
+  ConfiguracoesDto,
+  ConsultaConfiguracoes,
+  CorpoConfiguracao,
+  EntradaConfiguracaoDto,
+} from "./configuracoes.js";
 
 export type Metodo = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
@@ -323,6 +330,31 @@ export const endpoints = {
     acesso: "usuarios.gerir",
     consulta: ConsultaPeriodo,
     resposta: z.array(AcessoNegadoDto),
+  }),
+
+  // ---- Configurações ----
+  listarConfiguracoes: definir({
+    metodo: "GET",
+    url: "/configuracoes",
+    acesso: "config.ver",
+    consulta: ConsultaConfiguracoes,
+    resposta: ConfiguracoesDto,
+  }),
+  alterarConfiguracao: definir({
+    metodo: "PUT",
+    url: "/admin/configuracoes/:chave",
+    acesso: "config.gerir",
+    params: z.object({ chave: ChaveConfiguracao }),
+    corpo: CorpoConfiguracao,
+    resposta: EntradaConfiguracaoDto,
+  }),
+  /** Tira o valor da área (ou o global), voltando ao que vale acima dele. */
+  removerConfiguracao: definir({
+    metodo: "DELETE",
+    url: "/admin/configuracoes/:chave",
+    acesso: "config.gerir",
+    params: z.object({ chave: ChaveConfiguracao }),
+    consulta: ConsultaConfiguracoes,
   }),
 
   // ---- Auditoria ----

@@ -6,4 +6,5 @@ export * from "./chamados.js";
 export * from "./salas.js";
 export * from "./tempoReal.js";
 export * from "./auditoria.js";
+export * from "./configuracoes.js";
 export * from "./endpoints.js";
