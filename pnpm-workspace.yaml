@@ -9,3 +9,5 @@ catalog:
 allowBuilds:
   "@node-rs/argon2": true
   esbuild: true
+minimumReleaseAgeExclude:
+  - msw@3.0.9
