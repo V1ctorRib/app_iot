@@ -8,24 +8,29 @@ arquitetura em [docs/adr/](docs/adr/).
 
 Monorepo com pnpm e Turborepo ([ADR-0003](docs/adr/0003-monorepo-pnpm-turborepo.md)).
 
-| Pasta                            | O que é                                                                                                    |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `apps/api/`                      | API, WebSocket e integração MQTT (Node.js, TypeScript, Fastify 5, PostgreSQL, Zod)                         |
-| `apps/api/src/modulos/`          | Um módulo por assunto: `autenticacao`, `chamados`, `areas`, `salas`, `usuarios`, `notificacoes`            |
-| `apps/api/src/integracoes/mqtt/` | Contrato com a botoeira (`contrato.ts`) e cliente MQTT (`cliente.ts`)                                      |
-| `apps/api/migrations/`           | SQL aplicado ao iniciar, em ordem. Nunca edite uma migration já publicada: crie outra                      |
-| `apps/api/tests/`                | `integration/aceite.test.ts` (T01 a T20), `integration/cadastro.test.ts` e `unit/`                         |
-| `apps/agente/`                   | App do agente em Expo (APK e web em `/app`). Leia [apps/agente/AGENTS.md](apps/agente/AGENTS.md)           |
-| `packages/config/`               | tsconfig e ESLint base                                                                                     |
-| `design-system/`                 | Base Nuvem ([ADR-0006](docs/adr/0006-design-system-base-nuvem.md)); `reference/prototipo/` é só referência |
-| `firmware/`                      | Firmware do ESP32 em portas e adaptadores (`dominio`, `aplicacao`, `adaptadores`, `config`)                |
-| `infra/`                         | `docker-compose.yml` (Postgres e Mosquitto), backup e restauração                                          |
-| `docs/`                          | Operação, APK, testes de aceite, [ADRs](docs/adr/README.md) e [propostas/](docs/propostas/)                |
+| Pasta                                 | O que é                                                                                                                                         |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/`                           | API, WebSocket e integração MQTT (Node.js, TypeScript, Fastify 5, PostgreSQL, Zod)                                                              |
+| `apps/api/src/modulos/`               | Um módulo por assunto (`chamados`, `permissoes`, `avisos`, `analise`, `achados`, `configuracoes`…); `src/agendador/` roda as tarefas periódicas |
+| `apps/api/src/integracoes/mqtt/`      | Contrato com a botoeira (`contrato.ts`) e cliente MQTT (`cliente.ts`)                                                                           |
+| `apps/api/migrations/`                | SQL aplicado ao iniciar, em ordem. Nunca edite uma migration já publicada: crie outra                                                           |
+| `apps/api/tests/`                     | `integration/` (T01 a T42, um arquivo por assunto, ver [docs/testes-aceite.md](docs/testes-aceite.md)) e `unit/`                                |
+| `apps/agente/`                        | App do agente em Expo (APK e web em `/app`). Leia [apps/agente/AGENTS.md](apps/agente/AGENTS.md)                                                |
+| `apps/console/`                       | Console web em `/console` (Vite, React, TanStack Query, Tailwind v4): operação, análise, administração, painel                                  |
+| `packages/contrato/`                  | Schemas Zod, permissões e o registro de endpoints e eventos, usados pela API, pelo console e pelo app                                           |
+| `packages/cliente-api/`               | Cliente tipado (`chamar(endpoints.x)`), sessão com renovação e tempo real                                                                       |
+| `e2e/`                                | Playwright de ponta a ponta: o teste publica como a botoeira no broker do teste                                                                 |
+| `packages/config/`                    | tsconfig e ESLint base                                                                                                                          |
+| `design-system/`                      | Base Nuvem ([ADR-0006](docs/adr/0006-design-system-base-nuvem.md)); `reference/prototipo/` é só referência                                      |
+| `firmware/`                           | Firmware do ESP32 em portas e adaptadores (`dominio`, `aplicacao`, `adaptadores`, `config`)                                                     |
+| `infra/`                              | `docker-compose.yml` do notebook (Postgres e Mosquitto), backup e restauração                                                                   |
+| `compose.yaml`, `apps/api/Dockerfile` | Piloto no servidor: banco, broker e a imagem da API com os builds do console e do app                                                           |
+| `docs/`                               | Operação, APK, testes de aceite, [ADRs](docs/adr/README.md) e [propostas/](docs/propostas/)                                                     |
 
-A plataforma nova (console web, contrato compartilhado, permissões, avisos, análise) está em
-construção na branch `feat/plataforma-nova`. O plano está em
-[docs/propostas/produto-e-ux.md](docs/propostas/produto-e-ux.md) e o desenho do backend em
-[docs/propostas/plataforma-nova-backend.md](docs/propostas/plataforma-nova-backend.md).
+A visão de produto está em [docs/propostas/produto-e-ux.md](docs/propostas/produto-e-ux.md) e o
+desenho do backend em [docs/propostas/plataforma-nova-backend.md](docs/propostas/plataforma-nova-backend.md).
+As permissões ficam no catálogo do servidor (`apps/api/src/modulos/permissoes/catalogo.ts`); o app e
+o console só escondem o que a pessoa não pode, e o servidor recusa de qualquer forma.
 
 ## Antes de fechar qualquer tarefa
 
@@ -39,6 +44,9 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 # banco em outra porta: TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste pnpm test
 
 cd firmware && pio test -e native && python3 tools/verificar_arquitetura.py
+
+# ponta a ponta: broker só do teste (porta 18830) e banco botoeira_e2e_teste recriado
+pnpm e2e:broker && pnpm test:e2e
 ```
 
 O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda os mesmos comandos. Merge só com o
