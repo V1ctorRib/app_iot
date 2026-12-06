@@ -1,0 +1,25 @@
+{
+  "name": "@botoeira/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Testes de ponta a ponta (Playwright): a botoeira publica no broker, o app e o console reagem",
+  "scripts": {
+    "e2e": "playwright test",
+    "broker": "docker compose -f compose.yaml up -d",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@botoeira/config": "workspace:*",
+    "@botoeira/design-system": "workspace:*",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "eslint": "9.39.5",
+    "mqtt": "5.17.0",
+    "pg": "8.23.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3"
+  }
+}

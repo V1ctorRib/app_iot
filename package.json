@@ -15,7 +15,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
-    "infra:down": "docker compose -f infra/docker-compose.yml stop"
+    "infra:down": "docker compose -f infra/docker-compose.yml stop",
+    "test:e2e": "pnpm build && pnpm --filter @botoeira/e2e e2e",
+    "e2e:broker": "pnpm --filter @botoeira/e2e broker"
   },
   "devDependencies": {
     "prettier": "3.9.10",
