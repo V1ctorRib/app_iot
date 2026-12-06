@@ -33,8 +33,8 @@ const atras = (dias: number) => new Date(AGORA.getTime() - dias * DIA);
 const contar = async (tabela: string) =>
   Number((await a.db.query(`SELECT count(*) FROM ${tabela}`)).rows[0].count);
 const PADRAO = {
-  chamadosMeses: null,
-  auditoriaAdminMeses: null,
+  chamadosMeses: null as number | null,
+  auditoriaAdminMeses: null as number | null,
   auditoriaAcessosDias: 365,
   tentativasLoginDias: 90,
   sessoesDias: 90,
