@@ -14,6 +14,7 @@ decisão mudar, escreva outra que a substitua e marque a antiga como `substituí
 | [0007](0007-avisos-escalonamento-e-agendador.md) | Avisos persistidos, escalonamento e agendador       | aceito |
 | [0008](0008-achados-por-regras.md)               | Achados por regras, sem IA                          | aceito |
 | [0009](0009-fluxo-dev-main.md)                   | Fluxo `dev` → `main`                                | aceito |
+| [0010](0010-tutorial-guiado.md)                  | Tutorial guiado por perfil, lembrado no servidor    | aceito |
 
 As decisões do firmware ficam em [firmware/docs/adr/](../../firmware/docs/adr/).
 

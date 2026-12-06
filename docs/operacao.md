@@ -123,6 +123,13 @@ e o `MQTT_CA_ARQUIVO` já é montado pelo compose.
 Os perfis são agente, líder, gestor, administrador e painel, cada um com as suas permissões
 ([ADR-0005](adr/0005-permissoes-por-capacidade.md)). O isolamento por área é sempre do servidor.
 
+**Tutorial guiado** ([ADR-0010](adr/0010-tutorial-guiado.md)): no primeiro acesso, o app e o
+console mostram cada parte da tela, conforme o perfil. A pessoa pode pular. Para rever, use
+"Rever tutorial" no Perfil do app ou no menu do console; o botão de ajuda no topo de uma tela
+explica só aquela tela. Quem já viu fica registrado no servidor, por pessoa. No APK, o tutorial
+termina com o teste do alarme; quem pula vê na fila a faixa "Teste o alarme deste celular" até
+testar.
+
 ## 5. Áreas, salas e rotas
 
 Tudo pelo console, sem mexer no código, e cada mudança vai para a Auditoria:
