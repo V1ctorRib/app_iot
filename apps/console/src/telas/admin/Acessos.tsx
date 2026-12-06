@@ -88,7 +88,11 @@ function Sessoes({ lista }: { lista: SessaoDeUsuarioDto[] }) {
     }
   }
   return (
-    <section className="painel xl:col-span-7" aria-label="Sessões abertas">
+    <section
+      className="painel xl:col-span-7"
+      aria-label="Sessões abertas"
+      data-tutorial="acessos-sessoes"
+    >
       <div className="topo px-1.5 py-0.5">
         <span className="t-titulo-sm">Sessões abertas</span>
         {paradas.length > 0 && (

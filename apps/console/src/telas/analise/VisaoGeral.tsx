@@ -31,7 +31,11 @@ function Achados({ areaId }: { areaId: string }) {
   });
   if (!achados.data?.length) return null;
   return (
-    <section className="grid gap-3 lg:grid-cols-3" aria-label="Achados automáticos">
+    <section
+      className="grid gap-3 lg:grid-cols-3"
+      aria-label="Achados automáticos"
+      data-tutorial="analise-achados"
+    >
       {achados.data.slice(0, 3).map((a) => {
         const t = TIPO_ACHADO[a.tipo];
         return (

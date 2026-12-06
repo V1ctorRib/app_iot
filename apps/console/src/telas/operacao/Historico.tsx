@@ -292,7 +292,7 @@ export function Historico() {
         }
       />
       <ErroAcao erro={erroExportar} />
-      <Painel aria-label="Filtros">
+      <Painel aria-label="Filtros" data-tutorial="historico-filtros">
         <div className="grid gap-2.5 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
           <Campo rotulo="Buscar">
             <Entrada placeholder="Sala, pedido ou observação" {...campo("q")} />

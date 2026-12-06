@@ -209,7 +209,7 @@ function Simulador({
   const acao = useAcao(endpoints.simularRota);
   const r = acao.data;
   return (
-    <section className="painel" aria-label="Simular um pedido">
+    <section className="painel" aria-label="Simular um pedido" data-tutorial="rotas-simulador">
       <span className="t-titulo-sm px-1.5 py-0.5">Simular um pedido</span>
       <form
         className="card gap-3"

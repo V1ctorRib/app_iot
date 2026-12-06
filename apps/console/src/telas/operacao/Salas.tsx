@@ -118,7 +118,7 @@ export function Salas() {
                 </button>
               ))}
             />
-            <div className="linha t-corpo-sm suave flex-wrap gap-4">
+            <div className="linha t-corpo-sm suave flex-wrap gap-4" data-tutorial="salas-legenda">
               {Object.values(SITUACOES).map((s) => (
                 <span key={s.rotulo} className="linha gap-1.5">
                   <Ponto cor={s.cor} />

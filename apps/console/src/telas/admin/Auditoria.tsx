@@ -375,7 +375,10 @@ export function Auditoria() {
       </Painel>
 
       <div className="grid items-start gap-5 xl:grid-cols-12">
-        <section className={`painel gap-1.5 ${aberta ? "xl:col-span-7" : "xl:col-span-12"}`}>
+        <section
+          className={`painel gap-1.5 ${aberta ? "xl:col-span-7" : "xl:col-span-12"}`}
+          data-tutorial="auditoria-lista"
+        >
           {consulta.error ? (
             <ErroAcao erro={consulta.error} />
           ) : consulta.isPending ? (

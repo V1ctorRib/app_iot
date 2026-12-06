@@ -44,7 +44,7 @@ function Contadores({ d }: { d: OperacaoAgoraDto }) {
     .filter((e) => e.emServico.length + e.foraDeServico > 0)
     .sort((a, b) => a.emServico.length - b.emServico.length)[0];
   return (
-    <Painel>
+    <Painel data-tutorial="agora-contadores">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <CardMetrica
           rotulo="Aguardando"
@@ -161,7 +161,7 @@ export function Agora() {
               <Emergencia key={c.id} c={c} equipe={d.equipe} />
             ))}
             <Contadores d={d} />
-            <div className="grid items-start gap-4 lg:grid-cols-3">
+            <div className="grid items-start gap-4 lg:grid-cols-3" data-tutorial="agora-colunas">
               <Coluna
                 titulo="Aguardando"
                 cor="azul"
