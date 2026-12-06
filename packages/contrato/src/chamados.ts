@@ -84,6 +84,8 @@ export type ResultadoAcaoDto = z.infer<typeof ResultadoAcaoDto>;
 
 export const FiltrosChamados = z.object({
   ids: listaNaConsulta(z.string().uuid()).optional(),
+  /** Áreas pedidas; uma fora do escopo responde 404 (regra 1). */
+  areaIds: listaNaConsulta(z.string().uuid()).optional(),
   status: listaNaConsulta(StatusChamado).optional(),
   prioridade: Prioridade.optional(),
   pedido: z.string().optional(),

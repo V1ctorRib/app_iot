@@ -7,7 +7,12 @@ import type { UsuarioAtual } from "../../compartilhado/tipos.js";
 export const tem = (u: Pick<UsuarioAtual, "permissoes">, p: Permissao) => u.permissoes.has(p);
 
 export function escopoDe(permissoes: ReadonlySet<Permissao>, areaIds: string[]): Escopo {
-  return permissoes.has("chamados.ver_todas_areas") ? { todas: true } : { todas: false, areaIds };
+  if (permissoes.has("chamados.ver_todas_areas")) return { todas: true };
+  // O painel de parede sem areas mostra a operacao toda (a TV da central). Ele so tem painel.ver,
+  // entao "todas" nao abre nada alem do proprio painel, que nunca leva nomes.
+  const soPainel = permissoes.has("painel.ver") && !permissoes.has("chamados.ver");
+  if (soPainel && areaIds.length === 0) return { todas: true };
+  return { todas: false, areaIds };
 }
 
 /** As areas do escopo; null quer dizer todas (para o SQL: `$n::uuid[] IS NULL OR ...`). */

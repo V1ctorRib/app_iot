@@ -19,6 +19,8 @@ export interface EventosTempoReal {
   "aviso.resolvido": AvisoDto;
   /** Para a própria pessoa (os outros aparelhos dela). */
   "turno.atualizado": TurnoDto;
+  /** Para o painel de parede: algo mudou, busque /painel/estado de novo. Nunca leva dados. */
+  "painel.atualizado": { em: string };
 }
 
 export type TipoEvento = keyof EventosTempoReal;

@@ -18,6 +18,8 @@ import { rotasTurnos } from "../modulos/turnos/rotas.js";
 import { expirarTurnos } from "../modulos/turnos/repositorio.js";
 import { ServicoAvisos } from "../modulos/avisos/servico.js";
 import { rotasAvisos } from "../modulos/avisos/rotas.js";
+import { rotasOperacao } from "../modulos/operacao/rotas.js";
+import { ServicoOperacao } from "../modulos/operacao/servico.js";
 import { rotasAuditoria } from "../modulos/auditoria/rotas.js";
 import { ServicoAuditoria } from "../modulos/auditoria/servico.js";
 import { registrarAutenticacao } from "../modulos/autenticacao/plugin.js";
@@ -201,6 +203,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasAreas(http, d.db, auditoria, avisos);
   rotasAvisos(http, avisos, fuso);
   rotasTurnos(http, d.db, hub);
+  rotasOperacao(http, d.db, new ServicoOperacao(d.db, relogio, fuso));
   rotasSalas(http, d.db, botoeiras, auditoria, avisos);
   rotasAuditoria(http, auditoria);
   rotasSessoes(http, d.db, auth, auditoria);

@@ -42,8 +42,15 @@ export class HubTempoReal {
   /** Chamados: para quem ve chamados e tem pelo menos uma das areas no escopo. */
   enviarParaAreas(areaIds: string[], evento: EventoTempoReal): void {
     const msg = JSON.stringify(evento);
-    for (const c of this.conexoes)
-      if (c.permissoes.has("chamados.ver") && alcanca(c, areaIds)) this.enviar(c, msg);
+    // O painel de parede so fica sabendo que algo mudou: o evento nunca leva dados (nem nomes)
+    const painel = evento.tipo.startsWith("chamado.")
+      ? JSON.stringify({ tipo: "painel.atualizado", dados: { em: new Date().toISOString() } })
+      : null;
+    for (const c of this.conexoes) {
+      if (!alcanca(c, areaIds)) continue;
+      if (c.permissoes.has("chamados.ver")) this.enviar(c, msg);
+      else if (painel && c.permissoes.has("painel.ver")) this.enviar(c, painel);
+    }
   }
 
   /** Avisos de toda a operacao: so para quem recebe avisos e ve todas as areas. */

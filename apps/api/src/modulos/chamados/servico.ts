@@ -15,7 +15,13 @@ import {
   type StatusChamado,
   type UsuarioAtual,
 } from "../../compartilhado/tipos.js";
-import { alcanca, areasDoEscopo, negarAcesso, tem } from "../permissoes/escopo.js";
+import {
+  alcanca,
+  areasDoEscopo,
+  negarAcesso,
+  resolverFiltroDeAreas,
+  tem,
+} from "../permissoes/escopo.js";
 import { carregarRotas, idDaArea, resolverAreas } from "../areas/roteamento.js";
 import type { ServicoAvisos } from "../avisos/servico.js";
 import type { ServicoConfiguracoes } from "../configuracoes/servico.js";
@@ -63,7 +69,7 @@ export type ResultadoAcao = ResultadoAcaoDto;
 // ---------------------------------------------------------------------------
 //  SQL
 // ---------------------------------------------------------------------------
-const SELECT_CHAMADO = `
+export const SELECT_CHAMADO = `
   SELECT c.id, c.origem_id, c.pedido, c.descricao, c.prioridade, c.status, c.tentativas,
          c.hora_botoeira, c.sem_rota, c.recebido_em, c.assumido_em, c.concluido_em, c.cancelado_em,
          c.botoeira_desvinculada_em, c.meta_resposta_seg, c.meta_atendimento_seg,
@@ -80,7 +86,7 @@ const SELECT_CHAMADO = `
     JOIN salas s ON s.id = c.sala_id
     LEFT JOIN usuarios u ON u.id = c.assumido_por`;
 
-interface Linha {
+export interface Linha {
   id: string;
   origem_id: string;
   pedido: string;
@@ -112,7 +118,7 @@ interface Linha {
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
-function paraDto(r: Linha): ChamadoDto {
+export function paraDto(r: Linha): ChamadoDto {
   return {
     id: r.id,
     origemId: r.origem_id,
@@ -483,6 +489,13 @@ export class ServicoChamados {
         escopo,
       );
     if (f.ids?.length) add("c.id = ANY(?::uuid[])", f.ids);
+    if (f.areaIds?.length) {
+      const areas = await resolverFiltroDeAreas(this.db, u, f.areaIds, "listar", "chamado");
+      add(
+        "EXISTS (SELECT 1 FROM chamado_areas ca WHERE ca.chamado_id = c.id AND ca.area_id = ANY(?::uuid[]))",
+        areas,
+      );
+    }
     if (f.status?.length) add("c.status = ANY(?)", f.status);
     if (f.prioridade) add("c.prioridade = ?", f.prioridade);
     if (f.pedido) add("c.pedido = ?", f.pedido);

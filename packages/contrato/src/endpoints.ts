@@ -23,6 +23,14 @@ import {
 } from "./autenticacao.js";
 import { AvisoDto, ConsultaAvisos, CorpoResolverAviso } from "./avisos.js";
 import {
+  ConsultaOperacao,
+  EquipeDaAreaDto,
+  OperacaoAgoraDto,
+  PainelEstadoDto,
+  SalaDetalheDto,
+  SalaOperacaoDto,
+} from "./operacao.js";
+import {
   ChamadoDetalheDto,
   ChamadoDto,
   ConsultaExportarChamados,
@@ -496,6 +504,42 @@ export const endpoints = {
     acesso: "usuarios.aprovar",
     params: ComId,
     corpo: CorpoMotivo,
+  }),
+
+  // ---- Operacao e painel de parede ----
+  operacaoAgora: definir({
+    metodo: "GET",
+    url: "/operacao/agora",
+    acesso: "operacao.ver",
+    consulta: ConsultaOperacao,
+    resposta: OperacaoAgoraDto,
+  }),
+  operacaoSalas: definir({
+    metodo: "GET",
+    url: "/operacao/salas",
+    acesso: "operacao.ver",
+    consulta: ConsultaOperacao,
+    resposta: z.array(SalaOperacaoDto),
+  }),
+  operacaoSala: definir({
+    metodo: "GET",
+    url: "/operacao/salas/:id",
+    acesso: "operacao.ver",
+    params: ComId,
+    resposta: SalaDetalheDto,
+  }),
+  operacaoEquipe: definir({
+    metodo: "GET",
+    url: "/operacao/equipe",
+    acesso: "operacao.ver",
+    consulta: ConsultaOperacao,
+    resposta: z.array(EquipeDaAreaDto),
+  }),
+  painelEstado: definir({
+    metodo: "GET",
+    url: "/painel/estado",
+    acesso: "painel.ver",
+    resposta: PainelEstadoDto,
   }),
 
   // ---- Avisos da operacao ----
