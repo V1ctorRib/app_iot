@@ -10,9 +10,8 @@ test("a Limpeza vê o chamado na hora, vai, conclui com observação e a botoeir
   const botoeira = await Botoeira.ligar("sala-05");
   await entrarNoApp(page, CONTA.limpeza);
 
-  // Em serviço: o interruptor da fila liga o turno
-  const entrar = page.getByRole("link", { name: "Entrar em serviço" });
-  if (await entrar.isVisible().catch(() => false)) await entrar.click();
+  // Em serviço: o banco do teste começa com todo mundo fora, e a faixa da fila liga o turno
+  await page.getByRole("link", { name: "Entrar em serviço" }).click();
   await expect(page.getByRole("button", { name: /^Em serviço/ })).toBeVisible();
 
   await botoeira.chamar("limpeza", "Limpeza da sala");
@@ -70,7 +69,10 @@ test("quem é de outra área não vê o chamado: nem na fila, nem pelo endereço
   expect((await request.get(`/chamados/${id}`, comToken(daTi))).status()).toBe(404);
 
   await entrarNoApp(page, CONTA.ti);
-  await expect(page.getByText("Fila")).toBeVisible();
+  // A fila da TI carregou (o seed deixa um chamado de TI aberto na Sala 08), e a Sala 07 não está nela
+  await expect(
+    page.getByRole("button", { name: /^Sala 08 · 1º andar · bloco B, Suporte de TI/ }),
+  ).toBeVisible();
   await expect(page.getByText(/^Sala 07/)).toHaveCount(0);
 
   await page.goto(`/app/chamado/${id}`);
