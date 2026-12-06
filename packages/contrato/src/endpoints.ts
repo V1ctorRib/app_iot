@@ -32,6 +32,8 @@ import {
 } from "./operacao.js";
 import { SaudeSistemaDto } from "./sistema.js";
 import {
+  AchadoDto,
+  ConsultaAchados,
   ConfiabilidadeDto,
   ConsultaAnalise,
   DesistenciaDto,
@@ -622,6 +624,21 @@ export const endpoints = {
     acesso: "analise.ver",
     consulta: ConsultaAnalise,
     resposta: EmergenciasDto,
+  }),
+
+  analiseAchados: definir({
+    metodo: "GET",
+    url: "/analise/achados",
+    acesso: "analise.ver",
+    consulta: ConsultaAchados,
+    resposta: z.array(AchadoDto),
+  }),
+  analiseAchado: definir({
+    metodo: "GET",
+    url: "/analise/achados/:id",
+    acesso: "analise.ver",
+    params: ComId,
+    resposta: AchadoDto.extend({ chamados: z.array(ChamadoDto) }),
   }),
 
   // ---- Operacao e painel de parede ----

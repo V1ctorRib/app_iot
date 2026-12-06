@@ -8,6 +8,8 @@ export const local = (dia: number, hora: number, minuto = 0) =>
 
 export interface ChamadoHistorico {
   pedido: string;
+  /** Padrao: "Pedido <pedido>". */
+  descricao?: string;
   areas: string[];
   recebido: Date;
   /** Minutos ate alguem assumir (a caminho). */
@@ -43,7 +45,7 @@ export async function inserirChamado(a: Ambiente, h: ChamadoHistorico): Promise<
     `INSERT INTO chamados (origem_id, sala_id, pedido, descricao, prioridade, area_principal_id, status,
                            tentativas, sem_rota, recebido_em, assumido_em, assumido_por, concluido_em,
                            cancelado_em, meta_resposta_seg)
-     SELECT $1, s.id, $3, 'Pedido ' || $3, $4, (SELECT id FROM areas WHERE codigo = $5), $6, $7, $8,
+     SELECT $1, s.id, $3, COALESCE($15, 'Pedido ' || $3), $4, (SELECT id FROM areas WHERE codigo = $5), $6, $7, $8,
             $9, $10, $11, $12, $13, $14
        FROM salas s WHERE s.codigo = $2
      RETURNING id`,
@@ -62,6 +64,7 @@ export async function inserirChamado(a: Ambiente, h: ChamadoHistorico): Promise<
       concluido,
       cancelado,
       h.metaSeg ?? (h.prioridade === "alta" ? 300 : 600),
+      h.descricao ?? null,
     ],
   );
   const id = rows[0]!.id;

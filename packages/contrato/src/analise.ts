@@ -193,3 +193,40 @@ export const EmergenciasDto = z.object({
   ),
 });
 export type EmergenciasDto = z.infer<typeof EmergenciasDto>;
+
+// ---- Achados automáticos (regras em SQL, sem IA) ----
+export const TipoAchado = z.enum([
+  "capacidade",
+  "reincidencia",
+  "rota_faltando",
+  "transferencia",
+  "desistencia",
+  "ninguem_em_servico",
+  "botoeira_instavel",
+]);
+export type TipoAchado = z.infer<typeof TipoAchado>;
+
+export const AchadoDto = z.object({
+  id: z.string(),
+  tipo: TipoAchado,
+  texto: z.string(),
+  sugestao: z.string().nullable(),
+  areaIds: z.array(z.string()),
+  sala: z.object({ id: z.string(), codigo: z.string(), nome: z.string() }).nullable(),
+  /** Os números que sustentam a frase. */
+  dados: z.record(z.string(), z.unknown()),
+  /** Os chamados que geraram o achado ("Ver os chamados"). */
+  chamadoIds: z.array(z.string()),
+  relevancia: z.number(),
+  criadoEm: DataHora,
+  atualizadoEm: DataHora,
+  confirmadoEm: DataHora,
+  fechadoEm: DataHora.nullable(),
+});
+export type AchadoDto = z.infer<typeof AchadoDto>;
+
+export const ConsultaAchados = z.object({
+  estado: z.enum(["abertos", "fechados", "todos"]).default("abertos"),
+  areaIds: listaNaConsulta(z.string().uuid()).optional(),
+  limite: z.coerce.number().int().min(1).max(200).default(50),
+});

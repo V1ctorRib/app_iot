@@ -21,6 +21,8 @@ import { rotasAvisos } from "../modulos/avisos/rotas.js";
 import { rotasOperacao } from "../modulos/operacao/rotas.js";
 import { ServicoSaude } from "../modulos/saude/servico.js";
 import { rotasAnalise } from "../modulos/analise/rotas.js";
+import { rotasAchados } from "../modulos/achados/rotas.js";
+import { ServicoAchados } from "../modulos/achados/servico.js";
 import { ServicoAnalise } from "../modulos/analise/servico.js";
 import { rotasDeRoteamento } from "../modulos/areas/rotasDaSala.js";
 import { SimuladorDeRotas } from "../modulos/areas/simulador.js";
@@ -219,6 +221,8 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
   rotasTurnos(http, d.db, hub);
   rotasOperacao(http, d.db, new ServicoOperacao(d.db, relogio, fuso));
   rotasAnalise(http, d.db, new ServicoAnalise(d.db, config, relogio, fuso), relogio);
+  const achados = new ServicoAchados(d.db, config, fuso);
+  rotasAchados(http, d.db, achados);
   rotasSalas(http, d.db, botoeiras, auditoria, avisos);
   rotasAuditoria(http, auditoria);
   rotasSessoes(http, d.db, auth, auditoria);
@@ -290,6 +294,17 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
         agora,
       ),
     }),
+  });
+  // Achados (ADR-0008): as regras leves de hora em hora; todas, as 3h
+  agendador.registrar({
+    nome: "achados.hora",
+    intervaloMs: 60 * 60_000,
+    executar: (agora) => achados.rodar("hora", agora),
+  });
+  agendador.registrar({
+    nome: "achados.completo",
+    diariaAs: 3,
+    executar: (agora) => achados.rodar("completo", agora),
   });
   http.addHook("onClose", async () => {
     agendador.parar();

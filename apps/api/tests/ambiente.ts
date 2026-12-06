@@ -125,7 +125,7 @@ export async function criarAmbiente(config: Partial<ConfigApp> = {}): Promise<Am
 
 const truncar = (a: Ambiente) =>
   a.db.query(
-    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, avisos, botoeira_eventos, turnos, filtros_salvos, rotas_sala, push_envios, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
+    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, avisos, botoeira_eventos, turnos, filtros_salvos, rotas_sala, push_envios, achados, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
   );
 
 /** Limpa os dados variaveis, mantendo areas e rotas iniciais. */
