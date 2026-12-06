@@ -7,11 +7,9 @@ import { randomBytes } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { URL_BANCO } from "./apoio/banco.js";
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const URL_BANCO =
-  process.env.E2E_DATABASE_URL ?? "postgres://botoeira:botoeira@localhost:5433/botoeira_e2e_teste";
-
 const url = new URL(URL_BANCO);
 const banco = decodeURIComponent(url.pathname.slice(1));
 // A mesma trava dos testes de integração: o banco é apagado, então só um banco de teste.

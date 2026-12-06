@@ -409,7 +409,7 @@ function Veu({
         ref={cartaoRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={`${id}-titulo`}
+        aria-label={passo.titulo}
         aria-describedby={`${id}-texto`}
         className="card tutorial-cartao"
         style={{ left: posicao.x, top: posicao.y, width: largura, opacity: pronto ? 1 : 0 }}

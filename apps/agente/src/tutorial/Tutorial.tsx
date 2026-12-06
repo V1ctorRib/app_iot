@@ -337,6 +337,9 @@ function Veu({
         )}
         {tela.largura > 0 && (
           <View
+            role="dialog"
+            aria-modal
+            accessibilityLabel={passo.titulo}
             accessibilityViewIsModal
             onLayout={(e) => setAlturaCartao(e.nativeEvent.layout.height)}
             style={{
