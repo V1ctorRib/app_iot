@@ -42,6 +42,12 @@ export const ICONES = {
     "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",
   ],
   transferir: ["M12 2v20M4 6l16 12M20 6L4 18"],
+  // Do app do agente
+  sair: ["M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3", "M10 17l5-5-5-5", "M15 12H3"],
+  som: ["M11 5L6 9H3v6h3l5 4z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9 9 0 0 1 0 13"],
+  info: ["circle:12,12,9", "M12 11v5", "M12 8h.01"],
+  chevron: ["M9 6l6 6-6 6"],
+  externo: ["M14 4h6v6", "M20 4l-9 9", "M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"],
 } as const;
 
 export type NomeIcone = keyof typeof ICONES;
