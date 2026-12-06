@@ -191,6 +191,7 @@ export function rotasAutenticacao(
         .paraGestao({
           titulo: "Novo usuário cadastrado",
           corpo: `${d.nome} entrou na área ${area.rows[0].nome}`,
+          registro: { motivo: "aprovacao" },
         })
         .catch(() => undefined);
     return (await buscarUsuario(db, u.id))!;

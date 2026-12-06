@@ -247,6 +247,11 @@ export class ServicoAvisos {
         titulo: dto.titulo,
         corpo: dto.texto,
         dados: { avisoId: dto.id, ...(dto.chamadoId ? { chamadoId: dto.chamadoId } : {}) },
+        registro: {
+          motivo: dto.tipo === "escalonamento" ? "escalonamento" : "aviso",
+          avisoId: dto.id,
+          ...(dto.chamadoId ? { chamadoId: dto.chamadoId } : {}),
+        },
       })
       .catch((e) =>
         this.log.error(

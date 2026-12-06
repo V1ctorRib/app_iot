@@ -6,16 +6,28 @@ const PERFIS_GESTAO = () => perfisCom("avisos.receber", "chamados.ver_todas_area
 /** Quem recebe chamados no celular. */
 const PERFIS_CHAMADOS = () => perfisCom("chamados.ver");
 
+export type MotivoPush =
+  "chamado" | "emergencia" | "transferencia" | "aviso" | "escalonamento" | "aprovacao";
+
 export interface MensagemPush {
   titulo: string; // so o essencial: sala
   corpo: string; // e pedido (secao 8, item 4)
   dados?: Record<string, string>;
   emergencia?: boolean;
+  /** So para o registro em push_envios; nunca vai para o aparelho. Sem ele, conta como aviso. */
+  registro?: { motivo: MotivoPush; chamadoId?: string; avisoId?: string; desde?: Date };
+}
+
+export interface ResultadoEnvio {
+  tokensInvalidos: string[];
+  /** Aparelhos em que o Expo recusou por outro motivo. */
+  falhas?: number;
+  erro?: string;
 }
 
 /** Porta de envio de push (Expo Push Service em producao, fake nos testes). */
 export interface EnviadorPush {
-  enviar(tokens: string[], msg: MensagemPush): Promise<{ tokensInvalidos: string[] }>;
+  enviar(tokens: string[], msg: MensagemPush): Promise<ResultadoEnvio>;
 }
 
 /** Expo Push Service (usa FCM por baixo no Android). Sem SDK: so HTTP. */
@@ -25,8 +37,10 @@ export class EnviadorExpo implements EnviadorPush {
     private log: (m: string) => void = () => undefined,
   ) {}
 
-  async enviar(tokens: string[], msg: MensagemPush): Promise<{ tokensInvalidos: string[] }> {
+  async enviar(tokens: string[], msg: MensagemPush): Promise<ResultadoEnvio> {
     const tokensInvalidos: string[] = [];
+    let falhas = 0;
+    let erro: string | undefined;
     for (let i = 0; i < tokens.length; i += 100) {
       const lote = tokens.slice(i, i + 100);
       const corpo = lote.map((to) => ({
@@ -52,15 +66,19 @@ export class EnviadorExpo implements EnviadorPush {
         const json = (await r.json()) as {
           data?: { status: string; details?: { error?: string } }[];
         };
+        if (!r.ok) erro = `HTTP ${r.status}`;
         json.data?.forEach((t, idx) => {
-          if (t.status === "error" && t.details?.error === "DeviceNotRegistered")
-            tokensInvalidos.push(lote[idx]!);
+          if (t.status !== "error") return;
+          if (t.details?.error === "DeviceNotRegistered") tokensInvalidos.push(lote[idx]!);
+          else falhas++;
         });
       } catch (e) {
-        this.log(`falha ao enviar push: ${(e as Error).message}`);
+        falhas += lote.length;
+        erro = (e as Error).message;
+        this.log(`falha ao enviar push: ${erro}`);
       }
     }
-    return { tokensInvalidos };
+    return { tokensInvalidos, falhas, ...(erro ? { erro } : {}) };
   }
 }
 
@@ -191,10 +209,60 @@ export class ServicoPush {
     );
   }
 
-  private async disparar(tokens: string[], msg: MensagemPush): Promise<void> {
+  private emVoo = new Set<Promise<void>>();
+
+  /** Espera os disparos em andamento (desligamento gracioso e testes). */
+  async ocioso(): Promise<void> {
+    while (this.emVoo.size) await Promise.allSettled([...this.emVoo]);
+  }
+
+  private disparar(tokens: string[], msg: MensagemPush): Promise<void> {
+    const p = this.dispararAgora(tokens, msg).finally(() => this.emVoo.delete(p));
+    this.emVoo.add(p);
+    return p;
+  }
+
+  private async dispararAgora(tokens: string[], msg: MensagemPush): Promise<void> {
     if (tokens.length === 0) return;
-    const { tokensInvalidos } = await this.enviador.enviar(tokens, msg);
-    if (tokensInvalidos.length)
-      await this.db.query("DELETE FROM dispositivos_push WHERE token = ANY($1)", [tokensInvalidos]);
+    const { registro: _registro, ...paraOAparelho } = msg;
+    let r: ResultadoEnvio;
+    try {
+      r = await this.enviador.enviar(tokens, paraOAparelho);
+    } catch (e) {
+      await this.registrar(msg, tokens.length, {
+        tokensInvalidos: [],
+        falhas: tokens.length,
+        erro: (e as Error).message,
+      });
+      throw e;
+    }
+    await this.registrar(msg, tokens.length, r);
+    if (r.tokensInvalidos.length)
+      await this.db.query("DELETE FROM dispositivos_push WHERE token = ANY($1)", [
+        r.tokensInvalidos,
+      ]);
+  }
+
+  /** Grava o disparo em push_envios. Um erro aqui nunca impede o push. */
+  private async registrar(msg: MensagemPush, tokens: number, r: ResultadoEnvio): Promise<void> {
+    const reg = msg.registro;
+    try {
+      await this.db.query(
+        `INSERT INTO push_envios (motivo, chamado_id, aviso_id, tokens, falhas, invalidos, latencia_ms, erro)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          reg?.motivo ?? "aviso",
+          reg?.chamadoId ?? null,
+          reg?.avisoId ?? null,
+          tokens,
+          r.falhas ?? 0,
+          r.tokensInvalidos.length,
+          reg?.desde ? Math.max(0, Date.now() - reg.desde.getTime()) : null,
+          r.erro ?? null,
+        ],
+      );
+    } catch {
+      // o registro e so para a Saude: nunca derruba o envio
+    }
   }
 }

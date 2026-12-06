@@ -766,6 +766,7 @@ export class ServicoChamados {
           corpo: depois.descricao,
           dados: { chamadoId: id },
           emergencia: depois.prioridade === "alta",
+          registro: { motivo: "transferencia", chamadoId: id },
         })
         .catch((e) => this.log.error(`push: ${(e as Error).message}`));
     }
@@ -893,6 +894,7 @@ export class ServicoChamados {
                 : "A sala fez outro pedido. A emergência continua aberta.",
             dados: { chamadoId: dto.id, prioridade: dto.prioridade },
             emergencia: true,
+            registro: { motivo: "emergencia", chamadoId: dto.id },
           })
           .catch((e) => this.log.error(`push: ${(e as Error).message}`));
     }
@@ -952,6 +954,11 @@ export class ServicoChamados {
         corpo: dto.descricao,
         dados: { chamadoId: dto.id, prioridade: dto.prioridade },
         emergencia: dto.prioridade === "alta",
+        registro: {
+          motivo: dto.prioridade === "alta" ? "emergencia" : "chamado",
+          chamadoId: dto.id,
+          desde: new Date(dto.recebidoEm),
+        },
       }),
     ];
     if (semRota) {

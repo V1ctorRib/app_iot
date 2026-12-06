@@ -9,4 +9,5 @@ export * from "./auditoria.js";
 export * from "./configuracoes.js";
 export * from "./avisos.js";
 export * from "./operacao.js";
+export * from "./sistema.js";
 export * from "./endpoints.js";

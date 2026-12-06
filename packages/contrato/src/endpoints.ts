@@ -30,6 +30,7 @@ import {
   SalaDetalheDto,
   SalaOperacaoDto,
 } from "./operacao.js";
+import { SaudeSistemaDto } from "./sistema.js";
 import {
   ChamadoDetalheDto,
   ChamadoDto,
@@ -687,6 +688,12 @@ export const endpoints = {
 
   // ---- Operação ----
   saude: definir({ metodo: "GET", url: "/saude", acesso: "publico", resposta: SaudeDto }),
+  saudeSistema: definir({
+    metodo: "GET",
+    url: "/sistema/saude",
+    acesso: "sistema.ver",
+    resposta: SaudeSistemaDto,
+  }),
 } as const;
 
 export type Endpoints = typeof endpoints;

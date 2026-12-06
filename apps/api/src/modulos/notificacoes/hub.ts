@@ -33,6 +33,14 @@ const alcanca = (c: Conexao, areaIds: readonly string[]) =>
 export class HubTempoReal {
   private conexoes = new Set<Conexao>();
 
+  /** Para a Saude: conexoes abertas e pessoas distintas. */
+  estatisticas(): { conexoes: number; pessoas: number } {
+    return {
+      conexoes: this.conexoes.size,
+      pessoas: new Set([...this.conexoes].map((c) => c.usuarioId)).size,
+    };
+  }
+
   registrar(a: Assinante, socket: SocketMinimo): () => void {
     const c: Conexao = { ...a, socket };
     this.conexoes.add(c);

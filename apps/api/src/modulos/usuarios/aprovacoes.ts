@@ -114,6 +114,7 @@ export function rotasAprovacoes(
         titulo: "Cadastro aprovado",
         corpo: "Você já recebe os chamados da sua área.",
         dados: { tipo: "aprovacao" },
+        registro: { motivo: "aprovacao" },
       })
       .catch(() => undefined);
     return (await buscarUsuario(db, id))!;

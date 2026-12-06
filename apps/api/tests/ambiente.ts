@@ -123,11 +123,24 @@ export async function criarAmbiente(config: Partial<ConfigApp> = {}): Promise<Am
   return { db, app, mqtt, push, relogio };
 }
 
+const truncar = (a: Ambiente) =>
+  a.db.query(
+    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, avisos, botoeira_eventos, turnos, filtros_salvos, rotas_sala, push_envios, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
+  );
+
 /** Limpa os dados variaveis, mantendo areas e rotas iniciais. */
 export async function limpar(a: Ambiente): Promise<void> {
-  await a.db.query(
-    "TRUNCATE chamado_eventos, chamado_areas, chamados, auditoria_acessos, auditoria_admin, tentativas_login, tokens_uso_unico, configuracoes, avisos, botoeira_eventos, turnos, filtros_salvos, rotas_sala, agendador_execucoes, eventos_sistema, dispositivos_push, sessoes, usuario_areas, usuarios CASCADE",
-  );
+  // um push do teste anterior ainda pode estar gravando em push_envios: espera, e repete o
+  // TRUNCATE se mesmo assim colidir (deadlock com a checagem de chave estrangeira)
+  await a.app.push.ocioso();
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      await truncar(a);
+      break;
+    } catch (e) {
+      if ((e as { code?: string }).code !== "40P01" || tentativa === 3) throw e;
+    }
+  }
   // so a sala da seed (migration 002) fica: as que os testes criam nao vazam para o proximo
   await a.db.query("DELETE FROM salas WHERE codigo <> 'sala-03'");
   await a.db.query(

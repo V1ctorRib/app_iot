@@ -19,6 +19,7 @@ import { expirarTurnos } from "../modulos/turnos/repositorio.js";
 import { ServicoAvisos } from "../modulos/avisos/servico.js";
 import { rotasAvisos } from "../modulos/avisos/rotas.js";
 import { rotasOperacao } from "../modulos/operacao/rotas.js";
+import { ServicoSaude } from "../modulos/saude/servico.js";
 import { rotasDeRoteamento } from "../modulos/areas/rotasDaSala.js";
 import { SimuladorDeRotas } from "../modulos/areas/simulador.js";
 import { ServicoOperacao } from "../modulos/operacao/servico.js";
@@ -79,6 +80,7 @@ export interface App {
   auditoria: ServicoAuditoria;
   config: ServicoConfiguracoes;
   agendador: Agendador;
+  push: ServicoPush;
   relogio: Relogio;
   fuso: string;
 }
@@ -251,6 +253,9 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     return rep.code(banco ? 200 : 503).send({ ok: banco && mqtt, banco, mqtt });
   });
 
+  const saude = new ServicoSaude(d.db, hub, () => d.mqttConectado?.() ?? false, relogio);
+  registrarEndpoint(http, endpoints.saudeSistema, async () => saude.estado());
+
   // RF13: botoeira offline por tempo prolongado, e sala "aguardando" sem chamado no sistema
   // (o chamado se perdeu no caminho). Os minutos vem das Configuracoes (avisos).
   agendador.registrar({
@@ -283,7 +288,10 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
       ),
     }),
   });
-  http.addHook("onClose", async () => agendador.parar());
+  http.addHook("onClose", async () => {
+    agendador.parar();
+    await push.ocioso();
+  });
 
   return {
     http,
@@ -294,6 +302,7 @@ export async function criarApp(d: DependenciasApp): Promise<App> {
     auth,
     auditoria,
     config,
+    push,
     agendador,
     relogio,
     fuso,
