@@ -21,7 +21,10 @@ import {
 } from "../../../componentes/chamados";
 import { inicioDoDia, listaHumana, saudacao } from "../../../logica/chamados";
 import { useAgora } from "../../../logica/relogio";
+import { testarAviso } from "../../../notificacoes/teste";
+import { preferenciasLidas, usePreferencias } from "../../../sessao/preferencias";
 import { useSessao } from "../../../sessao/SessaoContext";
+import { BotaoAjuda, useAlvo, useTutorialAtivo } from "../../../tutorial/Tutorial";
 import {
   Avatar,
   Banner,
@@ -56,6 +59,21 @@ export default function Fila() {
   const definirTurno = useDefinirTurno();
   const avisos = useAvisosAbertos(pode("avisos.receber"));
   const { aCaminho } = useAcaoChamado();
+  const prefs = usePreferencias();
+  const tutorialAtivo = useTutorialAtivo();
+  const [testeAlarme, setTesteAlarme] = useState<{ ok: boolean; mensagem: string } | null>(null);
+  const alvoServico = useAlvo("fila-servico");
+  const alvoAbas = useAlvo("fila-abas");
+  const alvoConsole = useAlvo("fila-console");
+  // quem pulou o teste do alarme no tutorial vê a faixa até testar (vale por aparelho)
+  const alarmePendente =
+    Platform.OS !== "web" &&
+    atende &&
+    preferenciasLidas() &&
+    !prefs.alarmeTestado &&
+    !tutorialAtivo &&
+    !!eu &&
+    eu.tutoriais.some((t) => t.id === "app");
 
   const lista = abertos.data ?? [];
   const emergencias = lista.filter((x) => x.prioridade === "alta" && x.status === "aguardando");
@@ -97,8 +115,11 @@ export default function Fila() {
             </T>
           </View>
         </View>
+        <BotaoAjuda capitulo="fila" titulo="a fila" />
         {turno.data && (
           <Pressable
+            ref={alvoServico}
+            collapsable={false}
             onPress={() => router.push("/perfil")}
             accessibilityRole="button"
             accessibilityLabel={`${emServico ? "Em serviço" : "Fora de serviço"}. Abre o perfil`}
@@ -112,24 +133,26 @@ export default function Fila() {
           </Pressable>
         )}
       </Topo>
-      <Segmentos<Aba>
-        rotulo="Que chamados mostrar"
-        valor={aba}
-        aoMudar={setAba}
-        opcoes={[
-          { valor: "abertos", rotulo: "Abertos", contagem: lista.length },
-          ...(atende
-            ? [
-                {
-                  valor: "meus" as const,
-                  rotulo: "Meus",
-                  contagem: meus.data?.emAndamento.length ?? 0,
-                },
-              ]
-            : []),
-          { valor: "hoje", rotulo: "Hoje", contagem: feitos.data?.length ?? 0 },
-        ]}
-      />
+      <View ref={alvoAbas} collapsable={false}>
+        <Segmentos<Aba>
+          rotulo="Que chamados mostrar"
+          valor={aba}
+          aoMudar={setAba}
+          opcoes={[
+            { valor: "abertos", rotulo: "Abertos", contagem: lista.length },
+            ...(atende
+              ? [
+                  {
+                    valor: "meus" as const,
+                    rotulo: "Meus",
+                    contagem: meus.data?.emAndamento.length ?? 0,
+                  },
+                ]
+              : []),
+            { valor: "hoje", rotulo: "Hoje", contagem: feitos.data?.length ?? 0 },
+          ]}
+        />
+      </View>
     </View>
   );
 
@@ -159,15 +182,29 @@ export default function Fila() {
           }}
         />
       )}
+      {alarmePendente && (
+        <Banner
+          tipo="aviso"
+          titulo="Teste o alarme deste celular"
+          texto="Confira se a emergência toca de verdade aqui. Leva cinco segundos."
+          acao={{
+            titulo: "Testar agora",
+            aoTocar: () => void testarAviso(true).then(setTesteAlarme),
+          }}
+        />
+      )}
+      <Banner tipo={testeAlarme?.ok ? "sucesso" : "aviso"} texto={testeAlarme?.mensagem} />
       {Platform.OS === "web" && atende && (
         <Banner texto="Instale o app para receber emergências com o celular bloqueado." />
       )}
       {pode("operacao.ver") && (
-        <Banner
-          titulo={avisos.data?.length ? `${avisos.data.length} avisos abertos` : undefined}
-          texto="A operação completa, os avisos e a análise ficam no console."
-          acao={{ titulo: "Abrir o console", aoTocar: abrirConsole }}
-        />
+        <View ref={alvoConsole} collapsable={false}>
+          <Banner
+            titulo={avisos.data?.length ? `${avisos.data.length} avisos abertos` : undefined}
+            texto="A operação completa, os avisos e a análise ficam no console."
+            acao={{ titulo: "Abrir o console", aoTocar: abrirConsole }}
+          />
+        </View>
       )}
 
       {emergencias.map((x) => (

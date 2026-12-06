@@ -21,6 +21,7 @@ import {
 } from "../../../logica/chamados";
 import { hora, useAgora } from "../../../logica/relogio";
 import { useSessao } from "../../../sessao/SessaoContext";
+import { BotaoAjuda } from "../../../tutorial/Tutorial";
 import {
   Banner,
   Botao,
@@ -200,7 +201,10 @@ export default function DetalheChamado() {
   const cabecalho = (extra?: ReactNode) => (
     <Topo estilo={{ paddingTop: 16 + topo, paddingHorizontal: 12, paddingBottom: 8 }}>
       <Botao titulo="Voltar" rotulo="Voltar para a fila" soIcone icone="voltar" aoTocar={voltar} />
-      {extra}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        {extra}
+        <BotaoAjuda capitulo="atender" titulo="atender um chamado" />
+      </View>
     </Topo>
   );
 
