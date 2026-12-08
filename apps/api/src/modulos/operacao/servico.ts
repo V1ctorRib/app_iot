@@ -236,9 +236,9 @@ export class ServicoOperacao {
              AND criado_em >= $2::timestamptz - interval '7 days')::int AS reconexoes,
          (SELECT count(*) FROM botoeira_eventos WHERE sala_id = $1 AND tipo = 'offline'
              AND criado_em >= $2::timestamptz - interval '7 days')::int AS quedas,
-         (SELECT count(*) FROM chamados WHERE sala_id = $1 AND tentativas > 1
-             AND recebido_em >= $2::timestamptz - interval '7 days')::int AS reenvios`,
-      [id, agora],
+         (SELECT count(*) FROM chamados c WHERE c.sala_id = $1 AND c.tentativas > 1
+             AND c.recebido_em >= $2::timestamptz - interval '7 days' AND ${NO_ESCOPO(3)})::int AS reenvios`,
+      [id, agora, areas],
     );
     return {
       sala: salaDe(r),

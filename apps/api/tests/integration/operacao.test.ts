@@ -98,6 +98,26 @@ describe("T22 isolamento na operacao", () => {
     expect(detalhe.recorrentes).toEqual([{ pedido: "limpeza", total: 1 }]);
   });
 
+  it("o detalhe da sala conta so os reenvios das areas da pessoa", async () => {
+    await a.db.query("UPDATE chamados SET tentativas = 3");
+    const salaId = (
+      await a.db.query<{ id: string }>("SELECT id FROM salas WHERE codigo = 'sala-03'")
+    ).rows[0]!.id;
+    expect((await get(lider, `/operacao/salas/${salaId}`)).json().semana.reenvios).toBe(1);
+    expect((await get(gestor, `/operacao/salas/${salaId}`)).json().semana.reenvios).toBe(2);
+  });
+
+  it("o relatorio de tempos mostra ao lider so a propria area; ao gestor, todas", async () => {
+    const areasDe = (u: UsuarioTeste) =>
+      get(u, "/relatorios/tempos").then((r) =>
+        (r.json() as { area: string }[]).map((l) => l.area),
+      );
+    expect(await areasDe(lider)).toEqual(["Limpeza"]);
+    expect((await areasDe(gestor)).length).toBeGreaterThan(1);
+    const csv = (await get(lider, "/relatorios/tempos?formato=csv")).body;
+    expect(csv.trim().split("\n")).toHaveLength(2);
+  });
+
   it("o agente nao acessa a operacao (403)", async () => {
     expect((await get(agente, "/operacao/agora")).statusCode).toBe(403);
   });

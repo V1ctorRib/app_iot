@@ -2,8 +2,9 @@ import { endpoints, type LinhaRelatorioTempos } from "@botoeira/contrato";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../../compartilhado/db.js";
 import { registrarEndpoint } from "../../compartilhado/endpoint.js";
+import { areasDoEscopo } from "../permissoes/escopo.js";
 
-/** RF15: tempos medios por area, com exportacao CSV para o gestor. */
+/** RF15: tempos medios por area, com exportacao CSV. So as areas do escopo de quem pede (T22). */
 export function rotasRelatorios(app: FastifyInstance, db: Db) {
   registrarEndpoint(app, endpoints.relatorioTempos, async (req, rep) => {
     const q = req.query;
@@ -21,8 +22,9 @@ export function rotasRelatorios(app: FastifyInstance, db: Db) {
          JOIN areas a ON a.id = ca.area_id
         WHERE ($1::timestamptz IS NULL OR c.recebido_em >= $1)
           AND ($2::timestamptz IS NULL OR c.recebido_em <= $2)
+          AND ($3::uuid[] IS NULL OR ca.area_id = ANY($3::uuid[]))
         GROUP BY a.nome ORDER BY a.nome`,
-      [q.de ?? null, q.ate ?? null],
+      [q.de ?? null, q.ate ?? null, areasDoEscopo(req.usuario)],
     );
 
     if (q.formato === "csv") {
