@@ -73,6 +73,16 @@ baixo (`TELA_INVERTIDA` no `Config.h`). No Wokwi a tela fica na posição normal
 
 Gravar na placa: `pio run -e esp32 -t upload`.
 
+**Wi-Fi da placa.** O nome e a senha da rede ficam num arquivo local, fora do git:
+
+```
+cp include/rede_local.exemplo.h include/rede_local.h   # e preencha WIFI_SSID e WIFI_PASS
+```
+
+O ESP32 só conecta em rede de **2,4 GHz**. Sem esse arquivo, a placa tenta a rede do simulador
+(`Wokwi-GUEST`) e avisa no Serial. Se não conectar, o Serial diz o motivo a cada 10 s
+("rede não encontrada", "a rede recusou: confira a senha"…). O build do Wokwi ignora o arquivo.
+
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.
 
 > **Roteiro de teste completo no simulador:** [docs/roteiro-teste-wokwi.md](docs/roteiro-teste-wokwi.md).

@@ -10,8 +10,26 @@
 #define SALA_NOME    "Sala 03"          // nome exibido (max. 8 caracteres)
 
 // ======================= REDE ============================================
+// Wi-Fi da placa fisica: copie include/rede_local.exemplo.h para include/rede_local.h e preencha o
+// nome e a senha da rede (2,4 GHz). O rede_local.h fica fora do git. Sem ele, e no build do Wokwi,
+// a botoeira usa a rede do simulador.
+#if !defined(WOKWI) && __has_include("rede_local.h")
+#include "rede_local.h"
+#endif
+#ifndef WIFI_SSID
 #define WIFI_SSID    "Wokwi-GUEST"      // rede do simulador
 #define WIFI_PASS    ""
+#define WIFI_DO_SIMULADOR 1
+#endif
+#ifndef WIFI_DO_SIMULADOR
+#define WIFI_DO_SIMULADOR 0
+#endif
+// Canal: o Wokwi-GUEST fica no canal 6, e informar o canal acelera a conexao no simulador. Numa rede
+// de verdade o canal nao e fixo: 0 faz o ESP32 procurar em todos. Forcar o 6 numa rede em outro
+// canal impede a conexao.
+#ifndef WIFI_CANAL
+#define WIFI_CANAL   (WIFI_DO_SIMULADOR ? 6 : 0)
+#endif
 #define MQTT_BROKER  "broker.hivemq.com"
 #define MQTT_PORT    1883
 #define TOPICO_RAIZ  "hubgoias7f3a/botoeira"   // igual ao do painel da seguranca

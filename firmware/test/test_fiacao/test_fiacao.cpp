@@ -1,6 +1,7 @@
 // Testes da fiacao (config/Config.h): os pinos batem com a montagem do Bruno e nao brigam entre si.
 // Rodam no PC: pio test -e native
 #include <unity.h>
+#include <string.h>
 #include "config/Config.h"
 
 void setUp() {}
@@ -48,6 +49,18 @@ void test_tela_de_cabeca_para_baixo_na_placa() {
   TEST_ASSERT_EQUAL_UINT8(2, ROTACAO_TELA);
 }
 
+// O canal 6 e o do Wokwi-GUEST. Uma rede de verdade com o canal 6 forcado so conecta se por acaso
+// estiver nesse canal: foi por isso que a placa nao conectava.
+void test_canal_fixo_so_na_rede_do_simulador() {
+  if (strcmp(WIFI_SSID, "Wokwi-GUEST") == 0) {
+    TEST_ASSERT_EQUAL_INT(1, WIFI_DO_SIMULADOR);
+    TEST_ASSERT_EQUAL_INT(6, WIFI_CANAL);
+  } else {
+    TEST_ASSERT_EQUAL_INT(0, WIFI_DO_SIMULADOR);
+    TEST_ASSERT_TRUE(WIFI_CANAL >= 0 && WIFI_CANAL <= 13);
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_fiacao_igual_a_montagem_do_bruno);
@@ -55,5 +68,6 @@ int main() {
   RUN_TEST(test_eixos_do_joystick_no_adc1);
   RUN_TEST(test_saidas_e_clique_fora_dos_pinos_so_de_entrada);
   RUN_TEST(test_tela_de_cabeca_para_baixo_na_placa);
+  RUN_TEST(test_canal_fixo_so_na_rede_do_simulador);
   return UNITY_END();
 }

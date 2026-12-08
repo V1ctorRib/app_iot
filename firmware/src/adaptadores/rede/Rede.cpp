@@ -14,7 +14,12 @@ Rede::Rede()
 void Rede::iniciar() {
   randomSeed(esp_random());
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+  Serial.printf("[WIFI] Conectando a \"%s\"...\n", WIFI_SSID);
+#if WIFI_DO_SIMULADOR && !defined(WOKWI)
+  Serial.println("[WIFI] Sem include/rede_local.h: usando a rede do simulador (Wokwi-GUEST). Na placa,"
+                 " crie o arquivo com o nome e a senha da rede.");
+#endif
+  WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CANAL);
 
   mqtt_.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt_.setCallback([this](char* topico, byte* payload, unsigned int len) {
@@ -37,6 +42,18 @@ void Rede::iniciar() {
 }
 
 bool Rede::wifiConectado() { return WiFi.status() == WL_CONNECTED; }
+
+// O que o status do Wi-Fi quer dizer, para quem le o Serial na hora de instalar a botoeira.
+static const char* motivoWifi(wl_status_t s) {
+  switch (s) {
+    case WL_NO_SSID_AVAIL: return "rede nao encontrada: confira o nome, o alcance e se ela e de 2,4 GHz";
+    case WL_CONNECT_FAILED: return "a rede recusou: confira a senha";
+    case WL_CONNECTION_LOST: return "conexao perdida";
+    case WL_DISCONNECTED: return "ainda conectando ou senha recusada";
+    case WL_IDLE_STATUS: return "ainda conectando";
+    default: return "falha desconhecida";
+  }
+}
 
 void Rede::atualizar() {
   gerenciarWifi();
@@ -72,9 +89,10 @@ void Rede::gerenciarWifi() {
     ipLogado_ = false;
     if (millis() - ultimaTentativaWifi_ > 10000) {
       ultimaTentativaWifi_ = millis();
-      Serial.println("[WIFI] Tentando reconectar...");
+      Serial.printf("[WIFI] Sem conexao com \"%s\" (%s). Tentando de novo...\n", WIFI_SSID,
+                    motivoWifi(WiFi.status()));
       WiFi.disconnect();
-      WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+      WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CANAL);
     }
     return;
   }

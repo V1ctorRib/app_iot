@@ -30,3 +30,6 @@ playwright-report/
 infra/mosquitto/passwd
 infra/mosquitto/certs/
 infra/backups/
+
+# Wi-Fi da placa da botoeira (nome e senha da rede)
+firmware/include/rede_local.h
