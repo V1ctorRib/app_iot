@@ -26,6 +26,8 @@ PERMITIDO = {
 }
 # Excecao documentada: unico ponto do nucleo que toca em Arduino.h
 EXCECOES_ARDUINO = {"config/Log.h"}
+# Arquivos locais fora do git (rede da placa): podem faltar, o Config.h tem o valor padrao.
+OPCIONAIS = {"config/Segredos.h"}
 
 
 def modulo(caminho: Path) -> str | None:
@@ -57,7 +59,7 @@ def main() -> int:
             elif mod in ("dominio", "aplicacao") and rel not in EXCECOES_ARDUINO:
                 if any(inc.startswith(p) for p in PLATAFORMA):
                     erros.append(f"{rel}:{n}: nucleo ({mod}) nao pode incluir biblioteca de plataforma ({inc})")
-            elif tipo == '"' and not (SRC / inc).is_file() and "/" in inc:
+            elif tipo == '"' and not (SRC / inc).is_file() and "/" in inc and inc not in OPCIONAIS:
                 erros.append(f"{rel}:{n}: include nao encontrado em src/: {inc}")
 
     if erros:

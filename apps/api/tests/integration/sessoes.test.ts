@@ -86,6 +86,30 @@ describe("T24 sessoes e acessos", () => {
     expect(a.app.hub.estatisticas().conexoes).toBe(antes);
   });
 
+  it('a primeira mensagem do WebSocket e "conectado", ja com a conexao inscrita', async () => {
+    // O app e o console buscam tudo de novo ao receber "conectado": se ela chegasse antes da
+    // inscricao, um chamado criado no meio nao viria nem na busca nem por evento
+    const antes = a.app.hub.estatisticas().conexoes;
+    const query = a.db.query.bind(a.db) as (...args: unknown[]) => unknown;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (a.db as any).query = async (...args: unknown[]) => {
+      await new Promise((r) => setTimeout(r, 100));
+      return query(...args);
+    };
+    try {
+      const ws = await a.app.http.injectWS(`/ws?token=${agente.token}`);
+      const primeira = await new Promise<string>((r) =>
+        ws.once("message", (m: Buffer) => r(m.toString())),
+      );
+      expect((JSON.parse(primeira) as { tipo: string }).tipo).toBe("conectado");
+      expect(a.app.hub.estatisticas().conexoes).toBe(antes + 1);
+      ws.terminate();
+    } finally {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (a.db as any).query = query;
+    }
+  });
+
   it("se o banco falha no meio da renovacao, a sessao antiga continua valendo", async () => {
     const celular = await entrar(agente, "Moto G");
     // o INSERT da sessao nova falha depois que o UPDATE ja revogou a antiga

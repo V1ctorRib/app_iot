@@ -10,10 +10,28 @@
 #define SALA_NOME    "Sala 03"          // nome exibido (max. 8 caracteres)
 
 // ======================= REDE ============================================
+// O build wokwi usa sempre a rede do simulador. O build esp32 (placa) le a rede de
+// config/Segredos.h, fora do git: copie Segredos.exemplo.h para Segredos.h e preencha.
+#if defined(REDE_WOKWI) || !__has_include("config/Segredos.h")
 #define WIFI_SSID    "Wokwi-GUEST"      // rede do simulador
 #define WIFI_PASS    ""
+#define WIFI_CANAL   6                  // a Wokwi-GUEST fica no canal 6: conecta mais rapido
 #define MQTT_BROKER  "broker.hivemq.com"
+#define WIFI_DO_SIMULADOR 1
+#else
+#include "config/Segredos.h"
+#define WIFI_DO_SIMULADOR 0
+#ifndef WIFI_CANAL
+#define WIFI_CANAL   0                  // 0 = procura a rede em todos os canais
+#define WIFI_CANAL_PADRAO 1             // o Segredos.h nao escolheu canal
+#endif
+#ifndef MQTT_BROKER
+#define MQTT_BROKER  "broker.hivemq.com"
+#endif
+#endif
+#ifndef MQTT_PORT
 #define MQTT_PORT    1883
+#endif
 #define TOPICO_RAIZ  "hubgoias7f3a/botoeira"   // igual ao do painel da seguranca
 
 // ======================= PINOS ===========================================
