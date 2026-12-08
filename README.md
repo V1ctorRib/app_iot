@@ -28,7 +28,9 @@ Monorepo com pnpm e Turborepo ([ADR-0003](docs/adr/0003-monorepo-pnpm-turborepo.
 ## Subir tudo no notebook (PoC)
 
 Pré-requisitos: **Node.js 24** (`.nvmrc`), **pnpm** (`corepack enable` usa a versão do
-`package.json`) e **Docker Desktop** aberto.
+`package.json`) e **Docker Desktop** aberto. Os scripts da raiz rodam também no Windows. A
+telemetria do Turborepo já vem desligada no CI e no devcontainer; na sua máquina, desligue uma vez
+com `pnpm exec turbo telemetry disable`.
 
 ```bash
 # 1. Dependências e banco (se a porta 5432 já estiver em uso: POSTGRES_PORTA=5433 pnpm infra:up)

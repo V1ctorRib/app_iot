@@ -7,11 +7,11 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "TURBO_TELEMETRY_DISABLED=1 turbo run dev",
-    "lint": "prettier --check . && TURBO_TELEMETRY_DISABLED=1 turbo run lint",
-    "typecheck": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck",
-    "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
-    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
+    "dev": "turbo run dev",
+    "lint": "prettier --check . && turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "build": "turbo run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
