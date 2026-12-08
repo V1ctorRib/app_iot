@@ -1,6 +1,6 @@
 # Botoeira Inteligente — Hub Goiás
 
-Sistema de chamados das salas do Hub Goiás. A **botoeira** (ESP32) envia o pedido por MQTT, o **backend** descobre a **área** responsável (Segurança, Manutenção, Limpeza, TI, Gestão, Triagem) e o **app** (Android e web) mostra o chamado **somente** para quem é daquela área. O agente toca "A caminho" e "Concluir", e a botoeira atualiza a tela e os LEDs. Líderes, gestão e administração acompanham a operação, a análise e os cadastros no **console web**.
+Sistema de chamados das salas do Hub Goiás. A **botoeira** (ESP32) envia o pedido por MQTT, o **backend** descobre a **área** responsável (Segurança, Manutenção, Limpeza, TI, Gestão, Triagem) e o **app** (Android e web) mostra o chamado **somente** para quem é daquela área. O agente toca "A caminho" e "Concluir", e a botoeira atualiza a tela. Líderes, gestão e administração acompanham a operação, a análise e os cadastros no **console web**.
 
 ```Shell
 Botoeira (ESP32) ──MQTT──▶ Broker ──▶ Backend (Node.js) ──REST/WebSocket/Push──▶ App (Android / Web) e console web

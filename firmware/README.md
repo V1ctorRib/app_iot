@@ -1,6 +1,6 @@
 # Botoeira Inteligente - Hub Goiás (Wokwi)
 
-Protótipo de botoeira de acionamento de segurança: **ESP32 + TFT ILI9341 + Wi-Fi + MQTT**, simulado no **Wokwi** dentro do VS Code.
+Protótipo de botoeira de acionamento de segurança: **ESP32 + TFT ILI9341 (LVGL) + Wi-Fi + MQTT**, simulado no **Wokwi** dentro do VS Code.
 
 Arquitetura: **monólito modular** com portas e adaptadores — veja [docs/adr/0001-arquitetura-modular.md](docs/adr/0001-arquitetura-modular.md).
 
@@ -11,17 +11,18 @@ src/
   main.cpp          raiz de composição (liga os módulos)
   config/           Config.h (sala, rede, pinos, tempos), Log.h
   dominio/          regras puras: Estado, Menu/Catalogo, Navegacao
-  aplicacao/        casos de uso: ChamadoService, MenuController
-    portas/         interfaces (IMensageria, ITela, ISom, IRelogio, ...)
+  aplicacao/        casos de uso: ChamadoService, MenuController, InterpretadorJoystick
+    portas/         interfaces (IMensageria, ITela, IRelogio, ...)
   adaptadores/      hardware e rede (implementam as portas)
-    entrada/        Botao
-    saida/          TelaTft, Leds, Buzzer
-    rede/           Rede (Wi-Fi + MQTT), RelogioNtp
+    entrada/        Joystick (lê os pinos; a interpretação fica em aplicacao/InterpretadorJoystick)
+    saida/          TelaLvgl (telas no visual do Base Nuvem), PainelIli9341, fontes/
+    rede/           Rede (Wi-Fi + MQTT, conexão numa tarefa à parte), RelogioNtp
     armazenamento/  PersistenciaNvs (chamado e contador na flash)
-test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu
+test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu, test_joystick
   fakes/            portas falsas compartilhadas (mensageria, relogio, flash...)
-tools/              verificar_arquitetura.py
-docs/               adr/ (decisões), legado/ (versão monolítica original)
+tools/              verificar_arquitetura.py, gerar_fontes.swift, previa_tela/ (telas no PC)
+docs/               adr/ (decisões), plano-tela.md, telas/ (capturas), legado/ (versões antigas)
+include/lv_conf.h   configuração da LVGL
 platformio.ini  diagram.json  wokwi.toml  libraries.txt
 ```
 
@@ -35,22 +36,68 @@ python tools/verificar_arquitetura.py
 
 | Peça | GPIO |
 |---|---|
-| Botão CIMA / BAIXO / OK (`INPUT_PULLUP`, outro lado no GND) | 13 / 12 / 14 |
-| LED azul (rede) / vermelho (aguardando) / verde (atendido) | 33 / 25 / 32 |
-| Buzzer | 26 |
+| Joystick VRy (VERT) / VRx (HORZ), no ADC1 | 34 / 35 |
+| Joystick SW (SEL), `INPUT_PULLUP`, fecha no GND | 27 |
+| Joystick VCC / GND | 3V3 / GND |
 | TFT: CS / DC / RST | 15 / 2 / 4 |
 | TFT: MOSI / SCK / MISO | 23 / 18 / 19 |
 
-Se mudar um pino em `Config.h`, atualize também o `diagram.json`.
+Se mudar um pino em `Config.h`, atualize também o `diagram.json`. A botoeira não tem mais LEDs nem
+buzzer: o andamento do chamado aparece só na tela.
 
 ## Como rodar no VS Code
 
 1. Instale as extensões **PlatformIO IDE** e **Wokwi Simulator** (a Wokwi pede uma licença gratuita: `F1` → *Wokwi: Request a Free License*).
 2. Abra esta pasta (`firmware`) como projeto no PlatformIO.
-3. Compile: `PlatformIO: Build` (gera `.pio/build/esp32/firmware.bin`).
-4. `F1` → **Wokwi: Start Simulator**.
+3. Compile: `PlatformIO: Build` (ou `pio run`). O padrão é o build do Wokwi, que gera
+   `.pio/build/wokwi/firmware.bin`, o arquivo que o `wokwi.toml` carrega.
+4. `F1` → **Wokwi: Start Simulator**. Ao ligar, o Serial mostra `[JOYSTICK] Centro x=... y=...`.
+
+> **Compile de novo sempre que trocar de branch.** A extensão do Wokwi não compila: ela carrega o
+> último `firmware.bin`. Se a tela não tiver acentos nem ícones coloridos, é um build velho.
+
+Há dois builds no `platformio.ini`:
+
+| Build   | Para                 | Sentido dos eixos             | Reinício de depuração |
+| ------- | -------------------- | ----------------------------- | --------------------- |
+| `wokwi` | simulador (padrão)   | o do joystick do Wokwi        | ligado                |
+| `esp32` | placa física, piloto | o do KY-023 (confira na placa) | desligado          |
+
+Gravar na placa: `pio run -e esp32 -t upload`.
 
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.
+
+> **Roteiro de teste completo no simulador:** [docs/roteiro-teste-wokwi.md](docs/roteiro-teste-wokwi.md).
+
+## Tela
+
+A tela usa a LVGL no visual do Base Nuvem ([ADR-0004](docs/adr/0004-tela-lvgl-base-nuvem.md) e
+[plano-tela.md](docs/plano-tela.md)). Para ver as telas sem placa e sem simulador (macOS, depois de
+um `pio run -e wokwi`, que baixa a LVGL):
+
+```
+tools/previa_tela/gerar.sh            # PNGs em .pio/previa/telas
+```
+
+As fontes (Figtree e ícones) ficam versionadas em `src/adaptadores/saida/fontes/`. Para mudar
+tamanhos, pesos, caracteres ou ícones, edite e rode `swift tools/gerar_fontes.swift`.
+
+## Navegação com o joystick
+
+Veja o [ADR-0002](docs/adr/0002-entrada-por-joystick.md).
+
+| Joystick                | O que faz                                                                  |
+| ----------------------- | -------------------------------------------------------------------------- |
+| cima / baixo            | move a seleção (segure para rolar a lista)                                 |
+| esquerda / direita      | escolhe entre os dois botões da tela (Cancelar \| Menu, Não \| Sim); no menu, a esquerda volta do submenu e a direita entra nele |
+| clique                  | seleciona (vale ao apertar, como o OK dos botões)                          |
+
+Depois de um clique, a alavanca só volta a navegar quando passa pelo centro. No Wokwi, clique no
+joystick para focar: as setas movem a alavanca e o espaço aperta o botão.
+
+Se na placa o joystick navegar ao contrário, troque `JOY_CIMA_E_ALTO` ou `JOY_DIREITA_E_ALTO` nos
+padrões do `Config.h` (os do build `esp32`). A versão antiga, com os botões CIMA, BAIXO e OK, está em
+[docs/legado/botoes/](docs/legado/botoes/README.md).
 
 ## Testes (sem placa)
 
@@ -91,27 +138,38 @@ Regras da Fase 2 (decisões D2, D3 e D5 em `docs/propostas/decisoes-pendentes.md
 
 ### Testar o reinício no Wokwi
 
-Com `REINICIO_DEPURACAO 1` em `Config.h`, segurar **CIMA e BAIXO juntos por 5 s** reinicia a placa
-(`ESP.restart()`), já que o simulador não tem botão de reset. Enquanto os dois estão apertados, o
-menu não navega. Roteiro:
+No build do Wokwi, **apertar o clique e, sem soltar, segurar a alavanca para baixo por 5 s**
+reinicia a placa (`ESP.restart()`), já que o simulador não tem botão de reset. Só o clique seguro
+não reinicia, e enquanto o clique está apertado a alavanca não navega. Roteiro:
 
 1. Peça "Limpeza" e não responda.
-2. Segure CIMA + BAIXO por 5 s.
+2. Na tela do andamento (cursor no "Menu"), clique no joystick para focar, segure **espaço** e, sem
+   soltar, a **seta para baixo** por 5 s. O espaço leva ao menu, e em seguida a placa reinicia.
 3. A tela deve voltar em "Aguardando", e o Serial mostra `[FLASH] Chamado retomado`.
 4. No backend, o chamado continua um só, com o reenvio registrado.
 
 Se a tela voltar no menu, a NVS do simulador não sobreviveu ao reinício. Nesse caso, a
 persistência fica coberta só pelos testes nativos até a botoeira física.
 
-> **Piloto:** grave a botoeira com `REINICIO_DEPURACAO 0`. O padrão fica em 1 só para o teste no
-> Wokwi, que não tem outro jeito de reiniciar a placa.
+> **Piloto:** grave a botoeira com o build `esp32`, que não tem o gesto de reinício.
+
+## Testar sem broker
+
+A conexão com o broker roda numa tarefa separada ([ADR-0003](docs/adr/0003-conexao-mqtt-fora-do-loop.md)):
+com o broker fora, a tela e o joystick continuam respondendo. Para conferir no Wokwi:
+
+1. Em `Config.h`, troque `MQTT_BROKER` por um endereço que não responde, por exemplo `"10.255.255.1"`.
+2. Compile e rode. O Serial mostra `[MQTT] Falhou (rc=-2). Nova tentativa em 5s.` a cada 5 s.
+3. Enquanto isso, navegue com o joystick: o menu responde na hora.
+4. Peça "Limpeza": a tela mostra "Sem rede: chamado na fila".
+5. Volte `MQTT_BROKER` para `"broker.hivemq.com"` antes de fazer commit.
 
 ## Testar a resposta da segurança
 
 Publique no tópico `hubgoias7f3a/botoeira/sala-03/resposta` (ex.: MQTT Explorer / HiveMQ web client):
 
-- `a_caminho` → LED verde pisca, tela mostra "Segurança a caminho!"
-- `concluido` → LED verde fixo, tela mostra "Atendido"
+- `a_caminho` → a tela mostra "Segurança a caminho!"
+- `concluido` → a tela mostra "Atendido"
 
 Os chamados saem em `hubgoias7f3a/botoeira/chamados` (JSON) e `.../alertas` (texto).
 

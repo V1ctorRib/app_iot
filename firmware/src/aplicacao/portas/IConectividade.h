@@ -1,5 +1,5 @@
 #pragma once
-// Porta de SAIDA (consulta): estado da conexao, usado por tela e LEDs.
+// Porta de SAIDA (consulta): estado da conexao, usado pela tela.
 
 class IConectividade {
  public:

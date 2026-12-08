@@ -15,8 +15,8 @@ void test_menu_principal_tem_6_itens_e_7_com_chamado_ativo() {
 void test_com_chamado_ativo_primeiro_item_e_ver_chamado() {
   Navegacao n;
   TEST_ASSERT_EQUAL(VER_CHAMADO, n.itemEm(0, true).tipo);
-  TEST_ASSERT_EQUAL_STRING("Ar-condicionado  >", n.itemEm(1, true).texto);
-  TEST_ASSERT_EQUAL_STRING("Ar-condicionado  >", n.itemEm(0, false).texto);
+  TEST_ASSERT_EQUAL_STRING("Ar-condicionado", n.itemEm(1, true).texto);
+  TEST_ASSERT_EQUAL_STRING("Ar-condicionado", n.itemEm(0, false).texto);
 }
 
 void test_mover_para_cima_no_primeiro_vai_para_o_ultimo() {
@@ -84,6 +84,45 @@ void test_todo_pedido_do_catalogo_tem_codigo_e_descricao() {
     }
 }
 
+// O contrato MQTT: codigo, descricao e prioridade de cada pedido vao no JSON do chamado e nao
+// mudam com o texto da tela (que ganhou acentos). Se este teste falhar, o painel da seguranca
+// deixa de reconhecer o pedido: combine a mudanca com o autor do firmware antes.
+void test_catalogo_mantem_o_contrato_mqtt() {
+  struct Esperado { const char* codigo; const char* descricao; const char* prioridade; };
+  static const Esperado ESPERADOS[] = {
+    {"apoio", "Apoio da seguranca", "normal"},       {"limpeza", "Limpeza da sala", "normal"},
+    {"ti", "Internet / TI", "normal"},               {"ar_ligar", "Ar-cond.: ligar", "normal"},
+    {"ar_desligar", "Ar-cond.: desligar", "normal"}, {"ar_mais_frio", "Ar-cond.: mais frio", "normal"},
+    {"ar_menos_frio", "Ar-cond.: menos frio", "normal"},
+    {"manut_luz", "Manut.: iluminacao", "normal"},   {"manut_projetor", "Manut.: projetor/TV", "normal"},
+    {"manut_energia", "Manut.: tomada", "normal"},   {"manut_porta", "Manut.: porta", "normal"},
+    {"manut_outro", "Manut.: outro", "normal"},      {"emergencia", "EMERGENCIA", "alta"},
+  };
+  uint8_t pedidos = 0;
+  for (uint8_t m = 0; m < 4; m++)
+    for (uint8_t i = 0; i < MENUS[m].n; i++)
+      if (MENUS[m].itens[i].tipo == PEDIDO) pedidos++;
+  TEST_ASSERT_EQUAL_UINT8(sizeof(ESPERADOS) / sizeof(ESPERADOS[0]), pedidos);
+  for (const Esperado& e : ESPERADOS) {
+    const Item* it = buscarPedido(e.codigo);
+    TEST_ASSERT_NOT_NULL_MESSAGE(it, e.codigo);
+    TEST_ASSERT_EQUAL_STRING(e.descricao, it->descricao);
+    TEST_ASSERT_EQUAL_STRING(e.prioridade, it->prioridade);
+  }
+}
+
+void test_todo_pedido_tem_rotulo_com_acento_para_a_tela() {
+  for (uint8_t m = 0; m < 4; m++)
+    for (uint8_t i = 0; i < MENUS[m].n; i++) {
+      const Item& it = MENUS[m].itens[i];
+      if (it.tipo != PEDIDO) continue;
+      TEST_ASSERT_NOT_NULL_MESSAGE(it.rotulo, it.codigo);
+      TEST_ASSERT_EQUAL_STRING(it.rotulo, rotuloDe(it));
+    }
+  Item semRotulo = {"x", PEDIDO, 0, "x", "Descricao", "normal"};
+  TEST_ASSERT_EQUAL_STRING("Descricao", rotuloDe(semRotulo));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_menu_principal_tem_6_itens_e_7_com_chamado_ativo);
@@ -95,5 +134,7 @@ int main(int, char**) {
   RUN_TEST(test_menu_emergencia_exige_confirmacao);
   RUN_TEST(test_reiniciar_zera_a_navegacao);
   RUN_TEST(test_todo_pedido_do_catalogo_tem_codigo_e_descricao);
+  RUN_TEST(test_catalogo_mantem_o_contrato_mqtt);
+  RUN_TEST(test_todo_pedido_tem_rotulo_com_acento_para_a_tela);
   return UNITY_END();
 }

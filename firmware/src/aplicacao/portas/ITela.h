@@ -1,9 +1,10 @@
 #pragma once
-// Porta de SAIDA: como a aplicacao manda desenhar. O adaptador (TFT) so desenha o que recebe.
+// Porta de SAIDA: como a aplicacao manda desenhar. O adaptador (a tela) so desenha o que recebe.
 #include <stdint.h>
 #include "dominio/Estado.h"
 #include "dominio/Menu.h"
 #include "dominio/Navegacao.h"
+#include "aplicacao/portas/TipoAviso.h"
 
 // Retrato do estado necessario para desenhar qualquer tela.
 struct ContextoTela {
@@ -28,6 +29,7 @@ class ITela {
   // Pergunta antes de trocar o pedido em andamento (c.pedido) pelo novo. cursor: 0 = Nao, 1 = Sim.
   // soBotoes = true redesenha so os botoes (a sala so moveu a selecao).
   virtual void desenharConfirmacao(const ContextoTela& c, const Item& novo, uint8_t cursor, bool soBotoes) = 0;
-  virtual void mensagem(const char* linha1, const char* linha2) = 0;
+  // Aviso temporario por cima da tela atual (o proximo desenho completo o tira). Textos em UTF-8.
+  virtual void mensagem(TipoAviso tipo, const char* linha1, const char* linha2) = 0;
   virtual void atualizarIconeRede() = 0;
 };

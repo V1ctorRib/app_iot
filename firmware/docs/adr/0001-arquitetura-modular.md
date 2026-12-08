@@ -25,11 +25,11 @@ src/
   config/                  Config.h (sala, rede, pinos, tempos), Log.h   -> transversal
   dominio/                 regras puras, sem Arduino: Estado, Menu/Catalogo, Navegacao
   aplicacao/               casos de uso: ChamadoService, MenuController
-    portas/                interfaces: IMensageria, IRelogio, ISom, IConectividade,
+    portas/                interfaces: IMensageria, IRelogio, IConectividade,
                            ITela, IChamadoEventos, IEventosRede
   adaptadores/             tudo que toca hardware/rede (implementa as portas)
-    entrada/               Botao (interrupção + debounce)
-    saida/                 TelaTft, Leds, Buzzer
+    entrada/               Joystick (ver ADR-0002; antes, Botao com interrupção + debounce)
+    saida/                 TelaLvgl e PainelIli9341 (ADR-0004; os LEDs e o buzzer saíram, ADR-0002)
     rede/                  Rede (Wi-Fi + MQTT), RelogioNtp
 test/                      testes no PC (env:native): test_navegacao, test_chamado, stubs/
 tools/                     verificar_arquitetura.py (fitness function)
@@ -46,9 +46,9 @@ docs/legado/               versão monolítica original (referência, não compi
 | Novo tipo de ajuda / mudar texto do menu | `dominio/Catalogo.cpp` |
 | Mudar regra (anti-spam, reenvios, fluxo do chamado) | `aplicacao/ChamadoService.cpp` |
 | Mudar navegação/telas | `aplicacao/MenuController.cpp`, `dominio/Navegacao.cpp` |
-| Mudar visual do display | `adaptadores/saida/TelaTft.cpp` |
+| Mudar visual do display | `adaptadores/saida/TelaLvgl.cpp` (confira com `tools/previa_tela/gerar.sh`) |
 | Trocar MQTT por outro protocolo/broker | novo adaptador de `IMensageria` em `adaptadores/rede/` |
-| Trocar display (ex.: OLED) | novo adaptador de `ITela` em `adaptadores/saida/` |
+| Trocar display (ex.: OLED) | novo `Painel` em `adaptadores/saida/` (ou um adaptador de `ITela`) |
 | Outra sala, pinos, tempos, rede | `config/Config.h` |
 | Onde o chamado fica guardado entre reinícios | novo adaptador de `IPersistencia` em `adaptadores/armazenamento/` |
 

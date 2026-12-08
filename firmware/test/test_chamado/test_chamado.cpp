@@ -6,14 +6,19 @@
 #include "PortasFalsas.h"
 
 // ---------------- portas falsas ----------------
-// (mensageria, relogio, som e flash ficam em test/fakes/PortasFalsas.h)
+// (mensageria, relogio e flash ficam em test/fakes/PortasFalsas.h)
 struct FakeEventos : IChamadoEventos {
   int mudancas = 0, mensagens = 0, voltouMenu = 0;
   bool ultimoPendente = false;
   char ultimaMsg[40] = "";
+  TipoAviso ultimoTipo = TipoAviso::INFO;
   void aoMudarEstado(bool) override { mudancas++; }
   void aoRedesenhar() override {}
-  void aoMensagem(const char* l1, const char*) override { mensagens++; strncpy(ultimaMsg, l1, sizeof(ultimaMsg) - 1); }
+  void aoMensagem(TipoAviso t, const char* l1, const char*) override {
+    mensagens++;
+    ultimoTipo = t;
+    strncpy(ultimaMsg, l1, sizeof(ultimaMsg) - 1);
+  }
   void aoMostrarStatus(bool) override {}
   void aoPrepararEnvio() override {}
   void aoEnvioConcluido(bool pendente, bool) override { ultimoPendente = pendente; }
@@ -23,7 +28,6 @@ struct FakeEventos : IChamadoEventos {
 
 static FakeMensageria msg;
 static FakeRelogio    rel;
-static FakeSom        som;
 static FakeEventos    ev;
 static FakePersistencia mem;
 
@@ -32,14 +36,14 @@ static const Item LIMPEZA   = {"Limpeza", PEDIDO, 0, "limpeza",  "Limpeza da sal
 static const Item EMERGENCIA = {"SIM", PEDIDO, 0, "emergencia",  "EMERGENCIA",      "alta"};
 
 #define NOVO_SERVICO() \
-  msg = FakeMensageria(); rel = FakeRelogio(); som = FakeSom(); ev = FakeEventos(); mem = FakePersistencia(); \
-  ChamadoService s(msg, rel, som, mem); s.definirEventos(&ev)
+  msg = FakeMensageria(); rel = FakeRelogio(); ev = FakeEventos(); mem = FakePersistencia(); \
+  ChamadoService s(msg, rel, mem); s.definirEventos(&ev)
 
 // Simula o reinicio da placa: um ChamadoService novo, com a mesma "flash" (mem) e a rede caida
 // ate o broker conectar de novo.
 #define REINICIAR(nome) \
   msg = FakeMensageria(); msg.online = false; ev = FakeEventos(); \
-  ChamadoService nome(msg, rel, som, mem); nome.definirEventos(&ev); nome.restaurar(); \
+  ChamadoService nome(msg, rel, mem); nome.definirEventos(&ev); nome.restaurar(); \
   msg.online = true
 
 void setUp() {}
@@ -63,7 +67,8 @@ void test_anti_spam_bloqueia_segundo_pedido_em_menos_de_2s() {
   rel.t += 500;
   s.iniciar(LIMPEZA);
   TEST_ASSERT_EQUAL_INT(1, msg.chamados);
-  TEST_ASSERT_EQUAL_STRING("  Aguarde um pouco", ev.ultimaMsg);
+  TEST_ASSERT_EQUAL_STRING("Aguarde um pouco", ev.ultimaMsg);
+  TEST_ASSERT_TRUE(ev.ultimoTipo == TipoAviso::ATENCAO);
 }
 
 void test_mesmo_pedido_ja_enviado_nao_duplica() {
@@ -72,7 +77,8 @@ void test_mesmo_pedido_ja_enviado_nao_duplica() {
   rel.t += 5000;
   s.iniciar(LIGAR_AR);
   TEST_ASSERT_EQUAL_INT(1, msg.chamados);
-  TEST_ASSERT_EQUAL_STRING("  Pedido ja enviado", ev.ultimaMsg);
+  TEST_ASSERT_EQUAL_STRING("Pedido já enviado", ev.ultimaMsg);
+  TEST_ASSERT_TRUE(ev.ultimoTipo == TipoAviso::INFO);
 }
 
 void test_emergencia_ignora_anti_spam_e_duplicidade() {
@@ -322,6 +328,26 @@ void test_cancelar_sem_rede_envia_o_cancelamento_antes_do_estado_ao_reconectar()
   TEST_ASSERT_EQUAL_STRING("ocioso", msg.ultimoEstado);
 }
 
+// A conexao cai bem na hora do cancelamento: o broker parecia conectado, mas a publicacao falhou.
+// O cancelamento nao pode ser dado como entregue: fica na flash e sai primeiro na reconexao.
+void test_cancelamento_que_falha_com_a_rede_de_pe_fica_na_fila() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  msg.aceitaCancelamento = false;
+  s.cancelar();
+  TEST_ASSERT_EQUAL(OCIOSO, s.estado());
+  TEST_ASSERT_TRUE(s.cancelamentoPendente());
+  TEST_ASSERT_TRUE(mem.temCancelar);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+
+  msg.aceitaCancelamento = true;
+  msg.ordem[0] = '\0';
+  s.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_STRING("XE", msg.ordem);
+  TEST_ASSERT_FALSE(s.cancelamentoPendente());
+  TEST_ASSERT_FALSE(mem.temCancelar);
+}
+
 void test_cancelamento_pendente_sobrevive_ao_reinicio() {
   NOVO_SERVICO();
   s.iniciar(LIMPEZA);
@@ -452,6 +478,7 @@ int main(int, char**) {
   RUN_TEST(test_substituir_cancela_o_atual_e_abre_o_novo);
   RUN_TEST(test_substituir_sem_rede_guarda_o_cancelamento_e_o_novo_e_envia_na_ordem);
   RUN_TEST(test_cancelar_sem_rede_envia_o_cancelamento_antes_do_estado_ao_reconectar);
+  RUN_TEST(test_cancelamento_que_falha_com_a_rede_de_pe_fica_na_fila);
   RUN_TEST(test_cancelamento_pendente_sobrevive_ao_reinicio);
   RUN_TEST(test_chamado_ja_cancelado_nao_e_retomado_da_flash);
   RUN_TEST(test_chamado_que_nunca_saiu_nao_precisa_de_cancelamento);

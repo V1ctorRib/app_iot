@@ -22,6 +22,6 @@ class IMensageria {
   virtual ~IMensageria() {}
   virtual bool conectado() = 0;
   virtual bool publicarChamado(const DadosChamado& d) = 0;       // true = entregue ao broker
-  virtual void publicarCancelamento(const DadosCancelamento& d) = 0;
+  virtual bool publicarCancelamento(const DadosCancelamento& d) = 0;   // true = entregue ao broker
   virtual void publicarEstado(const char* estado) = 0;           // ignora se desconectado
 };
