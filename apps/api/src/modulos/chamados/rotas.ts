@@ -3,10 +3,13 @@ import type { FastifyInstance } from "fastify";
 import { gerarCsv } from "../../compartilhado/csv.js";
 import type { Db } from "../../compartilhado/db.js";
 import { registrarEndpoint } from "../../compartilhado/endpoint.js";
-import { conflito, naoEncontrado } from "../../compartilhado/erros.js";
+import { conflito, invalido, naoEncontrado } from "../../compartilhado/erros.js";
 import { ehUuid, idDaRota } from "../../compartilhado/idDaRota.js";
 import { ehViolacaoUnica } from "../../compartilhado/db.js";
 import type { ServicoChamados } from "./servico.js";
+
+/** Linhas de uma exportacao. Acima disso, a API pede um periodo menor em vez de cortar. */
+export const LIMITE_EXPORTACAO = 50_000;
 
 export function rotasChamados(
   app: FastifyInstance,
@@ -26,13 +29,16 @@ export function rotasChamados(
   // CSV do periodo (ate 366 dias), no escopo de quem exporta
   registrarEndpoint(app, endpoints.exportarChamados, async (req, rep) => {
     const q = req.query;
-    const lista = await chamados.listar(req.usuario, {
-      de: q.de,
-      ate: q.ate,
-      area: q.area,
-      status: q.status,
-      limite: 50_000,
-    });
+    const lista = await chamados.listar(
+      req.usuario,
+      { de: q.de, ate: q.ate, area: q.area, status: q.status, limite: LIMITE_EXPORTACAO + 1 },
+      LIMITE_EXPORTACAO + 1,
+    );
+    // nunca entrega um CSV cortado sem avisar: com mais linhas que o limite, pede um periodo menor
+    if (lista.length > LIMITE_EXPORTACAO)
+      throw invalido(
+        `O período tem mais de ${LIMITE_EXPORTACAO.toLocaleString("pt-BR")} chamados. Escolha um período menor.`,
+      );
     const seg = (a: string | null, b: string | null) =>
       a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 1000) : null;
     const csv = gerarCsv(

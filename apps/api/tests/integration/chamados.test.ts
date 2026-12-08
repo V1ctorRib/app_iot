@@ -158,6 +158,29 @@ describe("T42 chamados", () => {
     );
   });
 
+  it("exportar passa de 500 linhas: o CSV nao corta na pagina da lista", async () => {
+    const id = await receber("limpeza", 1);
+    // 510 copias do mesmo chamado, direto no banco (receber um por um seria lento)
+    await a.db.query(
+      `INSERT INTO chamados
+       SELECT (jsonb_populate_record(NULL::chamados, to_jsonb(c) || jsonb_build_object(
+                 'id', gen_random_uuid(), 'origem_id', c.origem_id || '-' || g))).*
+         FROM chamados c, generate_series(1, 510) g WHERE c.id = $1`,
+      [id],
+    );
+    await a.db.query(
+      `INSERT INTO chamado_areas (chamado_id, area_id)
+       SELECT c.id, ca.area_id FROM chamados c, chamado_areas ca
+        WHERE ca.chamado_id = $1 AND c.id <> $1`,
+      [id],
+    );
+    const de = new Date(Date.now() - 86_400_000).toISOString();
+    const ate = new Date(Date.now() + 60_000).toISOString();
+    const r = await req(gestor, "GET", `/chamados/exportar?de=${de}&ate=${ate}`);
+    expect(r.statusCode).toBe(200);
+    expect(r.body.trim().split("\n")).toHaveLength(1 + 511);
+  });
+
   it("filtros salvos sao de cada pessoa", async () => {
     const r = await req(gestor, "POST", "/filtros", {
       tela: "historico",

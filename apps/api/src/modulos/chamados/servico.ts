@@ -480,7 +480,8 @@ export class ServicoChamados {
 
   // ========================= CONSULTAS (app) ===============================
 
-  async listar(u: UsuarioAtual, f: FiltrosChamados = {}): Promise<ChamadoDto[]> {
+  /** Ate 500 por pagina; a exportacao pede um maximo maior. */
+  async listar(u: UsuarioAtual, f: FiltrosChamados = {}, maximo = 500): Promise<ChamadoDto[]> {
     const where: string[] = [];
     const p: unknown[] = [];
     const add = (sql: string, v: unknown) => {
@@ -528,7 +529,7 @@ export class ServicoChamados {
       f.ordem === "fila"
         ? `(c.prioridade = 'alta') DESC, c.recebido_em ASC` // emergencia no topo, depois mais antigo
         : "c.recebido_em DESC";
-    const limite = Math.min(Math.max(f.limite ?? 200, 1), 500);
+    const limite = Math.min(Math.max(f.limite ?? 200, 1), maximo);
     const { rows } = await this.db.query<Linha>(
       `${SELECT_CHAMADO} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY ${ordem} LIMIT ${limite}`,
       p,
