@@ -6,34 +6,52 @@ arquitetura em [docs/adr/](docs/adr/).
 
 ## Mapa
 
-| Pasta | O que é |
-|---|---|
-| `backend/` | API, WebSocket e integração MQTT (Node.js, TypeScript, Fastify 5, PostgreSQL, Zod) |
-| `backend/src/modulos/` | Um módulo por assunto: `autenticacao`, `chamados`, `areas`, `salas`, `usuarios`, `notificacoes` |
-| `backend/src/integracoes/mqtt/` | Contrato com a botoeira (`contrato.ts`) e cliente MQTT (`cliente.ts`) |
-| `backend/migrations/` | SQL aplicado ao iniciar, em ordem. Nunca edite uma migration já publicada: crie outra |
-| `backend/tests/` | `integration/aceite.test.ts` (T01 a T14+), `integration/cadastro.test.ts` e `unit/` |
-| `frontend/` | App Expo (Android e web). Leia [frontend/AGENTS.md](frontend/AGENTS.md) antes de mexer |
-| `botoeira_wokwi/` | Firmware do ESP32 em portas e adaptadores (`dominio`, `aplicacao`, `adaptadores`, `config`) |
-| `infra/` | `docker-compose.yml` (Postgres e Mosquitto), backup e restauração |
-| `docs/` | Operação, APK, testes de aceite, ADRs e [propostas/](docs/propostas/) de robustez |
+Monorepo com pnpm e Turborepo ([ADR-0003](docs/adr/0003-monorepo-pnpm-turborepo.md)).
+
+| Pasta                                 | O que é                                                                                                                                         |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/`                           | API, WebSocket e integração MQTT (Node.js, TypeScript, Fastify 5, PostgreSQL, Zod)                                                              |
+| `apps/api/src/modulos/`               | Um módulo por assunto (`chamados`, `permissoes`, `avisos`, `analise`, `achados`, `configuracoes`…); `src/agendador/` roda as tarefas periódicas |
+| `apps/api/src/integracoes/mqtt/`      | Contrato com a botoeira (`contrato.ts`) e cliente MQTT (`cliente.ts`)                                                                           |
+| `apps/api/migrations/`                | SQL aplicado ao iniciar, em ordem. Nunca edite uma migration já publicada: crie outra                                                           |
+| `apps/api/tests/`                     | `integration/` (T01 a T43, um arquivo por assunto, ver [docs/testes-aceite.md](docs/testes-aceite.md)) e `unit/`                                |
+| `apps/agente/`                        | App do agente em Expo (APK e web em `/app`). Leia [apps/agente/AGENTS.md](apps/agente/AGENTS.md)                                                |
+| `apps/console/`                       | Console web em `/console` (Vite, React, TanStack Query, Tailwind v4): operação, análise, administração, painel                                  |
+| `packages/contrato/`                  | Schemas Zod, permissões e o registro de endpoints e eventos, usados pela API, pelo console e pelo app                                           |
+| `packages/cliente-api/`               | Cliente tipado (`chamar(endpoints.x)`), sessão com renovação e tempo real                                                                       |
+| `e2e/`                                | Playwright de ponta a ponta: o teste publica como a botoeira no broker do teste                                                                 |
+| `packages/config/`                    | tsconfig e ESLint base                                                                                                                          |
+| `design-system/`                      | Base Nuvem ([ADR-0006](docs/adr/0006-design-system-base-nuvem.md)); `reference/prototipo/` é só referência                                      |
+| `firmware/`                           | Firmware do ESP32 em portas e adaptadores (`dominio`, `aplicacao`, `adaptadores`, `config`)                                                     |
+| `infra/`                              | `docker-compose.yml` do notebook (Postgres e Mosquitto), backup e restauração                                                                   |
+| `compose.yaml`, `apps/api/Dockerfile` | Piloto no servidor: banco, broker e a imagem da API com os builds do console e do app                                                           |
+| `docs/`                               | Operação, APK, testes de aceite, [ADRs](docs/adr/README.md) e [propostas/](docs/propostas/)                                                     |
+
+A visão de produto está em [docs/propostas/produto-e-ux.md](docs/propostas/produto-e-ux.md) e o
+desenho do backend em [docs/propostas/plataforma-nova-backend.md](docs/propostas/plataforma-nova-backend.md).
+As permissões ficam no catálogo do servidor (`apps/api/src/modulos/permissoes/catalogo.ts`); o app e
+o console só escondem o que a pessoa não pode, e o servidor recusa de qualquer forma.
 
 ## Antes de fechar qualquer tarefa
 
 ```bash
+# Node 24 (.nvmrc) e pnpm pela versão do packageManager (corepack enable)
+pnpm install
 # Postgres do projeto (POSTGRES_PORTA=5433 se a 5432 estiver ocupada)
-docker compose -f infra/docker-compose.yml up -d
+pnpm infra:up
 
-cd backend && npm run typecheck && npm test
-# banco em outra porta: TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste npm test
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
+# banco em outra porta: TEST_DATABASE_URL=postgres://botoeira:botoeira@localhost:5433/botoeira_teste pnpm test
 
-cd frontend && npm run typecheck && npm run build:web
+cd firmware && pio test -e native && python3 tools/verificar_arquitetura.py
 
-cd botoeira_wokwi && pio test -e native && python3 tools/verificar_arquitetura.py
+# ponta a ponta: broker só do teste (porta 18830) e banco botoeira_e2e_teste recriado
+pnpm e2e:broker && pnpm test:e2e
 ```
 
 O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda os mesmos comandos. Merge só com o
-CI verde.
+CI verde. Os PRs vão para a `dev`; a `main` só recebe PR da `dev` ou de `hotfix/*`
+([ADR-0009](docs/adr/0009-fluxo-dev-main.md)).
 
 ## Regras que não podem ser quebradas
 
@@ -52,7 +70,7 @@ CI verde.
    segredos de exemplo, CORS aberto, broker público ou autocadastro sem domínio. Não afrouxe essas
    recusas.
 8. **O firmware respeita a regra de dependência**
-   ([botoeira_wokwi/docs/adr/](botoeira_wokwi/docs/adr/)): `dominio` só depende de `config`;
+   ([firmware/docs/adr/](firmware/docs/adr/)): `dominio` só depende de `config`;
    `aplicacao` de `dominio` e `config`; um adaptador não inclui outro; e só `adaptadores` e
    `main.cpp` usam bibliotecas do Arduino. O `verificar_arquitetura.py` confere isso.
 
@@ -60,4 +78,4 @@ CI verde.
 
 - Código, mensagens de log, commits e documentos em português.
 - Commits no formato `tipo(escopo): descrição` (`feat`, `fix`, `test`, `docs`, `chore`, `ci`).
-- Segredos só no `backend/.env`, que nunca é versionado.
+- Segredos só no `apps/api/.env`, que nunca é versionado.

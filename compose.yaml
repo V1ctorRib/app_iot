@@ -1,0 +1,66 @@
+# Piloto no servidor do Hub: banco, broker privado e a API (com o console e o app web), numa máquina.
+#
+#   docker compose --env-file apps/api/.env up -d --build
+#
+# O apps/api/.env (nunca versionado) tem os segredos e a configuração; veja docs/operacao.md.
+# Antes da primeira subida: infra/mosquitto/gerar-certificados.sh e gerar-credenciais.sh.
+# Para o desenvolvimento no notebook use o infra/docker-compose.yml (só o banco e, se quiser, o broker).
+name: botoeira-piloto
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: botoeira
+      POSTGRES_PASSWORD: ${POSTGRES_SENHA:?informe POSTGRES_SENHA no apps/api/.env}
+      POSTGRES_DB: botoeira
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U botoeira -d botoeira"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "8883:8883" # TLS: as botoeiras e a API entram por aqui
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./infra/mosquitto/acl:/mosquitto/config/acl:ro
+      - ./infra/mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ./infra/mosquitto/certs:/mosquitto/certs:ro
+      - dados_mosquitto:/mosquitto/data
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    env_file: apps/api/.env
+    environment:
+      # o que é da imagem vence o .env, que foi escrito para o notebook
+      APP_ENV: ${APP_ENV:-piloto}
+      PORTA: "3000"
+      HOST: 0.0.0.0
+      WEB_DIR: /app/web/agente
+      CONSOLE_WEB_DIR: /app/web/console
+      DATABASE_URL: postgres://botoeira:${POSTGRES_SENHA}@postgres:5432/botoeira
+      # o certificado do broker vale para o nome ou IP usado no MQTT_URL (gerar-certificados.sh)
+      MQTT_CA_ARQUIVO: /certs/ca.crt
+    volumes:
+      - ./infra/mosquitto/certs/ca.crt:/certs/ca.crt:ro
+    ports:
+      - "${PORTA_PUBLICA:-3000}:3000"
+
+volumes:
+  dados_postgres:
+  dados_mosquitto:

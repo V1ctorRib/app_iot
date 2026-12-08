@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Análise: quando e capacidade</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="gargalos" perfil="gestor" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Quando e capacidade</h1>
+        <p class="t-corpo-sm suave">Manutenção · últimas 4 semanas · dados de exemplo</p>
+      </div>
+      <div class="acoes">
+        <div style="display: flex; gap: 4px; background: var(--panel-strong); border-radius: 10px; padding: 3px;">
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">Segurança</button>
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">Limpeza</button>
+          <button class="btn" type="button" style="height: 30px; border-color: transparent; box-shadow: var(--shadow-card);">Manutenção</button>
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">TI</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="flex-direction: row; flex-wrap: wrap; align-items: center; background: var(--orange-soft); border-color: transparent;">
+      <span class="chip" style="background: var(--surface);">Achado</span>
+      <p class="t-titulo-sm" style="flex: 1; min-width: 320px;">Terças e quintas, das 14h às 16h: espera mediana de 18 min com 1 pessoa em serviço. Uma segunda pessoa nesse horário traria a espera para perto da meta.</p>
+      <button class="btn" type="button">Ver os 23 chamados</button>
+    </div>
+
+    <section class="painel rolagem">
+      <div class="topo" style="padding: 2px 6px;">
+        <span class="t-titulo-sm">Espera mediana por dia e hora</span>
+        <span class="linha t-legenda" style="gap: 14px;">
+          <span class="linha" style="gap: 6px;"><span class="q" style="background: var(--green-soft); outline: 1px solid var(--green);"></span>Dentro da meta (10 min)</span>
+          <span class="linha" style="gap: 6px;"><span class="q" style="background: var(--orange-soft); outline: 1px solid var(--orange);"></span>Até 2× a meta</span>
+          <span class="linha" style="gap: 6px;"><span class="q" style="background: var(--red-soft); outline: 1px solid var(--red);"></span>Acima de 2×</span>
+          <span class="linha" style="gap: 6px;"><span class="q" style="background: var(--panel-strong);"></span>Sem chamados</span>
+        </span>
+      </div>
+      <div class="card" style="min-width: 980px; gap: 4px;">
+        <div style="display: grid; grid-template-columns: 56px repeat(16, minmax(0, 1fr)); gap: 4px;">
+          <span></span>
+          <sc-for list="{{ horas }}" as="h" hint-placeholder-count="16"><span class="t-legenda" style="text-align: center;">{{ h }}</span></sc-for>
+        </div>
+        <sc-for list="{{ mapa }}" as="linha" hint-placeholder-count="7">
+          <div style="display: grid; grid-template-columns: 56px repeat(16, minmax(0, 1fr)); gap: 4px;">
+            <span class="t-corpo-sm suave" style="display: flex; align-items: center;">{{ linha.dia }}</span>
+            <sc-for list="{{ linha.cel }}" as="c" hint-placeholder-count="16">
+              <span class="t-legenda n" style="height: 34px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: {{ c.fundo }}; color: {{ c.cor }};">{{ c.v }}</span>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;">
+      <section class="painel">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Demanda × pessoas em serviço</span><span class="t-legenda">Média por hora, dias úteis</span></div>
+        <div class="card" style="gap: 6px;">
+          <span class="t-legenda">Chamados recebidos</span>
+          <div class="colunas" style="height: 110px;">
+            <sc-for list="{{ demanda }}" as="d" hint-placeholder-count="16"><i style="height: {{ d.h }}; background: {{ d.cor }};"></i></sc-for>
+          </div>
+          <span class="t-legenda" style="margin-top: 8px;">Pessoas em serviço</span>
+          <div class="colunas" style="height: 60px;">
+            <sc-for list="{{ pessoas }}" as="p" hint-placeholder-count="16"><i style="height: {{ p.h }}; background: var(--ink);"></i></sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px;">
+            <sc-for list="{{ horas }}" as="h" hint-placeholder-count="16"><span class="t-legenda" style="text-align: center; font-size: 10px;">{{ h }}</span></sc-for>
+          </div>
+          <p class="t-corpo-sm" style="color: var(--orange-ink); margin-top: 6px;">Em laranja, as horas com mais de 2 chamados por pessoa em serviço.</p>
+        </div>
+      </section>
+
+      <section class="painel">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Chamados abertos ao mesmo tempo</span><span class="t-legenda">Pico por hora</span></div>
+        <div class="card" style="gap: 6px;">
+          <div class="colunas" style="height: 196px;">
+            <sc-for list="{{ fila }}" as="f" hint-placeholder-count="16"><i style="height: {{ f.h }}; background: {{ f.cor }};"></i></sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px;">
+            <sc-for list="{{ horas }}" as="h" hint-placeholder-count="16"><span class="t-legenda" style="text-align: center; font-size: 10px;">{{ h }}</span></sc-for>
+          </div>
+          <div class="caixa t-corpo-sm" style="margin-top: 6px;">A fila passa de 3 chamados às 15h. Acima disso, cada chamado novo espera em média 9 min a mais.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const horas = Array.from({ length: 16 }, (_, i) => String(7 + i) + 'h');
+    const dias = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const base = [4, 6, 7, 6, 5, 6, 8, 12, 9, 7, 6, 5, 7, 8, 6, 4];
+    const mapa = dias.map((dia, d) => ({
+      dia,
+      cel: base.map((b, h) => {
+        let v = b + ((d * 3 + h * 5) % 4) - 1;
+        if ((d === 1 || d === 3) && (h === 7 || h === 8)) v = 18 + (h === 8 ? 3 : 0);
+        if (d >= 5 && (h < 2 || h > 11)) v = 0;
+        if (d === 6 && h % 2 === 0) v = 0;
+        const fundo = v === 0 ? 'var(--panel-strong)' : v <= 10 ? 'var(--green-soft)' : v <= 20 ? 'var(--orange-soft)' : 'var(--red-soft)';
+        const cor = v === 0 ? 'var(--ink-subtle)' : v <= 10 ? 'var(--green-ink)' : v <= 20 ? 'var(--orange-ink)' : 'var(--red-ink)';
+        return { v: v === 0 ? '—' : String(v), fundo, cor };
+      })
+    }));
+    const dem = [1, 2, 3, 3, 2, 2, 3, 4, 4, 3, 2, 2, 2, 2, 1, 1];
+    const pes = [1, 2, 2, 2, 2, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1];
+    const demanda = dem.map((n, i) => ({ h: (n / 4) * 100 + '%', cor: n / pes[i] > 2 ? 'var(--orange)' : 'var(--blue)' }));
+    const pessoas = pes.map((n) => ({ h: (n / 2) * 100 + '%' }));
+    const pico = [1, 1, 2, 2, 2, 2, 3, 5, 6, 3, 2, 2, 2, 2, 1, 1];
+    const fila = pico.map((n) => ({ h: (n / 6) * 100 + '%', cor: n > 3 ? 'var(--orange)' : 'var(--blue)' }));
+    return { horas, mapa, demanda, pessoas, fila };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Análise: onde e por quê</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="onde" perfil="gestor" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Onde e por quê</h1>
+        <p class="t-corpo-sm suave">Todas as áreas · últimos 7 dias · dados de exemplo</p>
+      </div>
+      <div class="acoes">
+        <div style="display: flex; gap: 4px; background: var(--panel-strong); border-radius: 10px; padding: 3px;">
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">Hoje</button>
+          <button class="btn" type="button" style="height: 30px; border-color: transparent; box-shadow: var(--shadow-card);">7 dias</button>
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">30 dias</button>
+        </div>
+        <button class="btn" type="button">Exportar</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch;">
+      <section class="painel">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Salas que mais chamam</span><span class="t-legenda">Reincidência: o mesmo pedido em menos de 24 h</span></div>
+        <div class="card" style="gap: 12px;">
+          <sc-for list="{{ salas }}" as="s" hint-placeholder-count="6">
+            <a href="op-sala.dc.html" style="display: grid; grid-template-columns: 90px 1fr 36px 110px; gap: 12px; align-items: center; text-decoration: none;">
+              <span class="t-corpo-sm" style="font-weight: 500;">{{ s.nome }}</span>
+              <div class="tracos" style="height: 12px;"><sc-for list="{{ s.ticks }}" as="t" hint-placeholder-count="30"><i class="{{ t }}"></i></sc-for></div>
+              <span class="t-corpo-sm n" style="text-align: right;">{{ s.n }}</span>
+              <span class="t-legenda" style="color: {{ s.corReinc }};">{{ s.reinc }}</span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+
+      <section class="painel">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Pedidos mais feitos</span><span class="t-legenda">Com a espera mediana de cada um</span></div>
+        <div class="card" style="gap: 12px;">
+          <sc-for list="{{ pedidos }}" as="p" hint-placeholder-count="6">
+            <div style="display: grid; grid-template-columns: 170px 1fr 36px 70px; gap: 12px; align-items: center;">
+              <span class="t-corpo-sm">{{ p.nome }}</span>
+              <div class="tracos" style="height: 12px;"><sc-for list="{{ p.ticks }}" as="t" hint-placeholder-count="30"><i class="{{ t }}"></i></sc-for></div>
+              <span class="t-corpo-sm n" style="text-align: right;">{{ p.n }}</span>
+              <span class="t-legenda n" style="text-align: right; color: {{ p.corEspera }};">{{ p.espera }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch;">
+      <section class="painel">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Roteamento</span><span class="t-legenda">11 transferências na semana</span></div>
+        <div class="card" style="gap: 10px;">
+          <sc-for list="{{ fluxos }}" as="f" hint-placeholder-count="4">
+            <div style="display: grid; grid-template-columns: 1fr 24px 1fr 40px; gap: 8px; align-items: center;">
+              <span class="chip" style="justify-self: start;">{{ f.de }}</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--ink-subtle);"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              <span class="chip {{ f.cls }}" style="justify-self: start;">{{ f.para }}</span>
+              <span class="t-corpo-sm n" style="text-align: right;">{{ f.n }}</span>
+            </div>
+          </sc-for>
+          <div class="divisor"></div>
+          <span class="t-legenda">Pedidos que chegaram sem rota</span>
+          <sc-for list="{{ semRota }}" as="r" hint-placeholder-count="2">
+            <div class="pilula" style="background: var(--panel-strong); flex-wrap: wrap;">
+              <span class="mono t-corpo-sm" style="flex: 1;">{{ r.codigo }}</span>
+              <span class="t-legenda">{{ r.n }} vezes · sempre foi para {{ r.destino }}</span>
+              <a class="btn" href="ad-rotas.dc.html" style="height: 28px; text-decoration: none;">Criar rota</a>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section class="painel">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Desistência pela espera</span><span class="t-legenda">Chamados cancelados pela sala</span></div>
+        <div class="card" style="gap: 10px;">
+          <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; height: 170px; align-items: end;">
+            <sc-for list="{{ desistencia }}" as="d" hint-placeholder-count="5">
+              <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; height: 100%;">
+                <span class="t-corpo-sm n" style="text-align: center;">{{ d.pct }}</span>
+                <i style="display: block; height: {{ d.h }}; background: {{ d.cor }}; border-radius: 4px;"></i>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px;">
+            <sc-for list="{{ desistencia }}" as="d" hint-placeholder-count="5"><span class="t-legenda" style="text-align: center;">{{ d.faixa }}</span></sc-for>
+          </div>
+          <div class="caixa t-corpo-sm" style="margin-top: 4px;">Depois de 15 min sem ninguém assumir, 1 em cada 4 salas desiste. Quase todas pediam limpeza à noite.</div>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: stretch;">
+      <section class="painel rolagem" style="grid-column: span 7;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Carga da equipe</span><span class="t-legenda">Para equilibrar a carga, não para comparar pessoas</span></div>
+        <div class="tabela" style="min-width: 640px;">
+          <div class="cab" style="display: grid; grid-template-columns: 1.4fr 1fr repeat(4, minmax(0, 0.8fr)); gap: 8px;"><span>Pessoa</span><span>Área</span><span>Em serviço</span><span>Chamados</span><span>Por hora</span><span>Atendimento</span></div>
+          <sc-for list="{{ equipe }}" as="e" hint-placeholder-count="6">
+            <div class="pilula" style="display: grid; grid-template-columns: 1.4fr 1fr repeat(4, minmax(0, 0.8fr)); gap: 8px; background: var(--surface); border: 1px solid var(--line);">
+              <span class="t-corpo-sm linha" style="gap: 8px; font-weight: 500;"><span class="avatar">{{ e.ini }}</span>{{ e.nome }}</span>
+              <span class="t-corpo-sm suave">{{ e.area }}</span>
+              <span class="t-corpo-sm n">{{ e.horas }}</span>
+              <span class="t-corpo-sm n">{{ e.n }}</span>
+              <span class="t-corpo-sm n" style="color: {{ e.corHora }};">{{ e.porHora }}</span>
+              <span class="t-corpo-sm n">{{ e.atend }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <p class="t-legenda" style="padding: 0 6px;">O agente vê só os próprios números. O líder vê a própria área. Nomes não saem no export.</p>
+      </section>
+
+      <section class="painel" style="grid-column: span 5;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Confiabilidade</span><a class="t-legenda" href="ad-saude.dc.html">Ver saúde do sistema</a></div>
+        <div class="card" style="gap: 12px;">
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+            <sc-for list="{{ confi }}" as="c" hint-placeholder-count="4">
+              <div class="caixa" style="display: flex; flex-direction: column; gap: 2px;">
+                <span class="n-lg">{{ c.v }}</span>
+                <span class="t-legenda">{{ c.rotulo }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <span class="t-legenda">Botoeiras com mais tempo offline</span>
+          <sc-for list="{{ offline }}" as="o" hint-placeholder-count="3">
+            <div class="linha t-corpo-sm">
+              <span class="q q-tinta"></span>
+              <span style="flex: 1;">{{ o.sala }}</span>
+              <span class="t-legenda">{{ o.motivo }}</span>
+              <span class="n" style="width: 64px; text-align: right;">{{ o.tempo }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const barra = (n, max, cor) => Array.from({ length: 30 }, (_, i) => (i < Math.round((n / max) * 30) ? cor : ''));
+    const salas = [['Sala 03', 23, 9], ['Sala 08', 12, 2], ['Sala 13', 11, 3], ['Sala 01', 10, 1], ['Sala 05', 9, 0], ['Sala 14', 8, 1]]
+      .map((s, i) => ({ nome: s[0], n: String(s[1]), ticks: barra(s[1], 23, i === 0 ? 'laranja' : 'on'), reinc: s[2] ? s[2] + ' reincidências' : 'Nenhuma', corReinc: s[2] >= 3 ? 'var(--orange-ink)' : 'var(--ink-subtle)' }));
+    const pedidos = [['Limpeza da sala', 41, 5], ['Apoio da segurança', 26, 2], ['Ar-condicionado', 18, 3], ['Manutenção: projetor', 14, 9], ['Internet / TI', 12, 4], ['Manutenção: porta', 9, 19]]
+      .map((p) => ({ nome: p[0], n: String(p[1]), ticks: barra(p[1], 41, 'azul'), espera: p[2] + ' min', corEspera: p[2] > 10 ? 'var(--orange-ink)' : 'var(--ink-muted)' }));
+    const fluxos = [['Triagem', 'Manutenção', 'chip-roxo', 5], ['Segurança', 'Manutenção', 'chip-roxo', 3], ['Limpeza', 'Manutenção', 'chip-roxo', 2], ['TI', 'Segurança', 'chip-azul', 1]]
+      .map((f) => ({ de: f[0], para: f[1], cls: f[2], n: String(f[3]) }));
+    const semRota = [{ codigo: 'manut_porta', n: '4', destino: 'Manutenção' }, { codigo: 'manut_outro', n: '1', destino: 'Manutenção' }];
+    const desistencia = [['0–5 min', 0], ['5–10 min', 2], ['10–15 min', 8], ['15–20 min', 24], ['20+ min', 41]]
+      .map((d) => ({ faixa: d[0], pct: d[1] + '%', h: Math.max(4, Math.round((d[1] / 41) * 130)) + 'px', cor: d[1] >= 20 ? 'var(--red)' : d[1] >= 5 ? 'var(--orange)' : 'var(--line-strong)' }));
+    const equipe = [
+      ['CM', 'Carla Mendes', 'Segurança', '38 h', 31, 0.8, '9 min'],
+      ['MD', 'Marcos Dias', 'Segurança', '36 h', 17, 0.5, '11 min'],
+      ['AS', 'Ana Souza', 'Limpeza', '40 h', 28, 0.7, '17 min'],
+      ['FN', 'Fábio Nunes', 'Limpeza', '20 h', 13, 0.65, '22 min'],
+      ['BL', 'Bruno Lima', 'Manutenção', '40 h', 33, 0.83, '34 min'],
+      ['DA', 'Diego Alves', 'TI', '30 h', 20, 0.67, '22 min']
+    ].map((e) => ({ ini: e[0], nome: e[1], area: e[2], horas: e[3], n: String(e[4]), porHora: String(e[5]).replace('.', ','), corHora: e[5] >= 0.8 ? 'var(--orange-ink)' : 'var(--ink)', atend: e[6] }));
+    const confi = [['6 h 40', 'botoeiras offline, somando todas'], ['4', 'reinícios de botoeira'], ['17', 'reenvios até o servidor responder'], ['2%', 'avisos no celular que falharam']]
+      .map((c) => ({ v: c[0], rotulo: c[1] }));
+    const offline = [['Sala 10', 'sem Wi-Fi no 1º andar', '4 h 12'], ['Sala 05', 'reiniciou 2 vezes', '1 h 30'], ['Sala 11', 'tomada desligada', '58 min']]
+      .map((o) => ({ sala: o[0], motivo: o[1], tempo: o[2] }));
+    return { salas, pedidos, fluxos, semRota, desistencia, equipe, confi, offline };
+  }
+}
+</script>
+</body>
+</html>

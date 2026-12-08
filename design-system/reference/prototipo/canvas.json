@@ -1,0 +1,413 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-05T21:10:00Z"
+  },
+  "title": "Botoeira Inteligente — Plataforma",
+  "launch": {
+    "view": "canvas",
+    "page": "visao"
+  },
+  "pages": [
+    {
+      "id": "visao",
+      "name": "Visão geral"
+    },
+    {
+      "id": "agente",
+      "name": "App do agente"
+    },
+    {
+      "id": "operacao",
+      "name": "Console da operação"
+    },
+    {
+      "id": "analise",
+      "name": "Análise"
+    },
+    {
+      "id": "admin",
+      "name": "Administração"
+    },
+    {
+      "id": "tv",
+      "name": "Painel de parede"
+    },
+    {
+      "id": "componentes",
+      "name": "Componentes"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1900,
+      "title": "Mapa da plataforma",
+      "page": "visao",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Sidebar.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 248,
+      "h": 1000,
+      "title": "Menu lateral (componente)",
+      "page": "componentes"
+    },
+    "ag-login.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Entrar",
+      "page": "agente",
+      "is_interactive": true
+    },
+    "ag-fila.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Fila",
+      "page": "agente",
+      "is_interactive": true
+    },
+    "ag-detalhe.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Detalhe do chamado",
+      "page": "agente",
+      "is_interactive": true
+    },
+    "ag-emergencia.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Alerta de emergência",
+      "page": "agente",
+      "is_interactive": true
+    },
+    "ag-meus.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Meus chamados",
+      "page": "agente",
+      "is_interactive": true
+    },
+    "ag-perfil.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Perfil e turno",
+      "page": "agente",
+      "is_interactive": true
+    },
+    "op-agora.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Agora (quadro)",
+      "page": "operacao",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "op-salas.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Salas (grade por andar)",
+      "page": "operacao",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "op-sala.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Detalhe da sala",
+      "page": "operacao",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "op-avisos.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Central de avisos",
+      "page": "operacao",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "op-historico.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Histórico",
+      "page": "operacao",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "an-visao.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1100,
+      "title": "Visão geral",
+      "page": "analise",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "an-gargalos.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Quando e capacidade",
+      "page": "analise",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "an-onde.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1240,
+      "title": "Onde e por quê",
+      "page": "analise",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ad-pessoas.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1240,
+      "title": "Pessoas",
+      "page": "admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ad-acessos.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Acessos",
+      "page": "admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ad-rotas.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Rotas",
+      "page": "admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ad-config.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1100,
+      "title": "Configurações",
+      "page": "admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ad-auditoria.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Auditoria",
+      "page": "admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ad-saude.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 1100,
+      "title": "Saúde do sistema",
+      "page": "admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "tv-painel.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "Painel de parede (TV 1920×1080)",
+      "page": "tv",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Sidebar.dc.html",
+    "ag-login.dc.html",
+    "ag-fila.dc.html",
+    "ag-detalhe.dc.html",
+    "ag-emergencia.dc.html",
+    "ag-meus.dc.html",
+    "ag-perfil.dc.html",
+    "op-agora.dc.html",
+    "op-salas.dc.html",
+    "op-sala.dc.html",
+    "op-avisos.dc.html",
+    "op-historico.dc.html",
+    "an-visao.dc.html",
+    "an-gargalos.dc.html",
+    "an-onde.dc.html",
+    "ad-pessoas.dc.html",
+    "ad-acessos.dc.html",
+    "ad-rotas.dc.html",
+    "ad-config.dc.html",
+    "ad-auditoria.dc.html",
+    "ad-saude.dc.html",
+    "tv-painel.dc.html"
+  ],
+  "notes": {
+    "t-visao": {
+      "x": 0,
+      "y": -300,
+      "text": "Botoeira Inteligente — mapa da plataforma",
+      "kind": "title1",
+      "maxW": 1440,
+      "page": "visao"
+    },
+    "n-visao": {
+      "x": 1520,
+      "y": 0,
+      "w": 380,
+      "text": "Protótipo da plataforma final, no design system Base Nuvem.\n\nCada página do canvas é um tipo de acesso: agente (celular), operação (gestor e líder de área), análise, administração e painel de parede.\n\nOs números das telas são dados de exemplo.",
+      "page": "visao",
+      "fill": "blue"
+    },
+    "t-comp": {
+      "x": 0,
+      "y": -300,
+      "text": "Componentes compartilhados",
+      "page": "componentes",
+      "kind": "title1",
+      "maxW": 1200
+    },
+    "n-comp": {
+      "x": 328,
+      "y": 0,
+      "text": "O menu lateral é usado por todas as telas de computador. Propriedades: ativo (item marcado) e perfil (gestor, admin ou líder). O grupo Administração só aparece para o administrador.",
+      "page": "componentes",
+      "w": 360,
+      "fill": "gray"
+    },
+    "t-agente": {
+      "x": 0,
+      "y": -300,
+      "text": "App do agente — celular",
+      "page": "agente",
+      "kind": "title1",
+      "maxW": 2740
+    },
+    "n-agente": {
+      "x": 2900,
+      "y": 0,
+      "text": "O agente atende pelo celular (Android).\n\nO que muda: interruptor Em serviço, aba Meus, meta visível no cartão, observação ao concluir, motivo ao transferir, histórico da sala no detalhe.\n\nMantido do protótipo: alerta de emergência que só para quando alguém assume, push e A caminho / Concluir respondendo à botoeira.",
+      "page": "agente",
+      "w": 380,
+      "fill": "blue"
+    },
+    "t-op": {
+      "x": 0,
+      "y": -300,
+      "text": "Console da operação — gestor e líder de área",
+      "page": "operacao",
+      "kind": "title1",
+      "maxW": 7520
+    },
+    "n-op": {
+      "x": 0,
+      "y": 1100,
+      "text": "Gestor vê todas as áreas. O líder de área vê estas mesmas telas já filtradas pelo servidor para as áreas dele (troque a propriedade perfil do menu para lider).\n\nSubstitui as abas Chamados, Histórico e Botoeiras do protótipo, sem perder nenhuma função.",
+      "page": "operacao",
+      "w": 420,
+      "fill": "blue"
+    },
+    "t-an": {
+      "x": 0,
+      "y": -300,
+      "text": "Análise — onde está o gargalo",
+      "page": "analise",
+      "kind": "title1",
+      "maxW": 4480
+    },
+    "n-an": {
+      "x": 0,
+      "y": 1200,
+      "text": "Pergunta da gestão: onde e por que está demorando, e o que eu mudo?\n\nTudo é calculado no servidor (mediana, pior caso, mapa de calor). Os achados são regras em SQL com limite mínimo de dados, não IA.\n\nCapacidade depende do novo interruptor Em serviço do app do agente.",
+      "page": "analise",
+      "w": 420,
+      "fill": "blue"
+    },
+    "t-admin": {
+      "x": 0,
+      "y": -300,
+      "text": "Administração — quem entra, para onde vai cada pedido e se o sistema está bem",
+      "page": "admin",
+      "kind": "title1",
+      "maxW": 9040
+    },
+    "n-admin": {
+      "x": 0,
+      "y": 1340,
+      "text": "Só o perfil administrador vê este grupo. O gestor vê Configurações e Auditoria em modo leitura.\n\nToda tela daqui grava em auditoria_admin na mesma transação da mudança: não existe mudança sem registro.\n\nNovidades no backend: aprovação de cadastro, desbloqueio manual, encerrar sessões, matriz de rotas com exceção por sala, simulador, metas e escalonamento por área, expediente, retenção e a tela de saúde (sinais das botoeiras, latência do botão ao celular).",
+      "page": "admin",
+      "w": 460,
+      "fill": "blue"
+    },
+    "t-tv": {
+      "x": 0,
+      "y": -300,
+      "text": "Painel de parede — a TV da recepção ou da sala da segurança",
+      "page": "tv",
+      "kind": "title1",
+      "maxW": 1920
+    },
+    "n-tv": {
+      "x": 2000,
+      "y": 0,
+      "text": "Fica logado com um perfil painel: só leitura, sem nomes de quem pediu, sessão que não expira.\n\nTema escuro para não ofuscar a sala. Letras grandes para ler a 4 metros.\n\nEmergência ocupa o topo, em vermelho, até alguém concluir. Cartões passam a laranja quando passam da meta.",
+      "page": "tv",
+      "w": 380,
+      "fill": "blue"
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Base Nuvem",
+      "namespace": "base-nuvem",
+      "artifact": "https://claude.ai/artifact/3xFgiumEpCQKf1xQdbW6jw",
+      "version": "1796503160-ccd0",
+      "copiedAt": "2026-12-05T21:10:00Z"
+    }
+  ]
+}

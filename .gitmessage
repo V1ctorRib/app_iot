@@ -1,0 +1,16 @@
+
+
+# Título (1ª linha): tipo(escopo): descrição, em português, até ~72 caracteres.
+#   Ex.: feat(api): avisos persistidos
+#        fix(agente): fila sem o chamado depois da transferência
+#
+# Tipos:   feat · fix · chore · docs · test · refactor · ci
+# Escopos: api · agente · console · contrato · cliente-api · design-system · firmware · infra
+#          · e2e · adr · ci · claude (sem escopo quando a mudança é do repositório inteiro)
+#
+# Corpo (opcional, depois de uma linha em branco): curto, só o que o título não diz,
+# como o porquê ou uma armadilha. A explicação longa vai no PR.
+#
+# Um commit por área ou funcionalidade, nunca um commitão.
+#
+# Linhas que começam com # são descartadas pelo git.

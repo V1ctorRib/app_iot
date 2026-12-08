@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mapa da plataforma</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0f0816}a:hover{color:#646c74}
+</style>
+</helmet>
+<div class="raiz" style="display: flex; flex-direction: column; gap: 48px; padding: 24px 24px 64px;">
+
+  <section class="ceu" style="border-radius: 28px; padding: 56px 48px 48px; display: flex; flex-direction: column; gap: 20px; align-items: flex-start;">
+    <span class="cantos">Botoeira Inteligente · Hub Goiás</span>
+    <h1 class="t-display" style="max-width: 920px;">Do botão na sala <span style="color: var(--ink-muted-sky);">à pessoa certa, no tempo certo</span></h1>
+    <p class="t-statement" style="max-width: 860px; color: var(--ink-muted-sky);">Uma plataforma com cinco tipos de acesso. Cada um vê o seu trabalho e nada além: o isolamento por área continua no servidor.</p>
+    <div class="acoes" style="margin-top: 8px;">
+      <a class="btn btn-primario" href="ag-fila.dc.html">Abrir o app do agente</a>
+      <a class="btn" href="op-agora.dc.html">Abrir o console da operação</a>
+      <a class="btn" href="ad-pessoas.dc.html">Abrir a administração</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 20px;">
+    <div class="topo">
+      <h2 class="t-headline">Quem usa <span class="suave">e onde trabalha</span></h2>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;">
+      <div class="painel">
+        <div class="linha"><span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></span><span class="t-titulo">Agente</span></div>
+        <div class="card" style="gap: 8px;">
+          <span class="t-legenda">Trabalho</span><span class="t-titulo-sm">Atender rápido</span>
+          <span class="t-legenda">Onde</span><span>App Android</span>
+          <span class="t-legenda">Vê</span><span>A fila das suas áreas e os chamados dele</span>
+        </div>
+        <a class="btn btn-suave" href="ag-fila.dc.html">Ver telas</a>
+      </div>
+      <div class="painel">
+        <div class="linha"><span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg></span><span class="t-titulo">Líder de área</span><span class="chip chip-azul">Novo</span></div>
+        <div class="card" style="gap: 8px;">
+          <span class="t-legenda">Trabalho</span><span class="t-titulo-sm">A equipe dar conta</span>
+          <span class="t-legenda">Onde</span><span>Celular e computador</span>
+          <span class="t-legenda">Vê</span><span>Fila, equipe e indicadores só das áreas dele</span>
+        </div>
+        <a class="btn btn-suave" href="op-agora.dc.html">Ver telas</a>
+      </div>
+      <div class="painel">
+        <div class="linha"><span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg></span><span class="t-titulo">Gestor</span></div>
+        <div class="card" style="gap: 8px;">
+          <span class="t-legenda">Trabalho</span><span class="t-titulo-sm">Achar e resolver gargalos</span>
+          <span class="t-legenda">Onde</span><span>Computador</span>
+          <span class="t-legenda">Vê</span><span>Todas as áreas, a operação e as análises</span>
+        </div>
+        <a class="btn btn-suave" href="an-visao.dc.html">Ver telas</a>
+      </div>
+      <div class="painel">
+        <div class="linha"><span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span><span class="t-titulo">Administrador</span></div>
+        <div class="card" style="gap: 8px;">
+          <span class="t-legenda">Trabalho</span><span class="t-titulo-sm">Pessoas, acessos e sistema</span>
+          <span class="t-legenda">Onde</span><span>Console no computador</span>
+          <span class="t-legenda">Vê</span><span>Cadastros, auditoria e saúde; operar é opcional</span>
+        </div>
+        <a class="btn btn-suave" href="ad-pessoas.dc.html">Ver telas</a>
+      </div>
+      <div class="painel">
+        <div class="linha"><span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span><span class="t-titulo">Painel</span><span class="chip chip-azul">Novo</span></div>
+        <div class="card" style="gap: 8px;">
+          <span class="t-legenda">Trabalho</span><span class="t-titulo-sm">Mostrar a fila numa TV</span>
+          <span class="t-legenda">Onde</span><span>Guarita ou central</span>
+          <span class="t-legenda">Vê</span><span>Só leitura, das áreas configuradas</span>
+        </div>
+        <a class="btn btn-suave" href="tv-painel.dc.html">Ver tela</a>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; align-items: start;">
+    <div style="grid-column: span 7; display: flex; flex-direction: column; gap: 16px;">
+      <h2 class="t-headline">O que cada acesso pode <span class="suave">fazer</span></h2>
+      <p class="suave">Permissões por capacidade, não por nome de perfil. O servidor confere cada uma em todas as rotas, no WebSocket e no push.</p>
+      <div class="painel rolagem">
+        <div class="tabela" style="min-width: 640px;">
+          <div class="cab" style="display: grid; grid-template-columns: 2.2fr repeat(5, minmax(0, 1fr)); gap: 8px;">
+            <span>Capacidade</span><span>Agente</span><span>Líder</span><span>Gestor</span><span>Admin</span><span>Painel</span>
+          </div>
+          <sc-for list="{{ matriz }}" as="m" hint-placeholder-count="10">
+            <div class="pilula" style="display: grid; grid-template-columns: 2.2fr repeat(5, minmax(0, 1fr)); gap: 8px; background: var(--surface);">
+              <span class="t-corpo-sm" style="font-weight: 500;">{{ m.cap }}</span>
+              <span class="t-corpo-sm {{ m.c0 }}">{{ m.v0 }}</span>
+              <span class="t-corpo-sm {{ m.c1 }}">{{ m.v1 }}</span>
+              <span class="t-corpo-sm {{ m.c2 }}">{{ m.v2 }}</span>
+              <span class="t-corpo-sm {{ m.c3 }}">{{ m.v3 }}</span>
+              <span class="t-corpo-sm {{ m.c4 }}">{{ m.v4 }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+
+    <div style="grid-column: span 5; display: flex; flex-direction: column; gap: 16px;">
+      <h2 class="t-headline">O que é novo <span class="suave">em relação ao protótipo</span></h2>
+      <div class="painel">
+        <sc-for list="{{ novidades }}" as="n" hint-placeholder-count="8">
+          <div class="card" style="flex-direction: row; gap: 12px; padding: 12px 14px;">
+            <span class="contador contador-tinta">{{ n.num }}</span>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <span class="t-titulo-sm">{{ n.titulo }}</span>
+              <span class="t-corpo-sm suave">{{ n.texto }}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 20px;">
+    <h2 class="t-headline">A vida de um chamado <span class="suave">e onde cada gargalo aparece</span></h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;">
+      <div class="painel">
+        <div class="linha"><span class="contador contador-tinta">1</span><span class="t-titulo">Botoeira</span></div>
+        <div class="caixa t-corpo-sm">A sala escolhe o pedido. A botoeira reenvia até alguém responder.</div>
+        <span class="t-legenda">Gargalo: rede e reenvios, botoeira offline</span>
+      </div>
+      <div class="painel">
+        <div class="linha"><span class="contador contador-tinta">2</span><span class="t-titulo">Recebido</span></div>
+        <div class="caixa t-corpo-sm">O servidor roteia para a área certa e avisa quem está em serviço.</div>
+        <span class="t-legenda">Gargalo: pedido sem rota, transferências</span>
+      </div>
+      <div class="painel">
+        <div class="linha"><span class="contador contador-tinta">3</span><span class="t-titulo">A caminho</span></div>
+        <div class="caixa t-corpo-sm">Alguém assume. A sala vê "Equipe a caminho" na botoeira.</div>
+        <span class="t-legenda">Gargalo: espera, falta de gente no horário</span>
+      </div>
+      <div class="painel">
+        <div class="linha"><span class="contador contador-tinta">4</span><span class="t-titulo">Concluído</span></div>
+        <div class="caixa t-corpo-sm">Quem atendeu conclui e registra o que fez. Só uma pessoa encerra.</div>
+        <span class="t-legenda">Gargalo: deslocamento e serviço, reincidência</span>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = 'Sim', N = '—', A = 'Só da área';
+    const cor = (v) => v === S ? 'n' : v === N ? 'suave' : '';
+    const linhas = [
+      ['Ver a fila e atender', S, S, S, 'Opcional', N],
+      ['Transferir chamado', S, S, S, 'Opcional', N],
+      ['Ver a situação das salas', A, A, S, S, 'Leitura'],
+      ['Central de avisos', N, A, S, S, N],
+      ['Análises e gargalos', N, A, S, S, N],
+      ['Ver a equipe por nome', N, A, S, S, N],
+      ['Pessoas, convites e aprovação', N, N, N, S, N],
+      ['Rotas, metas e expediente', N, N, N, S, N],
+      ['Auditoria e sessões', N, N, N, S, N],
+      ['Saúde do sistema', N, N, 'Leitura', S, N]
+    ];
+    const matriz = linhas.map((l) => ({
+      cap: l[0], v0: l[1], v1: l[2], v2: l[3], v3: l[4], v4: l[5],
+      c0: cor(l[1]), c1: cor(l[2]), c2: cor(l[3]), c3: cor(l[4]), c4: cor(l[5])
+    }));
+    const novidades = [
+      ['Em serviço / fora de serviço', 'O agente diz quando está disponível; a análise passa a medir capacidade.'],
+      ['Meus chamados e observação ao concluir', 'Ninguém perde o que prometeu, e a gestão entende a reincidência.'],
+      ['Quadro "Agora" e grade de salas', 'Aguardando, a caminho e concluídos lado a lado; cada sala com a sua situação.'],
+      ['Central de avisos com "Resolvido"', 'Os avisos deixam de sumir em segundos.'],
+      ['Análise de gargalos', 'Mediana e pior caso, mapa de calor, desistência e frases automáticas.'],
+      ['Console do administrador', 'Convite, aprovação do autocadastro, sessões, desbloqueio e ações em lote.'],
+      ['Auditoria de tudo o que muda', 'Quem mudou o quê, antes e depois, gravado na mesma transação.'],
+      ['Metas e escalonamento', 'Avisa o líder e a gestão quando passa da meta. Nunca encerra o chamado.']
+    ].map((x, i) => ({ num: String(i + 1), titulo: x[0], texto: x[1] }));
+    return { matriz, novidades };
+  }
+}
+</script>
+</body>
+</html>

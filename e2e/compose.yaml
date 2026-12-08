@@ -1,0 +1,11 @@
+# Broker dos testes de ponta a ponta (o Postgres é o do infra/docker-compose.yml ou o do CI).
+#   pnpm --filter @botoeira/e2e broker
+name: botoeira-e2e
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "${E2E_MQTT_PORTA:-18830}:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro

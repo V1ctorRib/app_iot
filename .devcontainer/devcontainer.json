@@ -1,0 +1,30 @@
+{
+  "name": "Botoeira Inteligente",
+  "dockerComposeFile": "compose.yaml",
+  "service": "dev",
+  "workspaceFolder": "/workspaces/app_iot",
+  "shutdownAction": "stopCompose",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+  },
+  "containerEnv": {
+    "TEST_DATABASE_URL": "postgres://botoeira:botoeira@postgres:5432/botoeira_teste",
+    "E2E_DATABASE_URL": "postgres://botoeira:botoeira@postgres:5432/botoeira_e2e_teste",
+    "E2E_MQTT_URL": "mqtt://mosquitto:1883",
+    "TURBO_TELEMETRY_DISABLED": "1",
+    "EXPO_NO_TELEMETRY": "1"
+  },
+  "postCreateCommand": "corepack enable && pnpm install --frozen-lockfile && pnpm --filter @botoeira/e2e exec playwright install --with-deps chromium && pip install --user platformio",
+  "forwardPorts": [3000, 5173, 8081],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "ms-playwright.playwright",
+        "platformio.platformio-ide"
+      ]
+    }
+  }
+}
