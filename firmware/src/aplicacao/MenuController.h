@@ -1,6 +1,6 @@
 #pragma once
 // aplicacao/ - Controla o que a sala ve: navegacao, tela atual, mensagens temporarias.
-// Traduz cliques (CIMA/BAIXO/OK) em acoes e reage aos eventos do ChamadoService.
+// Traduz os comandos do joystick (cima/baixo, lados e clique) em acoes e reage aos eventos do ChamadoService.
 #include <stdint.h>
 #include "dominio/Navegacao.h"
 #include "aplicacao/ChamadoService.h"
@@ -17,7 +17,8 @@ class MenuController : public IChamadoEventos {
 
   void iniciar();             // primeiro desenho
   void aoMover(int8_t dir);   // -1 = CIMA, +1 = BAIXO
-  void aoSelecionar();        // OK
+  void aoLado(int8_t lado);   // -1 = ESQUERDA, +1 = DIREITA
+  void aoSelecionar();        // clique
   void atualizar();           // chamar no loop: inatividade, fim de mensagem, icone de rede
 
   // --- IChamadoEventos ---
@@ -38,6 +39,7 @@ class MenuController : public IChamadoEventos {
  private:
   void desenhar();
   void voltarAoMenu();
+  bool fecharMensagem(uint32_t agora);
   ContextoTela contexto() const;
 
   ChamadoService& chamados_;

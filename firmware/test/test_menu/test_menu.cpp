@@ -152,6 +152,55 @@ void test_ao_religar_com_chamado_salvo_mostra_o_andamento() {
   TEST_ASSERT_EQUAL_INT(0, tela.menus);
 }
 
+// ---- lados do joystick (aoLado) ----
+
+void test_direita_entra_no_submenu_e_esquerda_volta() {
+  NOVO_MENU();
+  esperar();
+  m.aoLado(+1);                         // cursor em "Ar-condicionado  >"
+  TEST_ASSERT_EQUAL_UINT8(MENU_AR, m.navegacao().menuAtual);
+  m.aoLado(-1);
+  TEST_ASSERT_EQUAL_UINT8(MENU_PRINCIPAL, m.navegacao().menuAtual);
+  TEST_ASSERT_EQUAL_UINT8(0, m.navegacao().cursor);
+}
+
+void test_direita_num_pedido_nao_envia_nada() {
+  NOVO_MENU();
+  esperar();
+  m.aoMover(+1);                        // "Apoio": pedido, nao submenu
+  m.aoLado(+1);
+  m.aoLado(-1);                         // no menu principal a esquerda nao faz nada
+  TEST_ASSERT_EQUAL(MenuController::TELA_MENU, m.tela());
+  TEST_ASSERT_EQUAL_UINT8(MENU_PRINCIPAL, m.navegacao().menuAtual);
+  TEST_ASSERT_EQUAL_UINT8(1, m.navegacao().cursor);
+  TEST_ASSERT_EQUAL_INT(0, msg.chamados);
+}
+
+void test_lados_escolhem_nao_e_sim_na_pergunta() {
+  NOVO_MENU();
+  pedirLimpezaEVoltarAoMenu(m);
+  escolher(m, 2);                       // pergunta "Trocar o pedido?", no "Nao"
+  m.aoLado(+1);
+  TEST_ASSERT_EQUAL_UINT8(1, tela.cursorConfirma);
+  m.aoLado(+1);                         // ja no "Sim": continua no "Sim" (nao alterna)
+  TEST_ASSERT_EQUAL_UINT8(1, tela.cursorConfirma);
+  m.aoLado(-1);
+  TEST_ASSERT_EQUAL_UINT8(0, tela.cursorConfirma);
+  m.aoSelecionar();                     // "Nao"
+  TEST_ASSERT_EQUAL_STRING("limpeza", s.pedidoAtual()->codigo);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+}
+
+void test_esquerda_no_andamento_escolhe_cancelar() {
+  NOVO_MENU();
+  escolher(m, 3);                       // Limpeza: tela de andamento, no "Menu"
+  esperar();
+  m.aoLado(+1);                         // ja no "Menu": nada muda
+  m.aoLado(-1);                         // "Cancelar"
+  m.aoSelecionar();
+  TEST_ASSERT_EQUAL_INT(1, msg.cancelamentos);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_pedido_diferente_com_chamado_ativo_pergunta_antes_de_trocar);
@@ -161,5 +210,9 @@ int main(int, char**) {
   RUN_TEST(test_inatividade_na_pergunta_volta_ao_menu_sem_trocar);
   RUN_TEST(test_resposta_com_a_pergunta_aberta_fecha_a_pergunta_sem_trocar);
   RUN_TEST(test_ao_religar_com_chamado_salvo_mostra_o_andamento);
+  RUN_TEST(test_direita_entra_no_submenu_e_esquerda_volta);
+  RUN_TEST(test_direita_num_pedido_nao_envia_nada);
+  RUN_TEST(test_lados_escolhem_nao_e_sim_na_pergunta);
+  RUN_TEST(test_esquerda_no_andamento_escolhe_cancelar);
   return UNITY_END();
 }

@@ -60,6 +60,46 @@ void MenuController::aoMover(int8_t dir) {
   }
 }
 
+// Lados: nas telas com dois botoes lado a lado (Cancelar | Menu, Nao | Sim), escolhe o do lado.
+// No menu, a esquerda volta do submenu e a direita entra no submenu do cursor. Os lados nunca
+// enviam um pedido: so o clique seleciona.
+void MenuController::aoLado(int8_t lado) {
+  uint32_t agora = relogio_.agoraMs();
+  ultimaAtividade_ = agora;
+  if (fecharMensagem(agora)) return;
+  uint8_t alvo = lado < 0 ? 0 : 1;
+
+  if (tela_ == TELA_MENU) {
+    const Item& it = nav_.itemSelecionado(chamados_.ativo());
+    if (lado < 0 && nav_.menuAtual != MENU_PRINCIPAL) {
+      nav_.voltar();
+    } else if (lado > 0 && it.tipo == SUBMENU) {
+      nav_.entrar(it.destino);
+    } else {
+      return;
+    }
+    som_.bipe(3000, 15);
+    desenhar();
+  } else if (tela_ == TELA_CONFIRMA) {
+    if (cursorConfirma_ == alvo) return;
+    cursorConfirma_ = alvo;
+    som_.bipe(3000, 15);
+    if (pedidoConfirmar_) view_.desenharConfirmacao(contexto(), *pedidoConfirmar_, cursorConfirma_, true);
+  } else if (chamados_.estado() != ATENDIDO && cursorStatus_ != alvo) {
+    cursorStatus_ = alvo;
+    som_.bipe(3000, 15);
+    view_.desenharBotoesStatus(contexto());
+  }
+}
+
+// Qualquer comando fecha a mensagem temporaria (e nao faz mais nada).
+bool MenuController::fecharMensagem(uint32_t agora) {
+  if (agora >= msgAte_) return false;
+  msgAte_ = 0;
+  desenhar();
+  return true;
+}
+
 void MenuController::aoSelecionar() {
   uint32_t agora = relogio_.agoraMs();
   ultimaAtividade_ = agora;
