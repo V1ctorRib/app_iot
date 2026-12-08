@@ -17,15 +17,34 @@
 #define TOPICO_RAIZ  "hubgoias7f3a/botoeira"   // igual ao do painel da seguranca
 
 // ======================= PINOS ===========================================
+// A fiacao segue a montagem do Bruno (brunomcalura/botoeira-iot-tft-28): a mesma placa serve aos
+// dois firmwares sem trocar fios. Os LEDs (25 e 26), o buzzer (33) e o botao de cancelar (27) da
+// montagem dele nao sao usados aqui.
+//
 // Joystick analogico (KY-023 ou o do Wokwi), alimentado em 3V3. Os eixos ficam no ADC1 (GPIO 32-39):
 // o ADC2 nao le com o Wi-Fi ligado. O clique fecha no GND (INPUT_PULLUP).
 #define PIN_JOY_Y         34   // VRy / VERT
 #define PIN_JOY_X         35   // VRx / HORZ
-#define PIN_JOY_CLIQUE    27   // SW / SEL
-// TFT ILI9341 (SPI): MOSI = 23, SCK = 18, MISO = 19
-#define PIN_TFT_CS            15
-#define PIN_TFT_DC            2
-#define PIN_TFT_RST           4
+#define PIN_JOY_CLIQUE    32   // SW / SEL
+// TFT 2,8" ILI9341 (SPI do ESP32): MOSI = 23, SCK = 18, MISO = 19
+#define PIN_TFT_CS        13
+#define PIN_TFT_DC        14
+#define PIN_TFT_RST       22
+// Touch XPT2046 do mesmo modulo, no mesmo SPI. Nao e usado, mas o CS fica em nivel alto para o
+// touch nao responder no barramento da tela (T_CLK, T_DIN e T_DO dividem os fios do SPI).
+#define PIN_TOUCH_CS      21
+// Velocidade do SPI da tela. 16 MHz, como na montagem do Bruno: folga para fios longos na
+// protoboard. Com fios curtos, da para subir (40 MHz redesenha a tela inteira em ~40 ms).
+#ifndef TFT_SPI_HZ
+#define TFT_SPI_HZ        16000000
+#endif
+// A caixa impressa em 3D so encaixa a tela de cabeca para baixo: na placa, a imagem gira 180 graus
+// (em pe, rotacao 2 do ILI9341) e aparece certa para quem olha. O build do Wokwi (env:wokwi no
+// platformio.ini) desliga, porque no simulador a tela esta na posicao normal. O joystick nao muda.
+#ifndef TELA_INVERTIDA
+#define TELA_INVERTIDA    1
+#endif
+constexpr uint8_t ROTACAO_TELA = TELA_INVERTIDA ? 2 : 0;   // 0 = em pe; 2 = em pe, girada 180 graus
 
 // ======================= TEMPOS ==========================================
 constexpr uint32_t DEBOUNCE_MS         = 40;     // clique do joystick

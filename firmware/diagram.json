@@ -14,9 +14,9 @@
 
     [ "tft:VCC",  "esp:3V3", "red",    [] ],
     [ "tft:GND",  "esp:GND.1", "black", [] ],
-    [ "tft:CS",   "esp:15",  "orange", [] ],
-    [ "tft:RST",  "esp:4",   "yellow", [] ],
-    [ "tft:D/C",  "esp:2",   "purple", [] ],
+    [ "tft:CS",   "esp:13",  "orange", [] ],
+    [ "tft:RST",  "esp:22",  "yellow", [] ],
+    [ "tft:D/C",  "esp:14",  "purple", [] ],
     [ "tft:MOSI", "esp:23",  "green",  [] ],
     [ "tft:SCK",  "esp:18",  "blue",   [] ],
     [ "tft:LED",  "esp:3V3", "red",    [] ],
@@ -26,7 +26,7 @@
     [ "joy:GND",  "esp:GND.1", "black",  [] ],
     [ "joy:VERT", "esp:34",    "blue",   [] ],
     [ "joy:HORZ", "esp:35",    "cyan",   [] ],
-    [ "joy:SEL",  "esp:27",    "green",  [] ]
+    [ "joy:SEL",  "esp:32",    "green",  [] ]
   ],
   "dependencies": {}
 }

@@ -22,7 +22,9 @@ O que aproveitamos do teste do Bruno:
 
 O que fazemos diferente:
 
-- o clique vai para o **GPIO 27** (o 32 era o LED verde quando a decisão foi tomada);
+- o clique foi para o **GPIO 27** (o 32 era o LED verde quando a decisão foi tomada). Sem os LEDs,
+  ele voltou para o **GPIO 32**, o mesmo da montagem do Bruno, junto com os pinos da tela (CS 13,
+  DC 14, RESET 22): a mesma placa serve aos dois firmwares;
 - a zona morta tem **histerese** (ativa a 1100 do centro e só solta abaixo de 700), e o centro é
   medido ao ligar;
 - os **dois eixos** funcionam, e segurar para cima ou para baixo **repete**, como os botões faziam;
