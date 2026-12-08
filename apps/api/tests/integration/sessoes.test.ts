@@ -62,7 +62,28 @@ const sessoes = async (token: string) =>
 const eu = (token: string) =>
   a.app.http.inject({ method: "GET", url: "/auth/eu", headers: comToken(token) });
 
+const renovar = (tokenRenovacao: string) =>
+  a.app.http.inject({ method: "POST", url: "/auth/refresh", payload: { tokenRenovacao } });
+
 describe("T24 sessoes e acessos", () => {
+  it("se o banco falha no meio da renovacao, a sessao antiga continua valendo", async () => {
+    const celular = await entrar(agente, "Moto G");
+    // o INSERT da sessao nova falha depois que o UPDATE ja revogou a antiga
+    await a.db.query(`CREATE FUNCTION teste_falhar_sessao() RETURNS trigger LANGUAGE plpgsql
+                        AS $$ BEGIN RAISE EXCEPTION 'banco fora'; END $$`);
+    await a.db.query(`CREATE TRIGGER falhar_sessao BEFORE INSERT ON sessoes
+                        FOR EACH ROW EXECUTE FUNCTION teste_falhar_sessao()`);
+    try {
+      expect((await renovar(celular.tokenRenovacao)).statusCode).toBe(500);
+    } finally {
+      await a.db.query("DROP TRIGGER falhar_sessao ON sessoes");
+      await a.db.query("DROP FUNCTION teste_falhar_sessao()");
+    }
+    const r = await renovar(celular.tokenRenovacao);
+    expect(r.statusCode).toBe(200);
+    expect((await eu(r.json().tokenAcesso)).statusCode).toBe(200);
+  });
+
   it("cada aparelho e uma sessao, com rotulo, e a rotacao mantem a mesma sessao", async () => {
     const celular = await entrar(agente, "Moto G");
     const lista = await sessoes(celular.token);

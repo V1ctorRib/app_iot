@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { fecharTurnosSemSessao } from "../turnos/repositorio.js";
 import type { Permissao } from "@botoeira/contrato";
 import type { Origem } from "../../compartilhado/contexto.js";
-import { ehViolacaoUnica, type Db, type Executor } from "../../compartilhado/db.js";
+import { ehViolacaoUnica, emTransacao, type Db, type Executor } from "../../compartilhado/db.js";
 import { ErroHttp, naoAutenticado } from "../../compartilhado/erros.js";
 import { permissoesDe } from "../permissoes/catalogo.js";
 import { buscarUsuario, type UsuarioDto } from "../usuarios/repositorio.js";
@@ -169,9 +169,21 @@ export class ServicoAutenticacao {
     return this.emitir(u.id, null, abertura);
   }
 
-  /** Troca o token de renovacao por um novo par (rotacao: o antigo deixa de valer). */
+  /**
+   * Troca o token de renovacao por um novo par (rotacao: o antigo deixa de valer). Revogar a
+   * antiga e criar a nova e uma transacao so: se o banco falhar no meio, a sessao antiga continua
+   * valendo e o aparelho tenta de novo, sem deslogar ninguem no meio do turno.
+   */
   async renovar(tokenRenovacao: string, origem?: Origem): Promise<ParDeTokens> {
-    const { rows } = await this.db.query<{
+    return emTransacao(this.db, (c) => this.renovarEm(c, tokenRenovacao, origem));
+  }
+
+  private async renovarEm(
+    c: Executor,
+    tokenRenovacao: string,
+    origem?: Origem,
+  ): Promise<ParDeTokens> {
+    const { rows } = await c.query<{
       usuario_id: string;
       familia_id: string;
       plataforma: AberturaSessao["plataforma"] | null;
@@ -200,6 +212,7 @@ export class ServicoAutenticacao {
         origem,
         dias: s.plataforma === "painel" ? s.dias : undefined,
       },
+      c,
     );
   }
 
@@ -278,11 +291,12 @@ export class ServicoAutenticacao {
     usuarioId: string,
     familia: { familiaId: string; iniciadaEm: Date } | null,
     a: AberturaSessao,
+    db: Executor = this.db,
   ): Promise<ParDeTokens> {
-    const usuario = await buscarUsuario(this.db, usuarioId);
+    const usuario = await buscarUsuario(db, usuarioId);
     if (!usuario) throw naoAutenticado();
     const tokenRenovacao = randomBytes(32).toString("base64url");
-    const { rows } = await this.db.query<{ familia_id: string }>(
+    const { rows } = await db.query<{ familia_id: string }>(
       `INSERT INTO sessoes (usuario_id, token_hash, expira_em, familia_id, iniciada_em, plataforma,
                             rotulo, versao_app, ip, agente_usuario)
        VALUES ($1, $2, now() + make_interval(days => $3), COALESCE($4, gen_random_uuid()),
@@ -301,9 +315,9 @@ export class ServicoAutenticacao {
         a.origem?.agenteUsuario ?? null,
       ],
     );
-    await this.db.query("UPDATE usuarios SET ultimo_acesso_em = now() WHERE id = $1", [usuarioId]);
+    await db.query("UPDATE usuarios SET ultimo_acesso_em = now() WHERE id = $1", [usuarioId]);
     const tokenAcesso = this.assinar({ sub: usuarioId, sid: rows[0]!.familia_id });
-    const aprovacao = await this.db.query<{ aprovacao: "pendente" | "aprovado" | "recusado" }>(
+    const aprovacao = await db.query<{ aprovacao: "pendente" | "aprovado" | "recusado" }>(
       "SELECT aprovacao FROM usuarios WHERE id = $1",
       [usuarioId],
     );
