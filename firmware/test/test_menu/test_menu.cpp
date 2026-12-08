@@ -8,7 +8,8 @@
 #include "PortasFalsas.h"
 
 struct FakeTela : ITela {
-  int confirmacoes = 0, status = 0, menus = 0;
+  int confirmacoes = 0, status = 0, menus = 0, mensagens = 0;
+  TipoAviso ultimoAviso = TipoAviso::INFO;
   uint8_t cursorConfirma = 0xFF;
   const char* novoPedido = nullptr;
   void iniciar() override {}
@@ -22,7 +23,10 @@ struct FakeTela : ITela {
     cursorConfirma = cursor;
     novoPedido = novo.codigo;
   }
-  void mensagem(const char*, const char*) override {}
+  void mensagem(TipoAviso t, const char*, const char*) override {
+    mensagens++;
+    ultimoAviso = t;
+  }
   void atualizarIconeRede() override {}
 };
 
@@ -100,11 +104,24 @@ void test_sim_cancela_o_atual_e_envia_o_novo() {
 void test_emergencia_nao_pergunta() {
   NOVO_MENU();
   pedirLimpezaEVoltarAoMenu(m);
-  escolher(m, 6);                       // "!! EMERGENCIA !! >"
-  m.aoSelecionar();                     // "SIM, enviar agora"
+  escolher(m, 6);                       // "Emergência"
+  m.aoSelecionar();                     // "Sim, enviar agora"
   TEST_ASSERT_EQUAL_INT(0, tela.confirmacoes);
   TEST_ASSERT_EQUAL_INT(2, msg.chamados);
   TEST_ASSERT_EQUAL_STRING("emergencia", msg.ultimoCodigo);
+}
+
+void test_pedido_enviado_avisa_com_sucesso_e_emergencia_com_urgente() {
+  NOVO_MENU();
+  escolher(m, 3);                       // Limpeza
+  TEST_ASSERT_EQUAL_INT(1, tela.mensagens);
+  TEST_ASSERT_TRUE(tela.ultimoAviso == TipoAviso::SUCESSO);
+  esperar();
+  m.aoSelecionar();                     // "Menu"
+  escolher(m, 6);                       // "Emergência" (com "Ver meu chamado" no topo)
+  m.aoSelecionar();                     // "Sim, enviar agora"
+  TEST_ASSERT_EQUAL_STRING("emergencia", msg.ultimoCodigo);
+  TEST_ASSERT_TRUE(tela.ultimoAviso == TipoAviso::URGENTE);
 }
 
 void test_inatividade_na_pergunta_volta_ao_menu_sem_trocar() {
@@ -205,7 +222,7 @@ void test_esquerda_no_andamento_escolhe_cancelar() {
 
 void test_lado_com_mensagem_na_tela_so_fecha_a_mensagem() {
   NOVO_MENU();
-  escolher(m, 3);                       // Limpeza: "Pedido enviado!" na tela, cursor no "Menu"
+  escolher(m, 3);                       // Limpeza: "Pedido enviado" na tela, cursor no "Menu"
   m.aoLado(-1);                         // fecha a mensagem e nao vai para "Cancelar"
   m.aoSelecionar();                     // "Menu"
   TEST_ASSERT_EQUAL(MenuController::TELA_MENU, m.tela());
@@ -248,6 +265,7 @@ int main(int, char**) {
   RUN_TEST(test_ao_religar_com_chamado_salvo_mostra_o_andamento);
   RUN_TEST(test_direita_entra_no_submenu_e_esquerda_volta_para_onde_estava);
   RUN_TEST(test_lado_com_mensagem_na_tela_so_fecha_a_mensagem);
+  RUN_TEST(test_pedido_enviado_avisa_com_sucesso_e_emergencia_com_urgente);
   RUN_TEST(test_lado_na_tela_de_atendido_nao_faz_nada);
   RUN_TEST(test_segurar_para_baixo_nao_alterna_nao_e_sim_mas_rola_o_menu);
   RUN_TEST(test_direita_num_pedido_nao_envia_nada);

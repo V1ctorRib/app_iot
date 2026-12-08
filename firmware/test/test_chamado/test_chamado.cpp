@@ -11,9 +11,14 @@ struct FakeEventos : IChamadoEventos {
   int mudancas = 0, mensagens = 0, voltouMenu = 0;
   bool ultimoPendente = false;
   char ultimaMsg[40] = "";
+  TipoAviso ultimoTipo = TipoAviso::INFO;
   void aoMudarEstado(bool) override { mudancas++; }
   void aoRedesenhar() override {}
-  void aoMensagem(const char* l1, const char*) override { mensagens++; strncpy(ultimaMsg, l1, sizeof(ultimaMsg) - 1); }
+  void aoMensagem(TipoAviso t, const char* l1, const char*) override {
+    mensagens++;
+    ultimoTipo = t;
+    strncpy(ultimaMsg, l1, sizeof(ultimaMsg) - 1);
+  }
   void aoMostrarStatus(bool) override {}
   void aoPrepararEnvio() override {}
   void aoEnvioConcluido(bool pendente, bool) override { ultimoPendente = pendente; }
@@ -62,7 +67,8 @@ void test_anti_spam_bloqueia_segundo_pedido_em_menos_de_2s() {
   rel.t += 500;
   s.iniciar(LIMPEZA);
   TEST_ASSERT_EQUAL_INT(1, msg.chamados);
-  TEST_ASSERT_EQUAL_STRING("  Aguarde um pouco", ev.ultimaMsg);
+  TEST_ASSERT_EQUAL_STRING("Aguarde um pouco", ev.ultimaMsg);
+  TEST_ASSERT_TRUE(ev.ultimoTipo == TipoAviso::ATENCAO);
 }
 
 void test_mesmo_pedido_ja_enviado_nao_duplica() {
@@ -71,7 +77,8 @@ void test_mesmo_pedido_ja_enviado_nao_duplica() {
   rel.t += 5000;
   s.iniciar(LIGAR_AR);
   TEST_ASSERT_EQUAL_INT(1, msg.chamados);
-  TEST_ASSERT_EQUAL_STRING("  Pedido ja enviado", ev.ultimaMsg);
+  TEST_ASSERT_EQUAL_STRING("Pedido já enviado", ev.ultimaMsg);
+  TEST_ASSERT_TRUE(ev.ultimoTipo == TipoAviso::INFO);
 }
 
 void test_emergencia_ignora_anti_spam_e_duplicidade() {

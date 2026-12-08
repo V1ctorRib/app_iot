@@ -3,3 +3,4 @@ PubSubClient
 Adafruit GFX Library
 Adafruit ILI9341
 Adafruit BusIO
+lvgl@8.3.11

@@ -189,8 +189,8 @@ void MenuController::aoMudarEstado(bool estavaAtivo) {
 
 void MenuController::aoRedesenhar() { desenhar(); }
 
-void MenuController::aoMensagem(const char* linha1, const char* linha2) {
-  view_.mensagem(linha1, linha2);
+void MenuController::aoMensagem(TipoAviso tipo, const char* linha1, const char* linha2) {
+  view_.mensagem(tipo, linha1, linha2);
   msgAte_ = relogio_.agoraMs() + TEMPO_MSG_MS;
 }
 
@@ -212,7 +212,8 @@ void MenuController::aoEnvioConcluido(bool pendente, bool urgente) {
     msgAte_ = 0;
     desenhar();
   } else {
-    aoMensagem(urgente ? "EMERGENCIA ENVIADA" : "Pedido enviado!", "Aguarde a equipe...");
+    if (urgente) aoMensagem(TipoAviso::URGENTE, "Emergência enviada", "A equipe foi avisada");
+    else         aoMensagem(TipoAviso::SUCESSO, "Pedido enviado", "Aguarde a equipe");
   }
 }
 

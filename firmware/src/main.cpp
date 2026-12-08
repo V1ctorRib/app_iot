@@ -1,7 +1,7 @@
 /*
   ==========================================================================
    BOTOEIRA INTELIGENTE PARA ACIONAMENTO DE SEGURANCA - HUB GOIAS
-   Prototipo (fase inicial) - ESP32 + TFT ILI9341 + Wi-Fi + MQTT
+   Prototipo (fase inicial) - ESP32 + TFT ILI9341 (LVGL) + Wi-Fi + MQTT
   ==========================================================================
    main.cpp e a RAIZ DE COMPOSICAO: so instancia os modulos e os liga entre si.
    Nenhuma regra de negocio aqui. Veja docs/adr/0001-arquitetura-modular.md
@@ -26,12 +26,14 @@
 #include "adaptadores/entrada/Joystick.h"
 #include "adaptadores/rede/Rede.h"
 #include "adaptadores/rede/RelogioNtp.h"
-#include "adaptadores/saida/TelaTft.h"
+#include "adaptadores/saida/PainelIli9341.h"
+#include "adaptadores/saida/TelaLvgl.h"
 
 // ---- adaptadores ----
 Rede       rede;
 RelogioNtp relogio;
-TelaTft    tela(rede);
+PainelIli9341 painel;
+TelaLvgl   tela(rede, painel);
 Joystick   joystick;
 PersistenciaNvs memoria;
 
@@ -86,6 +88,7 @@ void loop() {
 
   chamados.atualizar();
   menu.atualizar();
+  tela.atualizar(millis());           // a LVGL desenha o que mudou
 
   delay(5);
 }
