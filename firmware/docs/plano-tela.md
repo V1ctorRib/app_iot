@@ -3,6 +3,7 @@
 A tela é o único retorno que a sala tem depois de pedir ajuda: os LEDs e o buzzer saíram
 ([ADR-0002](adr/0002-entrada-por-joystick.md)). Este plano diz como a tela deve ficar e o que já foi
 feito. A decisão técnica está no [ADR-0004](adr/0004-tela-lvgl-base-nuvem.md).
+A comparação tela a tela está em [telas/antes-e-depois.md](telas/antes-e-depois.md).
 
 ![Menu](telas/menu.png)
 
