@@ -2,15 +2,17 @@
 // vai, conclui com observação, e a botoeira recebe as respostas. E quem é de outra área não vê.
 import { expect, test } from "@playwright/test";
 import { Botoeira } from "../apoio/botoeira.js";
-import { CONTA, comToken, entrarNoApp, token } from "../apoio/contas.js";
+import { CONTA, comToken, deixarForaDeServico, entrarNoApp, token } from "../apoio/contas.js";
 
 test("a Limpeza vê o chamado na hora, vai, conclui com observação e a botoeira recebe as respostas", async ({
   page,
 }) => {
   const botoeira = await Botoeira.ligar("sala-05");
+  // Começa fora de serviço em qualquer horário: no expediente, o seed deixa o turno de hoje aberto
+  await deixarForaDeServico(page.request, CONTA.limpeza);
   await entrarNoApp(page, CONTA.limpeza);
 
-  // Em serviço: o banco do teste começa com todo mundo fora, e a faixa da fila liga o turno
+  // Em serviço: a faixa da fila liga o turno
   await page.getByRole("link", { name: "Entrar em serviço" }).click();
   await expect(page.getByRole("button", { name: /^Em serviço/ })).toBeVisible();
 
