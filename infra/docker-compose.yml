@@ -16,7 +16,7 @@ services:
       POSTGRES_PASSWORD: botoeira
       POSTGRES_DB: botoeira
     ports:
-      - "${POSTGRES_PORTA:-5432}:5432"   # POSTGRES_PORTA=5433 se a 5432 ja estiver em uso
+      - "${POSTGRES_PORTA:-5432}:5432" # POSTGRES_PORTA=5433 se a 5432 ja estiver em uso
     volumes:
       - dados_postgres:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -31,8 +31,8 @@ services:
     restart: unless-stopped
     profiles: ["broker"]
     ports:
-      - "1883:1883"   # sem TLS, so para teste local
-      - "8883:8883"   # TLS (precisa de certs/ - veja mosquitto/gerar-certificados.sh)
+      - "1883:1883" # sem TLS, so para teste local
+      - "8883:8883" # TLS (precisa de certs/ - veja mosquitto/gerar-certificados.sh)
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./mosquitto/acl:/mosquitto/config/acl:ro

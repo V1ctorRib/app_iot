@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Acessos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="acessos" perfil="admin" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Acessos</h1>
+        <p class="t-corpo-sm suave">Quem está conectado, o que foi negado e quem errou a senha</p>
+      </div>
+      <div style="display: flex; gap: 4px; background: var(--panel-strong); border-radius: 10px; padding: 3px;">
+        <button class="btn" type="button" style="height: 30px; border-color: transparent; box-shadow: var(--shadow-card);">Últimas 24 h</button>
+        <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">7 dias</button>
+        <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">30 dias</button>
+      </div>
+    </div>
+
+    <section class="painel">
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;">
+        <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
+          <div class="card" style="gap: 10px;">
+            <span class="t-corpo-sm suave">{{ k.rotulo }}</span>
+            <div class="caixa" style="display: flex; flex-direction: column; gap: 2px;"><span class="n-lg" style="color: {{ k.cor }};">{{ k.valor }}</span><span class="t-legenda">{{ k.sub }}</span></div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start;">
+      <section class="painel rolagem" style="grid-column: span 7;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Sessões abertas</span><button class="btn" type="button" style="height: 28px;">Encerrar as inativas há 30 dias</button></div>
+        <div class="tabela" style="min-width: 620px;">
+          <div class="cab" style="display: grid; grid-template-columns: 1.4fr 1.2fr 1fr 0.9fr 90px; gap: 8px;"><span>Pessoa</span><span>Onde</span><span>Desde</span><span>Última vez</span><span></span></div>
+          <sc-for list="{{ sessoes }}" as="s" hint-placeholder-count="7">
+            <div class="pilula" style="display: grid; grid-template-columns: 1.4fr 1.2fr 1fr 0.9fr 90px; gap: 8px; background: var(--surface); border: 1px solid var(--line);">
+              <span class="t-corpo-sm linha" style="gap: 8px; font-weight: 500;"><span class="q {{ s.q }}"></span>{{ s.nome }}</span>
+              <span class="t-corpo-sm suave">{{ s.onde }}</span>
+              <span class="t-corpo-sm suave">{{ s.desde }}</span>
+              <span class="t-corpo-sm suave">{{ s.ultima }}</span>
+              <button class="btn btn-suave" type="button" style="height: 26px;">Encerrar</button>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <div style="grid-column: span 5; display: flex; flex-direction: column; gap: 20px;">
+        <section class="painel">
+          <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Senhas erradas</span><span class="t-legenda">Bloqueio de 15 min após 5 erros</span></div>
+          <div class="card" style="gap: 10px;">
+            <sc-for list="{{ senhas }}" as="s" hint-placeholder-count="4">
+              <div class="linha t-corpo-sm" style="flex-wrap: wrap;">
+                <span class="q {{ s.q }}"></span>
+                <span style="flex: 1; min-width: 160px;">{{ s.quem }}</span>
+                <span class="t-legenda">{{ s.det }}</span>
+                <span class="t-legenda" style="width: 48px; text-align: right;">{{ s.hora }}</span>
+              </div>
+            </sc-for>
+            <div class="caixa t-corpo-sm">12 erros de um mesmo endereço em 3 min, para e-mails diferentes. O endereço foi limitado.</div>
+          </div>
+        </section>
+
+        <section class="painel">
+          <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Acessos negados</span><span class="t-legenda">Pediu o que não é da área dele</span></div>
+          <div class="card" style="gap: 10px;">
+            <sc-for list="{{ negados }}" as="n" hint-placeholder-count="4">
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <div class="topo t-corpo-sm"><span style="font-weight: 500;">{{ n.quem }}</span><span class="t-legenda">{{ n.hora }}</span></div>
+                <span class="t-legenda">{{ n.oque }} · <span class="mono">{{ n.via }}</span></span>
+              </div>
+            </sc-for>
+            <p class="t-legenda">Uma tentativa isolada costuma ser um link antigo. Várias seguidas da mesma pessoa merecem uma conversa.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const kpis = [['Conectadas agora', '14', '9 no app, 5 no navegador', 'var(--ink)'], ['Sessões abertas', '63', 'de 41 pessoas', 'var(--ink)'], ['Bloqueios por senha', '2', '1 ainda bloqueado', 'var(--orange-ink)'], ['Acessos negados', '5', '3 da mesma pessoa', 'var(--orange-ink)']]
+      .map((k) => ({ rotulo: k[0], valor: k[1], sub: k[2], cor: k[3] }));
+    const sessoes = [
+      ['Carla Mendes', 'App Android · Galaxy A15', '01/12, 07:00', 'agora', 'q-verde'],
+      ['Ana Souza', 'App Android · Moto G54', '04/12, 18:00', 'agora', 'q-verde'],
+      ['Elisa Rocha', 'Navegador · Chrome, Windows', 'hoje, 08:12', 'agora', 'q-verde'],
+      ['TV da recepção', 'Painel de parede', '20/11, 09:00', 'agora', 'q-verde'],
+      ['Bruno Lima', 'App Android · Redmi 13C', '02/12, 07:30', 'há 2 h', 'q-cinza'],
+      ['Marcos Dias', 'Navegador · Safari, iPhone', '28/11, 19:00', 'ontem', 'q-cinza'],
+      ['Paulo Reis', 'App Android · Galaxy A05', '30/09, 07:12', 'há 41 dias', 'q-laranja']
+    ].map((s) => ({ nome: s[0], onde: s[1], desde: s[2], ultima: s[3], q: s[4] }));
+    const senhas = [
+      ['Fábio Nunes', '5 erros · bloqueado até 18:17', '18:02', 'q-vermelho'],
+      ['Endereço 177.32.x.x', '12 erros · e-mails diferentes', '03:14', 'q-vermelho'],
+      ['Diego Alves', '2 erros, depois entrou', '07:55', 'q-cinza'],
+      ['Juliana Santos', '1 erro, depois entrou', '07:41', 'q-cinza']
+    ].map((s) => ({ quem: s[0], det: s[1], hora: s[2], q: s[3] }));
+    const negados = [
+      ['Marcos Dias', 'Abriu um chamado da Limpeza', 'GET /chamados/:id', '20:31'],
+      ['Marcos Dias', 'Tentou assumir um chamado da Limpeza', 'PATCH /chamados/:id', '20:31'],
+      ['Marcos Dias', 'Pediu a linha do tempo do mesmo chamado', 'GET /chamados/:id/eventos', '20:32'],
+      ['Diego Alves', 'Recebeu um link de chamado da Segurança', 'GET /chamados/:id', '11:05']
+    ].map((n) => ({ quem: n[0], oque: n[1], via: n[2], hora: n[3] }));
+    return { kpis, sessoes, senhas, negados };
+  }
+}
+</script>
+</body>
+</html>

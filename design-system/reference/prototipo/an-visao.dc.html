@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Análise: visão geral</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="anvisao" perfil="gestor" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Visão geral</h1>
+        <p class="t-corpo-sm suave">29/11 a 05/12 · comparado com a semana anterior · dados de exemplo</p>
+      </div>
+      <div class="acoes">
+        <div style="display: flex; gap: 4px; background: var(--panel-strong); border-radius: 10px; padding: 3px;">
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">Hoje</button>
+          <button class="btn" type="button" style="height: 30px; border-color: transparent; box-shadow: var(--shadow-card);">7 dias</button>
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">30 dias</button>
+          <button class="btn" type="button" style="height: 30px; background: transparent; border-color: transparent; color: var(--ink-muted);">Escolher</button>
+        </div>
+        <button class="btn" type="button">Exportar</button>
+      </div>
+    </div>
+
+    <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;">
+      <sc-for list="{{ achados }}" as="a" hint-placeholder-count="3">
+        <a class="card" href="{{ a.link }}" style="text-decoration: none; gap: 8px;">
+          <div class="topo"><span class="chip {{ a.cls }}">{{ a.tag }}</span><span class="t-legenda">Achado automático</span></div>
+          <p class="t-titulo-sm">{{ a.titulo }}</p>
+          <p class="t-corpo-sm suave">{{ a.texto }}</p>
+        </a>
+      </sc-for>
+    </section>
+
+    <section class="painel">
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px;">
+        <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="6">
+          <div class="card" style="gap: 10px;">
+            <span class="t-corpo-sm suave">{{ k.rotulo }}</span>
+            <div class="caixa" style="display: flex; flex-direction: column; gap: 2px;"><span class="n-lg">{{ k.valor }}</span><span class="t-legenda">{{ k.sub }}</span></div>
+            <span class="t-legenda" style="color: {{ k.corDelta }};">{{ k.delta }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: stretch;">
+      <section class="painel" style="grid-column: span 7;">
+        <div class="topo" style="padding: 2px 6px;">
+          <span class="t-titulo-sm">Chamados por dia</span>
+          <span class="linha t-legenda" style="gap: 12px;">
+            <span class="linha" style="gap: 6px;"><span class="q q-azul"></span>Segurança</span>
+            <span class="linha" style="gap: 6px;"><span class="q q-rosa"></span>Limpeza</span>
+            <span class="linha" style="gap: 6px;"><span class="q q-roxo"></span>Manutenção</span>
+            <span class="linha" style="gap: 6px;"><span class="q q-cinza"></span>TI</span>
+          </span>
+        </div>
+        <div class="card" style="gap: 8px;">
+          <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 18px; height: 220px; align-items: end;">
+            <sc-for list="{{ dias }}" as="d" hint-placeholder-count="7">
+              <div style="display: flex; flex-direction: column-reverse; gap: 2px; height: 100%;" aria-label="{{ d.rotulo }}: {{ d.total }} chamados">
+                <i style="display: block; height: {{ d.h1 }}; background: var(--blue); border-radius: 2px;"></i>
+                <i style="display: block; height: {{ d.h2 }}; background: var(--pink); border-radius: 2px;"></i>
+                <i style="display: block; height: {{ d.h3 }}; background: var(--purple); border-radius: 2px;"></i>
+                <i style="display: block; height: {{ d.h4 }}; background: var(--line-strong); border-radius: 2px;"></i>
+                <span class="t-legenda n" style="text-align: center; color: var(--ink);">{{ d.total }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 18px;">
+            <sc-for list="{{ dias }}" as="d" hint-placeholder-count="7"><span class="t-legenda" style="text-align: center;">{{ d.rotulo }}</span></sc-for>
+          </div>
+        </div>
+      </section>
+
+      <section class="painel" style="grid-column: span 5;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Respondidos dentro da meta</span><span class="t-legenda">Meta por área</span></div>
+        <div class="card" style="gap: 14px;">
+          <sc-for list="{{ metas }}" as="m" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <div class="topo t-corpo-sm"><span>{{ m.area }} <span class="t-legenda">· meta {{ m.meta }}</span></span><span class="n">{{ m.pct }}</span></div>
+              <div class="tracos" style="height: 14px;"><sc-for list="{{ m.ticks }}" as="t" hint-placeholder-count="40"><i class="{{ t }}"></i></sc-for></div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+
+    <section class="painel rolagem">
+      <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Por área</span><span class="t-legenda">Mediana: metade dos chamados até esse tempo · Pior caso: 9 em cada 10</span></div>
+      <div class="tabela" style="min-width: 900px;">
+        <div class="cab" style="display: grid; grid-template-columns: 1.4fr repeat(6, minmax(0, 1fr)); gap: 8px;"><span>Área</span><span>Chamados</span><span>Resposta mediana</span><span>Resposta pior caso</span><span>Atendimento mediano</span><span>Desistência</span><span>Transferidos</span></div>
+        <sc-for list="{{ areas }}" as="a" hint-placeholder-count="4">
+          <div class="pilula" style="display: grid; grid-template-columns: 1.4fr repeat(6, minmax(0, 1fr)); gap: 8px; background: var(--surface); border: 1px solid var(--line);">
+            <span class="t-corpo-sm" style="font-weight: 500;">{{ a.nome }}</span>
+            <span class="t-corpo-sm n">{{ a.n }}</span>
+            <span class="t-corpo-sm n">{{ a.med }}</span>
+            <span class="t-corpo-sm n" style="color: {{ a.corP90 }};">{{ a.p90 }}</span>
+            <span class="t-corpo-sm n">{{ a.atend }}</span>
+            <span class="t-corpo-sm n">{{ a.desist }}</span>
+            <span class="t-corpo-sm n">{{ a.transf }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const achados = [
+      { tag: 'Capacidade', cls: 'chip-laranja', titulo: 'Manutenção, terças das 14h às 16h: espera de 18 min, 3× a meta.', texto: 'Só 1 pessoa em serviço nesse horário, contra 4 chamados por hora.', link: 'an-gargalos.dc.html' },
+      { tag: 'Reincidência', cls: 'chip-azul', titulo: 'Sala 03 pediu limpeza 11 vezes, o dobro da segunda sala.', texto: '8 pedidos entre 20h e 22h, depois das aulas da noite.', link: 'an-onde.dc.html' },
+      { tag: 'Roteamento', cls: 'chip-roxo', titulo: '4 de cada 10 transferências saem da Triagem para a Manutenção.', texto: 'Falta a rota de "manut_porta" e "manut_outro".', link: 'an-onde.dc.html' }
+    ];
+    const kpis = [
+      ['Dentro da meta', '87%', 'das respostas', '+4 pontos vs semana anterior', 'var(--green-ink)'],
+      ['Resposta', '4 min', 'pior caso 13 min', '-1 min vs semana anterior', 'var(--green-ink)'],
+      ['Atendimento', '18 min', 'pior caso 41 min', '+2 min vs semana anterior', 'var(--orange-ink)'],
+      ['Chamados', '142', 'média de 20 por dia', '+12% vs semana anterior', 'var(--ink-muted)'],
+      ['Desistência', '5%', '7 cancelados pela sala', '2 a mais que a semana anterior', 'var(--orange-ink)'],
+      ['Emergências', '3', 'todas respondidas em até 2 min', 'Igual à semana anterior', 'var(--ink-muted)']
+    ].map((k) => ({ rotulo: k[0], valor: k[1], sub: k[2], delta: k[3], corDelta: k[4] }));
+    const max = 30;
+    const h = (n) => Math.round((n / max) * 190) + 'px';
+    const dias = [['Sex 29', 7, 6, 5, 2], ['Sáb 30', 3, 2, 1, 0], ['Dom 01', 1, 1, 0, 0], ['Seg 02', 8, 7, 6, 4], ['Ter 03', 9, 8, 9, 3], ['Qua 04', 8, 9, 6, 4], ['Qui 05', 7, 10, 5, 3]]
+      .map((d) => ({ rotulo: d[0], h1: h(d[1]), h2: h(d[2]), h3: h(d[3]), h4: h(d[4]), total: String(d[1] + d[2] + d[3] + d[4]) }));
+    const tick = (pct, cor) => Array.from({ length: 40 }, (_, i) => (i < Math.round(pct * 40) ? cor : ''));
+    const metas = [['Segurança', '5 min', 0.94], ['Limpeza', '10 min', 0.86], ['Manutenção', '10 min', 0.71], ['TI', '10 min', 0.9]]
+      .map((m) => ({ area: m[0], meta: m[1], pct: Math.round(m[2] * 100) + '%', ticks: tick(m[2], m[2] < 0.8 ? 'laranja' : 'verde') }));
+    const areas = [
+      ['Segurança', '48', '2 min', '6 min', '11 min', '2%', '1'],
+      ['Limpeza', '41', '5 min', '14 min', '19 min', '7%', '0'],
+      ['Manutenção', '33', '7 min', '26 min', '34 min', '9%', '6'],
+      ['TI', '20', '4 min', '11 min', '22 min', '0%', '2']
+    ].map((a) => ({ nome: a[0], n: a[1], med: a[2], p90: a[3], atend: a[4], desist: a[5], transf: a[6], corP90: parseInt(a[3], 10) > 20 ? 'var(--orange-ink)' : 'var(--ink)' }));
+    return { achados, kpis, dias, metas, areas };
+  }
+}
+</script>
+</body>
+</html>

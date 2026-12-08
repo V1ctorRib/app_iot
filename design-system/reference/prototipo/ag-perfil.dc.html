@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Perfil e turno</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz tela">
+  <header style="padding: 20px 16px 8px;">
+    <h1 class="t-pagina">Perfil</h1>
+  </header>
+  <main style="padding: 4px 12px; display: flex; flex-direction: column; gap: 12px;">
+    <div class="card linha" style="flex-direction: row; padding: 14px;">
+      <span class="avatar" style="width: 44px; height: 44px; font-size: 14px;">CM</span>
+      <div style="flex: 1;">
+        <p class="t-titulo-sm">Carla Mendes</p>
+        <p class="t-corpo-sm suave">Agente · Segurança</p>
+      </div>
+    </div>
+
+    <section class="painel" style="padding: 8px;">
+      <div class="card" style="padding: 14px; gap: 10px;">
+        <div class="topo">
+          <div>
+            <p class="t-titulo-sm">Em serviço</p>
+            <p class="t-legenda">Desde 13:00 · você recebe os chamados da Segurança</p>
+          </div>
+          <button type="button" aria-pressed="{{ ligado }}" onClick="{{ alternar }}" aria-label="Em serviço" style="width: 52px; height: 32px; border-radius: 999px; border: 0; padding: 3px; cursor: pointer; display: flex; background: {{ fundo }}; justify-content: {{ lado }};">
+            <span style="width: 26px; height: 26px; border-radius: 999px; background: #ffffff; box-shadow: var(--shadow-card);"></span>
+          </button>
+        </div>
+        <div class="caixa t-corpo-sm suave" style="padding: 10px;">Fora de serviço, só a emergência chega, e só se ninguém da área estiver em serviço.</div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 6px;">
+      <span class="t-legenda" style="padding: 0 4px;">Avisos</span>
+      <div class="card" style="padding: 4px 14px; gap: 0;">
+        <div class="topo" style="min-height: 48px;"><span>Som e vibração</span><span class="chip chip-verde">Ligados</span></div>
+        <div class="divisor"></div>
+        <div class="topo" style="min-height: 48px;"><span>Emergência</span><span class="t-legenda">Sempre toca</span></div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 6px;">
+      <span class="t-legenda" style="padding: 0 4px;">Aparência</span>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--panel-strong); border-radius: 10px; padding: 3px;">
+        <button class="btn" type="button" style="height: 38px; background: transparent; border-color: transparent; color: var(--ink-muted);">Claro</button>
+        <button class="btn" type="button" style="height: 38px; background: transparent; border-color: transparent; color: var(--ink-muted);">Escuro</button>
+        <button class="btn" type="button" style="height: 38px; box-shadow: var(--shadow-card); border-color: transparent;">Do sistema</button>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 6px;">
+      <span class="t-legenda" style="padding: 0 4px;">Onde você está conectada</span>
+      <div class="card" style="padding: 4px 14px; gap: 0;">
+        <div class="topo" style="min-height: 52px;"><div><p class="t-corpo-sm" style="font-weight: 500;">Este celular</p><p class="t-legenda">Android · agora</p></div><span class="chip">Atual</span></div>
+        <div class="divisor"></div>
+        <div class="topo" style="min-height: 52px;"><div><p class="t-corpo-sm" style="font-weight: 500;">Navegador</p><p class="t-legenda">Chrome · ontem, 18:40</p></div><button class="btn" type="button" style="height: 36px;">Encerrar</button></div>
+      </div>
+    </section>
+
+    <a class="btn btn-perigo btn-grande" href="ag-login.dc.html" style="height: 48px;">Sair da conta</a>
+  </main>
+
+  <nav class="abas" aria-label="Navegação do app">
+    <a class="aba" href="ag-fila.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>Fila</a>
+    <a class="aba" href="ag-meus.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Meus</a>
+    <a class="aba" href="ag-detalhe.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Salas</a>
+    <a class="aba ativa" href="ag-perfil.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { ligado: true }; }
+  renderVals() {
+    const ligado = this.state.ligado;
+    return {
+      ligado,
+      fundo: ligado ? 'var(--green)' : 'var(--line-strong)',
+      lado: ligado ? 'flex-end' : 'flex-start',
+      alternar: () => this.setState({ ligado: !ligado })
+    };
+  }
+}
+</script>
+</body>
+</html>

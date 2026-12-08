@@ -1,0 +1,11 @@
+{
+  "extends": "@botoeira/config/tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "verbatimModuleSyntax": true,
+    "lib": ["ES2023", "DOM"],
+    "noEmit": true
+  },
+  "include": ["*.ts", "apoio", "specs"]
+}

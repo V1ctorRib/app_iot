@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pessoas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}.marca{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line-strong);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.marca.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="pessoas" perfil="admin" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div>
+        <h1 class="t-pagina">Pessoas</h1>
+        <p class="t-corpo-sm suave">48 pessoas · 41 ativas · 3 aguardando aprovação</p>
+      </div>
+      <div class="acoes">
+        <button class="btn" type="button">Importar planilha</button>
+        <button class="btn btn-primario" type="button">Convidar pessoa</button>
+      </div>
+    </div>
+
+    <section class="painel">
+      <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm linha" style="gap: 8px;">Aguardando aprovação <span class="contador contador-tinta">3</span></span><span class="t-legenda">Autocadastro com e-mail do domínio @hubgoias.org</span></div>
+      <sc-for list="{{ pendentes }}" as="p" hint-placeholder-count="3">
+        <div class="card" style="flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px; padding: 12px 14px;">
+          <span class="avatar">{{ p.ini }}</span>
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column;">
+            <span class="t-corpo-sm" style="font-weight: 500;">{{ p.nome }}</span>
+            <span class="t-legenda">{{ p.email }}</span>
+          </div>
+          <span class="t-corpo-sm suave">Pediu <span class="chip">{{ p.area }}</span></span>
+          <span class="t-legenda" style="width: 110px;">{{ p.quando }}</span>
+          <div class="acoes">
+            <button class="btn" type="button">Recusar</button>
+            <button class="btn btn-primario" type="button">Aprovar como agente</button>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start;">
+      <div style="grid-column: span 8; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); gap: 10px;">
+          <label class="campo"><span class="t-legenda">Buscar</span><input class="entrada" placeholder="Nome ou e-mail"></label>
+          <label class="campo"><span class="t-legenda">Perfil</span><span class="entrada">Todos</span></label>
+          <label class="campo"><span class="t-legenda">Área</span><span class="entrada">Todas</span></label>
+          <label class="campo"><span class="t-legenda">Situação</span><span class="entrada">Ativas</span></label>
+        </div>
+
+        <div class="pilula" style="background: var(--ink); color: var(--surface); flex-wrap: wrap; gap: 10px;">
+          <span class="t-corpo-sm" style="flex: 1;">2 pessoas selecionadas</span>
+          <button class="btn" type="button" style="height: 28px;">Mudar área</button>
+          <button class="btn" type="button" style="height: 28px;">Encerrar sessões</button>
+          <button class="btn" type="button" style="height: 28px;">Desativar</button>
+        </div>
+
+        <div class="painel rolagem">
+          <div class="tabela" style="min-width: 760px;">
+            <div class="cab" style="display: grid; grid-template-columns: 24px 1.8fr 0.9fr 1.3fr 1fr 0.9fr; gap: 10px;"><span></span><span>Pessoa</span><span>Perfil</span><span>Áreas</span><span>Situação</span><span>Último acesso</span></div>
+            <sc-for list="{{ pessoas }}" as="p" hint-placeholder-count="8">
+              <div class="pilula" style="display: grid; grid-template-columns: 24px 1.8fr 0.9fr 1.3fr 1fr 0.9fr; gap: 10px; background: {{ p.fundo }}; border: 1px solid {{ p.borda }};">
+                <span class="marca {{ p.marca }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+                <span class="linha" style="gap: 10px;"><span class="avatar">{{ p.ini }}</span><span style="display: flex; flex-direction: column;"><span class="t-corpo-sm" style="font-weight: 500;">{{ p.nome }}</span><span class="t-legenda">{{ p.email }}</span></span></span>
+                <span><span class="chip {{ p.perfilCls }}">{{ p.perfil }}</span></span>
+                <span class="t-corpo-sm suave">{{ p.areas }}</span>
+                <span class="t-corpo-sm linha" style="gap: 6px;"><span class="q {{ p.q }}"></span>{{ p.situacao }}</span>
+                <span class="t-corpo-sm suave">{{ p.acesso }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div class="topo t-legenda"><span>Mostrando 8 de 48</span><button class="btn" type="button">Carregar mais</button></div>
+      </div>
+
+      <aside class="painel" style="grid-column: span 4;">
+        <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Ficha</span><button class="btn btn-icone btn-suave" type="button" aria-label="Fechar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <div class="card" style="gap: 14px;">
+          <div class="linha" style="gap: 12px;">
+            <span class="avatar" style="width: 44px; height: 44px; font-size: 14px;">FN</span>
+            <div style="display: flex; flex-direction: column;"><span class="t-titulo-sm">Fábio Nunes</span><span class="t-legenda">fabio.nunes@hubgoias.org</span></div>
+          </div>
+          <div class="card" style="background: var(--red-soft); border-color: transparent; padding: 10px 12px; gap: 6px;">
+            <span class="t-corpo-sm" style="color: var(--red-ink); font-weight: 500;">Bloqueado por senha errada</span>
+            <span class="t-legenda" style="color: var(--red-ink);">5 tentativas às 18:02 · libera sozinho às 18:17</span>
+            <button class="btn" type="button" style="align-self: flex-start; height: 28px;">Desbloquear agora</button>
+          </div>
+          <div class="campo"><span class="t-legenda">Perfil</span><span class="entrada">Agente</span></div>
+          <div class="campo"><span class="t-legenda">Áreas</span><div class="linha" style="gap: 6px; flex-wrap: wrap;"><span class="chip">Limpeza</span><button class="btn btn-suave" type="button" style="height: 26px;">Adicionar área</button></div></div>
+          <div class="divisor"></div>
+          <span class="t-legenda">Aparelhos com aviso no celular</span>
+          <div class="linha t-corpo-sm"><span class="q q-verde"></span><span style="flex: 1;">Android · Moto G54</span><span class="t-legenda">ontem</span></div>
+          <span class="t-legenda">Sessões abertas</span>
+          <div class="linha t-corpo-sm"><span class="q q-cinza"></span><span style="flex: 1;">App Android</span><span class="t-legenda">há 2 dias</span></div>
+          <div class="linha t-corpo-sm"><span class="q q-cinza"></span><span style="flex: 1;">Navegador · Chrome</span><span class="t-legenda">há 6 dias</span></div>
+          <div class="divisor"></div>
+          <div class="topo t-legenda"><span>Chamados atendidos em 30 dias</span><span class="n" style="color: var(--ink);">52</span></div>
+          <div class="acoes" style="flex-wrap: wrap;">
+            <button class="btn" type="button">Redefinir senha</button>
+            <button class="btn" type="button">Encerrar sessões</button>
+            <button class="btn btn-perigo" type="button">Desativar</button>
+          </div>
+          <span class="t-legenda">Desativar não apaga o histórico. Os chamados atendidos continuam com o nome.</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pendentes = [
+      ['JS', 'Juliana Santos', 'juliana.santos@hubgoias.org', 'Limpeza', 'há 20 min'],
+      ['RT', 'Rafael Teixeira', 'rafael.t@hubgoias.org', 'Segurança', 'há 3 h'],
+      ['LC', 'Lucas Costa', 'lucas.costa@hubgoias.org', 'TI', 'ontem']
+    ].map((p) => ({ ini: p[0], nome: p[1], email: p[2], area: p[3], quando: p[4] }));
+    const perfis = { agente: ['Agente', ''], lider: ['Líder', 'chip-azul'], gestor: ['Gestor', 'chip-roxo'], admin: ['Administrador', 'chip-tinta'] };
+    const sit = { a: ['q-verde', 'Ativa'], s: ['q-laranja', 'Em serviço'], b: ['q-vermelho', 'Bloqueada'], d: ['q-cinza', 'Desativada'] };
+    const pessoas = [
+      ['CM', 'Carla Mendes', 'carla.mendes@hubgoias.org', 'agente', 'Segurança', 's', 'agora', false],
+      ['FN', 'Fábio Nunes', 'fabio.nunes@hubgoias.org', 'agente', 'Limpeza', 'b', '18:02', true],
+      ['AS', 'Ana Souza', 'ana.souza@hubgoias.org', 'lider', 'Limpeza', 's', 'agora', false],
+      ['BL', 'Bruno Lima', 'bruno.lima@hubgoias.org', 'agente', 'Manutenção', 'a', 'hoje, 18:40', true],
+      ['ER', 'Elisa Rocha', 'elisa.rocha@hubgoias.org', 'gestor', 'Todas', 'a', 'agora', false],
+      ['MD', 'Marcos Dias', 'marcos.dias@hubgoias.org', 'agente', 'Segurança, Manutenção', 'a', 'hoje, 19:58', false],
+      ['DA', 'Diego Alves', 'diego.alves@hubgoias.org', 'agente', 'TI', 'a', 'hoje, 16:48', false],
+      ['PR', 'Paulo Reis', 'paulo.reis@hubgoias.org', 'agente', 'Limpeza', 'd', '12/10', false]
+    ].map((p) => ({ ini: p[0], nome: p[1], email: p[2], perfil: perfis[p[3]][0], perfilCls: perfis[p[3]][1], areas: p[4], q: sit[p[5]][0], situacao: sit[p[5]][1], acesso: p[6], marca: p[7] ? 'on' : '', fundo: p[1] === 'Fábio Nunes' ? 'var(--panel-strong)' : 'var(--surface)', borda: p[1] === 'Fábio Nunes' ? 'var(--line-strong)' : 'var(--line)' }));
+    return { pendentes, pessoas };
+  }
+}
+</script>
+</body>
+</html>

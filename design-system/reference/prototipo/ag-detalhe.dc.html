@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Detalhe do chamado</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz tela">
+  <header class="topo" style="padding: 16px 12px 8px;">
+    <a class="btn btn-icone" href="ag-fila.dc.html" aria-label="Voltar para a fila" style="height: 44px; width: 44px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a>
+    <span class="chip chip-laranja"><span class="q q-laranja"></span>Você está a caminho · 4 min</span>
+  </header>
+
+  <main style="padding: 4px 16px; display: flex; flex-direction: column; gap: 12px;">
+    <div class="linha" style="align-items: flex-start;">
+      <span class="tile tile-g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6L4 18"/></svg></span>
+      <div>
+        <h1 class="t-pagina">Sala 07 · 1º andar</h1>
+        <p class="suave">Ar-condicionado: mais frio</p>
+      </div>
+    </div>
+
+    <div class="painel" style="padding: 8px; gap: 8px;">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+        <div class="card" style="padding: 10px; gap: 6px;"><span class="t-legenda">Esperou</span><div class="caixa n" style="padding: 8px;">8 min</div></div>
+        <div class="card" style="padding: 10px; gap: 6px;"><span class="t-legenda">Meta</span><div class="caixa n" style="padding: 8px;">10 min</div></div>
+        <div class="card" style="padding: 10px; gap: 6px;"><span class="t-legenda">Botoeira</span><div class="caixa linha" style="padding: 8px; gap: 6px;"><span class="q q-verde"></span>Online</div></div>
+      </div>
+    </div>
+
+    <section class="caixa" style="display: flex; flex-direction: column; gap: 8px;">
+      <span class="t-legenda">Nesta sala, últimos 7 dias</span>
+      <div class="linha t-corpo-sm"><span class="q q-cinza"></span><span style="flex: 1;">Ar-condicionado: mais frio</span><span class="n">3×</span></div>
+      <div class="linha t-corpo-sm"><span class="q q-cinza"></span><span style="flex: 1;">Limpeza da sala</span><span class="n">1×</span></div>
+      <p class="t-corpo-sm" style="color: var(--orange-ink);">Última observação: "Controle sem pilha, trocado."</p>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px;">
+      <span class="t-titulo-sm">Concluir o atendimento</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+        <button class="btn btn-suave" type="button" style="height: 36px;">Resolvido no local</button>
+        <button class="btn" type="button" style="height: 36px;">Precisa de peça</button>
+        <button class="btn" type="button" style="height: 36px;">Sem defeito</button>
+      </div>
+      <label class="campo">
+        <span class="t-legenda">Observação (opcional)</span>
+        <input class="entrada" placeholder="O que você fez?" style="height: 44px;">
+      </label>
+    </section>
+
+    <details class="caixa" style="padding: 10px 12px;">
+      <summary class="t-corpo-sm" style="cursor: pointer; font-weight: 500;">Linha do tempo</summary>
+      <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;" class="t-corpo-sm">
+        <div class="linha"><span class="q q-azul"></span><span style="flex: 1;">Enviado pela sala</span><span class="t-legenda">21:02</span></div>
+        <div class="linha"><span class="q q-azul"></span><span style="flex: 1;">Reenviado pela botoeira (2º envio)</span><span class="t-legenda">21:03</span></div>
+        <div class="linha"><span class="q q-laranja"></span><span style="flex: 1;">Carla Mendes a caminho</span><span class="t-legenda">21:10</span></div>
+      </div>
+    </details>
+  </main>
+
+  <footer style="margin-top: auto; padding: 12px 16px 28px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
+    <a class="btn btn-grande" href="#transferir">Transferir</a>
+    <a class="btn btn-primario btn-grande" href="ag-meus.dc.html">Concluir</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

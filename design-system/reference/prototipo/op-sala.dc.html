@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Detalhe da sala</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}a{color:inherit}</style>
+</helmet>
+<div class="raiz app">
+  <div class="menu"><dc-import name="Sidebar" ativo="salas" perfil="gestor" hint-size="248px,1000px"></dc-import></div>
+  <main class="conteudo">
+    <div class="topo">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <a class="t-corpo-sm suave" href="op-salas.dc.html" style="text-decoration: none;">Salas / 2º andar</a>
+        <h1 class="t-pagina">Sala 03</h1>
+        <div class="linha" style="gap: 6px; flex-wrap: wrap;">
+          <span class="chip">2º andar · bloco A</span>
+          <span class="chip">40 lugares</span>
+          <span class="chip chip-verde"><span class="q q-verde"></span>Botoeira online há 4 dias</span>
+          <span class="chip mono">sala-03</span>
+        </div>
+      </div>
+      <div class="acoes">
+        <button class="btn" type="button">Editar sala</button>
+        <button class="btn" type="button">Exportar histórico</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start;">
+      <div style="grid-column: span 8; display: flex; flex-direction: column; gap: 20px;">
+        <section class="painel">
+          <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Chamado aberto</span><span class="t-legenda">Recebido às 21:00</span></div>
+          <div class="card">
+            <div class="topo">
+              <div class="linha">
+                <span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg></span>
+                <div><p class="t-titulo">Limpeza da sala</p><p class="t-corpo-sm suave">Limpeza · 2 pessoas em serviço · ninguém assumiu</p></div>
+              </div>
+              <span class="chip chip-laranja">12 min · acima da meta</span>
+            </div>
+            <div class="tracos" aria-label="12 minutos de espera, meta de 10">
+              <sc-for list="{{ espera }}" as="t" hint-placeholder-count="30"><i class="{{ t }}"></i></sc-for>
+            </div>
+            <div class="topo t-legenda"><span>0</span><span>Meta 10 min</span><span>15 min</span></div>
+            <div class="acoes">
+              <button class="btn btn-primario" type="button">Pedir a Ana Souza</button>
+              <button class="btn" type="button">Transferir</button>
+              <span class="t-legenda">O líder da Limpeza já foi avisado às 21:10</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="painel">
+          <div class="topo" style="padding: 2px 6px;"><span class="t-titulo-sm">Histórico da sala</span><span class="t-legenda">Últimos 30 dias · 23 chamados</span></div>
+          <div class="rolagem">
+            <div class="tabela">
+              <div class="cab" style="display: grid; grid-template-columns: 110px 1.4fr 1fr 1fr 90px 90px; gap: 8px;"><span>Quando</span><span>Pedido</span><span>Quem atendeu</span><span>Observação</span><span>Espera</span><span>Total</span></div>
+              <sc-for list="{{ historico }}" as="h" hint-placeholder-count="6">
+                <div class="pilula" style="display: grid; grid-template-columns: 110px 1.4fr 1fr 1fr 90px 90px; gap: 8px; background: var(--surface); border: 1px solid var(--line);">
+                  <span class="t-corpo-sm suave">{{ h.quando }}</span>
+                  <span class="t-corpo-sm linha" style="gap: 8px;"><span class="q {{ h.q }}"></span>{{ h.pedido }}</span>
+                  <span class="t-corpo-sm">{{ h.quem }}</span>
+                  <span class="t-corpo-sm suave">{{ h.obs }}</span>
+                  <span class="t-corpo-sm n">{{ h.espera }}</span>
+                  <span class="t-corpo-sm n">{{ h.total }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div style="grid-column: span 4; display: flex; flex-direction: column; gap: 20px;">
+        <section class="card" style="background: var(--orange-soft); border-color: transparent;">
+          <span class="chip" style="background: var(--surface); align-self: flex-start;">Achado</span>
+          <p class="t-titulo-sm">11 pedidos de limpeza em 7 dias, o dobro da segunda sala.</p>
+          <p class="t-corpo-sm" style="color: var(--orange-ink);">8 deles entre 20h e 22h, depois das aulas da noite. Uma limpeza programada às 19h50 evitaria a maioria.</p>
+          <button class="btn" type="button" style="align-self: flex-start;">Ver na análise</button>
+        </section>
+
+        <section class="painel">
+          <span class="t-titulo-sm" style="padding: 2px 6px;">O que a sala mais pede</span>
+          <div class="card" style="gap: 14px;">
+            <sc-for list="{{ pedidos }}" as="p" hint-placeholder-count="4">
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <div class="topo t-corpo-sm"><span>{{ p.nome }}</span><span class="n">{{ p.n }}</span></div>
+                <div class="tracos" style="height: 12px;"><sc-for list="{{ p.ticks }}" as="t" hint-placeholder-count="24"><i class="{{ t }}"></i></sc-for></div>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section class="painel">
+          <span class="t-titulo-sm" style="padding: 2px 6px;">Botoeira</span>
+          <div class="card" style="gap: 10px;">
+            <div class="linha t-corpo-sm"><span class="q q-verde"></span><span style="flex: 1;">Online</span><span class="t-legenda">desde 01/12, 07:02</span></div>
+            <div class="linha t-corpo-sm"><span class="q q-tinta"></span><span style="flex: 1;">Offline por 12 min</span><span class="t-legenda">30/11, 22:40</span></div>
+            <div class="linha t-corpo-sm"><span class="q q-cinza"></span><span style="flex: 1;">Reiniciou</span><span class="t-legenda">30/11, 22:52</span></div>
+            <div class="divisor"></div>
+            <div class="topo t-legenda"><span>Reenvios na semana</span><span class="n" style="color: var(--ink);">3</span></div>
+            <div class="topo t-legenda"><span>Firmware</span><span class="mono" style="color: var(--ink);">1.4.0</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const espera = Array.from({ length: 30 }, (_, i) => (i < 20 ? 'azul' : i < 24 ? 'laranja' : ''));
+    const historico = [
+      ['Hoje, 18:05', 'Limpeza da sala', 'Ana Souza', '"Lixo cheio"', '4 min', '18 min', 'q-verde'],
+      ['Ontem, 21:12', 'Limpeza da sala', 'Fábio Nunes', '—', '15 min', '31 min', 'q-verde'],
+      ['Ontem, 14:30', 'Ar-condicionado: ligar', 'Marcos Dias', '"Controle sem pilha"', '3 min', '9 min', 'q-verde'],
+      ['03/12, 20:47', 'Limpeza da sala', '—', 'Cancelado pela sala', '22 min', '—', 'q-vermelho'],
+      ['03/12, 09:10', 'Manutenção: projetor', 'Bruno Lima', '"Cabo HDMI trocado"', '7 min', '26 min', 'q-verde'],
+      ['02/12, 21:03', 'Limpeza da sala', 'Ana Souza', '—', '9 min', '20 min', 'q-verde']
+    ].map((x) => ({ quando: x[0], pedido: x[1], quem: x[2], obs: x[3], espera: x[4], total: x[5], q: x[6] }));
+    const barra = (n, max) => Array.from({ length: 24 }, (_, i) => (i < Math.round((n / max) * 24) ? 'on' : ''));
+    const pedidos = [['Limpeza da sala', 11], ['Ar-condicionado', 5], ['Manutenção: projetor', 4], ['Internet / TI', 3]]
+      .map((p) => ({ nome: p[0], n: String(p[1]), ticks: barra(p[1], 11) }));
+    return { espera, historico, pedidos };
+  }
+}
+</script>
+</body>
+</html>

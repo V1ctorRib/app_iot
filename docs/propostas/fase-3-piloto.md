@@ -10,7 +10,7 @@ bloqueiam as Fases 0 a 2.
 
 ## 3.1 Tópico de chamados por sala
 
-**Problema:** a especificação promete que *"uma botoeira roubada ou clonada não pode … se passar"*
+**Problema:** a especificação promete que _"uma botoeira roubada ou clonada não pode … se passar"_
 por outras salas (seção 8). Com o contrato atual, essa promessa não se cumpre:
 
 - todas as botoeiras publicam no mesmo tópico `<raiz>/chamados`, e a sala vem **dentro do JSON**;
@@ -41,15 +41,15 @@ publicar um chamado em nome de outra sala é negado pelo broker.
 
 As mudanças da seção 10 da especificação, que dependem do autor:
 
-| Mudança | O que é | Situação na especificação |
-|---|---|---|
-| F1 | Broker privado com TLS (8883), certificado da autoridade e usuário próprio | Obrigatória |
-| F2 | Raiz de tópicos privada | Obrigatória |
-| F3 | Configuração por botoeira (sala, Wi-Fi, credenciais) fora do código e do repositório | Obrigatória |
-| F6 | Tirar o canal 6 fixo do Wi-Fi | Obrigatória |
-| F7 | Conferir a pinagem com a montagem física | Obrigatória |
-| F4 | Resposta em JSON com o id do chamado | Recomendada (decisão D8) |
-| F5 | Texto neutro ("Equipe a caminho!") ou a área que respondeu | Recomendada |
+| Mudança | O que é                                                                              | Situação na especificação |
+| ------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| F1      | Broker privado com TLS (8883), certificado da autoridade e usuário próprio           | Obrigatória               |
+| F2      | Raiz de tópicos privada                                                              | Obrigatória               |
+| F3      | Configuração por botoeira (sala, Wi-Fi, credenciais) fora do código e do repositório | Obrigatória               |
+| F6      | Tirar o canal 6 fixo do Wi-Fi                                                        | Obrigatória               |
+| F7      | Conferir a pinagem com a montagem física                                             | Obrigatória               |
+| F4      | Resposta em JSON com o id do chamado                                                 | Recomendada (decisão D8)  |
+| F5      | Texto neutro ("Equipe a caminho!") ou a área que respondeu                           | Recomendada               |
 
 **Sobre a F4:** com a resposta trazendo o id, a botoeira sabe exatamente qual chamado está sendo
 respondido, e a regra de responder só ao chamado mais recente deixa de ser necessária. Do lado do
@@ -80,7 +80,7 @@ fechado, o som desse canal toca uma vez só, e a tela cheia não é garantida.
 
 **Proposta:**
 
-- **Android:** notificação de tela cheia (*full-screen intent*) com som repetido, que exige um
+- **Android:** notificação de tela cheia (_full-screen intent_) com som repetido, que exige um
   módulo nativo e um build de desenvolvimento do Expo (não funciona no Expo Go).
 - **iOS (desejável):** alertas críticos dependem de uma autorização especial que precisa ser pedida
   à Apple. Sem ela, o iOS ignora o nível crítico.
@@ -117,8 +117,8 @@ ninguém atualiza o app, o erro só aparece com o app rodando.
 ## 3.7 Backup com restauração testada
 
 **Situação:** os scripts [infra/backup.sh](../../infra/backup.sh) e
-[infra/restaurar.sh](../../infra/restaurar.sh) existem. A especificação exige *"backup diário do
-banco e teste de restauração antes do piloto"*.
+[infra/restaurar.sh](../../infra/restaurar.sh) existem. A especificação exige _"backup diário do
+banco e teste de restauração antes do piloto"_.
 
 **Proposta:**
 

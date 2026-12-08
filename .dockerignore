@@ -1,0 +1,19 @@
+# A imagem é montada do zero dentro do Docker: nada de dependências, builds ou segredos da máquina.
+**/node_modules
+**/dist
+**/.turbo
+**/.expo
+**/.env
+**/.env*.local
+**/test-results
+**/playwright-report
+.git
+.github
+.claude
+.devcontainer
+firmware
+infra/backups
+infra/mosquitto/passwd
+infra/mosquitto/certs
+design-system/reference
+docs

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel de parede</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="plataforma.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}.tv{width:1920px;height:1080px;box-sizing:border-box;padding:40px 48px;display:flex;flex-direction:column;gap:28px;overflow:hidden}.tv .grande{font-size:44px;line-height:48px;font-weight:600;letter-spacing:-0.02em}.tv .medio{font-size:24px;line-height:30px}.tv .rot{font-size:18px;line-height:24px;color:var(--ink-muted)}</style>
+</helmet>
+<div class="raiz escuro tv">
+  <div class="topo">
+    <div class="linha" style="gap: 16px;">
+      <span class="tile" style="width: 48px; height: 48px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span>
+      <div style="display: flex; flex-direction: column;"><span class="medio" style="font-weight: 600;">Chamados agora</span><span class="rot">Hub Goiás · todas as áreas</span></div>
+    </div>
+    <div class="linha" style="gap: 32px;">
+      <span class="rot linha" style="gap: 10px;"><span class="q q-laranja"></span>13 de 15 botoeiras online</span>
+      <span class="n-xl mono" style="font-size: 44px; line-height: 48px;">21:14</span>
+    </div>
+  </div>
+
+  <div class="card" style="flex-direction: row; align-items: center; gap: 28px; background: var(--red); border-color: transparent; padding: 24px 28px; color: #fff;">
+    <span class="tile" style="width: 64px; height: 64px; background: rgba(255,255,255,0.16); color: #fff;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 20h20z"/><path d="M12 10v4"/><path d="M12 17.5v.5"/></svg></span>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+      <span class="grande">Emergência na Sala 05</span>
+      <span class="medio" style="opacity: 0.9;">Carla Mendes está a caminho · 2º andar, bloco A</span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: flex-end;"><span class="grande n">3 min</span><span class="medio" style="opacity: 0.9;">desde o pedido</span></div>
+  </div>
+
+  <div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr 0.8fr; gap: 24px;">
+    <section class="painel" style="gap: 14px; overflow: hidden;">
+      <div class="topo" style="padding: 4px 8px;"><span class="medio linha" style="gap: 12px; font-weight: 600;"><span class="q q-azul" style="width: 14px; height: 14px;"></span>Aguardando</span><span class="grande n">3</span></div>
+      <sc-for list="{{ aguardando }}" as="c" hint-placeholder-count="3">
+        <div class="card" style="gap: 14px; padding: 20px 22px; border-color: {{ c.borda }};">
+          <div class="topo"><span class="grande">{{ c.sala }}</span><span class="grande n" style="color: {{ c.cor }};">{{ c.min }}</span></div>
+          <div class="topo"><span class="medio">{{ c.pedido }}</span><span class="rot">{{ c.area }}</span></div>
+          <div class="tracos" style="height: 14px;"><sc-for list="{{ c.ticks }}" as="t" hint-placeholder-count="30"><i class="{{ t }}"></i></sc-for></div>
+        </div>
+      </sc-for>
+    </section>
+
+    <section class="painel" style="gap: 14px; overflow: hidden;">
+      <div class="topo" style="padding: 4px 8px;"><span class="medio linha" style="gap: 12px; font-weight: 600;"><span class="q q-laranja" style="width: 14px; height: 14px;"></span>A caminho</span><span class="grande n">3</span></div>
+      <sc-for list="{{ caminho }}" as="c" hint-placeholder-count="3">
+        <div class="card" style="gap: 10px; padding: 20px 22px;">
+          <div class="topo"><span class="grande">{{ c.sala }}</span><span class="medio n suave">{{ c.min }}</span></div>
+          <span class="medio">{{ c.pedido }}</span>
+          <span class="rot linha" style="gap: 10px;"><span class="avatar" style="width: 28px; height: 28px; font-size: 11px;">{{ c.ini }}</span>{{ c.quem }}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section class="painel" style="gap: 14px;">
+      <div class="topo" style="padding: 4px 8px;"><span class="medio" style="font-weight: 600;">Hoje</span><span class="rot">desde 07:00</span></div>
+      <div class="card" style="gap: 6px; padding: 20px 22px;">
+        <span class="rot">Atendidos</span>
+        <span class="grande n">38</span>
+      </div>
+      <div class="card" style="gap: 6px; padding: 20px 22px;">
+        <span class="rot">Dentro da meta</span>
+        <span class="grande n" style="color: var(--green-ink);">87%</span>
+      </div>
+      <div class="card" style="gap: 14px; padding: 20px 22px;">
+        <span class="rot">Em serviço agora</span>
+        <sc-for list="{{ equipes }}" as="e" hint-placeholder-count="4">
+          <div class="topo medio"><span>{{ e.area }}</span><span class="n" style="color: {{ e.cor }};">{{ e.n }}</span></div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ticks = (min, meta) => Array.from({ length: 30 }, (_, i) => (i < Math.min(30, Math.round((min / 20) * 30)) ? (i < Math.round((meta / 20) * 30) ? 'azul' : 'laranja') : ''));
+    const aguardando = [['Sala 03', 'Limpeza da sala', 'Limpeza', 14, 10], ['Sala 13', 'Manutenção: porta', 'Manutenção', 6, 10], ['Sala 08', 'Ar-condicionado: ligar', 'Segurança', 1, 5]]
+      .map((c) => ({ sala: c[0], pedido: c[1], area: c[2], min: c[3] + ' min', ticks: ticks(c[3], c[4]), cor: c[3] > c[4] ? 'var(--orange-ink)' : 'var(--ink)', borda: c[3] > c[4] ? 'var(--orange)' : 'var(--line)' }));
+    const caminho = [['Sala 05', 'Emergência', 'CM', 'Carla Mendes', '3 min'], ['Sala 01', 'Manutenção: projetor', 'BL', 'Bruno Lima', '12 min'], ['Sala 14', 'Internet / TI', 'DA', 'Diego Alves', '4 min']]
+      .map((c) => ({ sala: c[0], pedido: c[1], ini: c[2], quem: c[3], min: c[4] }));
+    const equipes = [['Segurança', '2'], ['Limpeza', '2'], ['Manutenção', '1'], ['TI', '1']].map((e) => ({ area: e[0], n: e[1], cor: e[1] === '1' ? 'var(--orange-ink)' : 'var(--ink)' }));
+    return { aguardando, caminho, equipes };
+  }
+}
+</script>
+</body>
+</html>

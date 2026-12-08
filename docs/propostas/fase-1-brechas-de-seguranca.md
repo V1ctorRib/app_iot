@@ -23,13 +23,13 @@ sem nenhum aviso.
 para o PoC continuar funcionando como hoje. Fora do `local`, o backend se recusa a subir e lista o
 que está errado se:
 
-| Configuração | Recusada quando |
-|---|---|
-| `JWT_SEGREDO` | igual ao valor do `.env.example` |
-| `ADMIN_SENHA` | igual ao valor do `.env.example` |
-| `CORS_ORIGENS` | `*`, ou alguma origem que não comece com `https://` |
-| `MQTT_URL` | vazia, não começa com `mqtts://` ou aponta para um broker público conhecido (`broker.hivemq.com`, `test.mosquitto.org`, `broker.emqx.io`) |
-| Autocadastro | ligado sem `CADASTRO_DOMINIOS` (veja 1.2) |
+| Configuração   | Recusada quando                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `JWT_SEGREDO`  | igual ao valor do `.env.example`                                                                                                          |
+| `ADMIN_SENHA`  | igual ao valor do `.env.example`                                                                                                          |
+| `CORS_ORIGENS` | `*`, ou alguma origem que não comece com `https://`                                                                                       |
+| `MQTT_URL`     | vazia, não começa com `mqtts://` ou aponta para um broker público conhecido (`broker.hivemq.com`, `test.mosquitto.org`, `broker.emqx.io`) |
+| Autocadastro   | ligado sem `CADASTRO_DOMINIOS` (veja 1.2)                                                                                                 |
 
 **Por quê:** o mesmo padrão funciona no smart-soccer-hub. O valor padrão vale quando ninguém
 configura a variável, então esquecer de configurar nunca libera nada.
@@ -141,12 +141,12 @@ a mesma regra: logs sem segredo e sem dado pessoal.
 
 ## 1.6 Ajustes pequenos
 
-| Problema | Onde | Proposta |
-|---|---|---|
-| Um id que não é UUID nas rotas `PATCH /admin/*/:id` vira erro 500 no Postgres | rotas de usuários, áreas e salas | Validar o id e responder 404 |
-| `/auth/logout` não exige login e apaga qualquer token de push informado | [autenticacao/rotas.ts:57](../../backend/src/modulos/autenticacao/rotas.ts) | Só apagar o token de push do usuário dono da sessão revogada |
-| `/saude` é público e informa quantas conexões estão abertas | [criarApp.ts:128](../../backend/src/app/criarApp.ts) | Deixar só `ok`, `banco` e `mqtt` |
-| Código que nunca executa (`else if (p.vibracao)`) | [useTempoReal.ts:27](../../frontend/src/tempo-real/useTempoReal.ts) | Remover |
+| Problema                                                                      | Onde                                                                        | Proposta                                                     |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Um id que não é UUID nas rotas `PATCH /admin/*/:id` vira erro 500 no Postgres | rotas de usuários, áreas e salas                                            | Validar o id e responder 404                                 |
+| `/auth/logout` não exige login e apaga qualquer token de push informado       | [autenticacao/rotas.ts:57](../../backend/src/modulos/autenticacao/rotas.ts) | Só apagar o token de push do usuário dono da sessão revogada |
+| `/saude` é público e informa quantas conexões estão abertas                   | [criarApp.ts:128](../../backend/src/app/criarApp.ts)                        | Deixar só `ok`, `banco` e `mqtt`                             |
+| Código que nunca executa (`else if (p.vibracao)`)                             | [useTempoReal.ts:27](../../frontend/src/tempo-real/useTempoReal.ts)         | Remover                                                      |
 
 ---
 
