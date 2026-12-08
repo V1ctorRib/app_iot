@@ -16,6 +16,11 @@ export interface OpcoesTempoReal {
 /**
  * Conexão de tempo real que se refaz sozinha, com espera crescente. O servidor só manda eventos
  * das áreas do usuário; quem consome não filtra nada. Devolve a função que encerra.
+ *
+ * "conectado" só é avisado quando chega a mensagem `conectado` do servidor, e não quando o socket
+ * abre: o servidor confere o token antes de inscrever a conexão, e um evento desse meio tempo não
+ * chega. Quem busca tudo de novo ao conectar precisa buscar depois da inscrição, senão perde o que
+ * mudou nesse intervalo.
  */
 export function abrirTempoReal(o: OpcoesTempoReal): () => void {
   const criar = o.criarSocket ?? ((url: string) => new WebSocket(url));
@@ -44,14 +49,17 @@ export function abrirTempoReal(o: OpcoesTempoReal): () => void {
     }
     ws = criar(url);
     ws.onopen = () => {
-      tentativas = 0;
-      o.aoEstado?.("conectado");
       pulso = setInterval(() => ws?.readyState === 1 && ws.send("ping"), 25_000);
     };
     ws.onmessage = (ev) => {
       if (typeof ev.data !== "string" || ev.data === "pong") return;
       try {
-        o.aoEvento(JSON.parse(ev.data) as EventoTempoReal);
+        const e = JSON.parse(ev.data) as EventoTempoReal;
+        if (e.tipo === "conectado") {
+          tentativas = 0;
+          o.aoEstado?.("conectado");
+        }
+        o.aoEvento(e);
       } catch {
         /* mensagem inválida: ignora */
       }
