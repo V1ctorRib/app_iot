@@ -53,8 +53,12 @@ export function tratarEvento(qc: QueryClient, e: EventoTempoReal, aoAviso: (t: s
       return;
     case "chamado.atualizado":
     case "chamado.cancelado":
-    case "chamado.removido":
       atualizarChamados(qc);
+      return;
+    case "chamado.removido":
+      // transferido para outra area: os avisos dele tambem saem
+      atualizarChamados(qc);
+      void qc.invalidateQueries({ queryKey: ["avisos"] });
       return;
     case "aviso.novo":
       void qc.invalidateQueries({ queryKey: ["avisos"] });

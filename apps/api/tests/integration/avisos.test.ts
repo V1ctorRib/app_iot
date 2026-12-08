@@ -156,6 +156,46 @@ describe("T32 avisos", () => {
     expect((await resolver(liderLimpeza, aviso.id)).json().codigo).toBe("ja_resolvido");
   });
 
+  it("o aviso do chamado acompanha a transferencia: a area que saiu deixa de ver", async () => {
+    const { chamadoId } = await a.app.chamados.receberChamado(chamado("limpeza"));
+    const areas = (
+      await a.db.query<{ area_id: string }>(
+        "SELECT area_id FROM chamado_areas WHERE chamado_id = $1",
+        [chamadoId],
+      )
+    ).rows.map((r) => r.area_id);
+    const aviso = (await a.app.avisos.abrir({
+      tipo: "escalonamento",
+      chave: `escalonamento:${chamadoId}:1`,
+      severidade: "atencao",
+      areaIds: areas,
+      chamadoId,
+      titulo: "Sala 03: chamado sem resposta",
+      texto: "espera há 12 min",
+    }))!;
+    expect((await listar(liderLimpeza)).map((x: { id: string }) => x.id)).toEqual([aviso.id]);
+    expect(await listar(liderTi)).toEqual([]);
+
+    const ti = ouvirTempoReal(a, liderTi.id, "lider", [await idArea("ti")]);
+    const limpeza = ouvirTempoReal(a, liderLimpeza.id, "lider", [await idArea("limpeza")]);
+    const r = await a.app.http.inject({
+      method: "POST",
+      url: `/chamados/${chamadoId}/transferir`,
+      headers: auth(agente),
+      payload: { area: "ti", motivo: "É o projetor" },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(await listar(liderLimpeza)).toEqual([]);
+    expect((await listar(liderTi)).map((x: { id: string }) => x.id)).toEqual([aviso.id]);
+    expect(ti.msgs.filter((m) => m.tipo === "aviso.atualizado").map((m) => m.dados.id)).toEqual([
+      aviso.id,
+    ]);
+    // a area que saiu so fica sabendo que o chamado saiu, sem o texto do aviso
+    expect(limpeza.tipos()).toEqual(["chamado.removido"]);
+    ti.sair();
+    limpeza.sair();
+  });
+
   it("depois de resolvido, o mesmo caso abre um aviso novo", async () => {
     const abrir = () =>
       a.app.avisos.abrir({

@@ -707,7 +707,7 @@ export class ServicoChamados {
     areaCodigo: string,
     motivo?: string,
   ): Promise<ChamadoDto> {
-    const { antes, depois, destino } = await emTransacao(this.db, async (c) => {
+    const { antes, depois, destino, avisos } = await emTransacao(this.db, async (c) => {
       await travarSalaDoChamado(c, id);
       const atual = await this.buscarVisivel(c, u, id, "transferir", true);
       if (atual.status !== "aguardando")
@@ -749,15 +749,18 @@ export class ServicoChamados {
         mantidas: atual.areas.filter((a) => ficam.includes(a.id)).map((a) => a.codigo),
         ...(motivo ? { motivo } : {}),
       });
-      return { antes: atual, depois: (await this.buscar(c, id))!, destino };
+      const avisos = await this.avisos.acompanharChamado(c, id);
+      return { antes: atual, depois: (await this.buscar(c, id))!, destino, avisos };
     });
 
     const antesIds = antes.areas.map((a) => a.id);
     const depoisIds = depois.areas.map((a) => a.id);
     const sairam = antesIds.filter((a) => !depoisIds.includes(a));
     const ficaram = depoisIds.filter((a) => antesIds.includes(a));
+    // quem saiu recebe chamado.removido, que tambem faz o console buscar os avisos de novo
     this.hub.enviarParaAreas(sairam, { tipo: "chamado.removido", dados: { id } });
     this.hub.enviarParaAreas(ficaram, { tipo: "chamado.atualizado", dados: depois });
+    await this.avisos.avisarMudancaDeAreas(avisos);
     if (!antesIds.includes(destino)) {
       this.hub.enviarParaAreas([destino], { tipo: "chamado.novo", dados: depois });
       void this.push

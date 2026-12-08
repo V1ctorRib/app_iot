@@ -14,7 +14,8 @@ export const INVALIDA: Record<TipoEvento, string[]> = {
   "chamado.novo": CHAMADOS,
   "chamado.atualizado": CHAMADOS,
   "chamado.cancelado": CHAMADOS,
-  "chamado.removido": CHAMADOS,
+  // o chamado saiu da area (transferido): os avisos dele tambem saem
+  "chamado.removido": [...CHAMADOS, "/avisos"],
   "botoeira.atualizada": ["/operacao", "/botoeiras", "/sistema", "/painel"],
   "aviso.novo": ["/avisos", "/operacao"],
   "aviso.atualizado": ["/avisos"],

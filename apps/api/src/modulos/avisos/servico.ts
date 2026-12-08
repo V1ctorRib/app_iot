@@ -150,6 +150,30 @@ export class ServicoAvisos {
     return this.fechar("chamado_id = $2 AND tipo = ANY($3)", [chamadoId, tipos]);
   }
 
+  /**
+   * O chamado foi transferido: os avisos abertos dele passam para as areas que o chamado tem agora
+   * (regra 1: a area que saiu deixa de ver a descricao, e a que entrou passa a ver). Roda dentro
+   * da transacao da transferencia; avisos sem area (so da gestao) ficam como estao.
+   */
+  async acompanharChamado(c: Executor, chamadoId: string): Promise<string[]> {
+    const { rows } = await c.query<{ id: string }>(
+      `UPDATE avisos SET atualizado_em = $2,
+              area_ids = ARRAY(SELECT area_id FROM chamado_areas WHERE chamado_id = $1 ORDER BY area_id)
+        WHERE chamado_id = $1 AND resolvido_em IS NULL AND cardinality(area_ids) > 0
+        RETURNING id`,
+      [chamadoId, this.relogio.agora()],
+    );
+    return rows.map((r) => r.id);
+  }
+
+  /** Depois da transferencia: as areas de agora recebem o aviso pelo tempo real. Nunca lanca. */
+  async avisarMudancaDeAreas(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      const dto = await this.buscar(this.db, id).catch(() => null);
+      if (dto) this.hub.enviarAviso(dto.areaIds, { tipo: "aviso.atualizado", dados: dto });
+    }
+  }
+
   /** Depois de mudar as rotas: fecha os avisos "sem rota" cujo pedido agora tem area. */
   async reavaliarSemRota(): Promise<number> {
     const { rows } = await this.db.query<{ chave: string; pedido: string; prioridade: string }>(
