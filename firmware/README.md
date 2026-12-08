@@ -1,6 +1,6 @@
 # Botoeira Inteligente - Hub Goiás (Wokwi)
 
-Protótipo de botoeira de acionamento de segurança: **ESP32 + TFT ILI9341 + Wi-Fi + MQTT**, simulado no **Wokwi** dentro do VS Code.
+Protótipo de botoeira de acionamento de segurança: **ESP32 + TFT ILI9341 (LVGL) + Wi-Fi + MQTT**, simulado no **Wokwi** dentro do VS Code.
 
 Arquitetura: **monólito modular** com portas e adaptadores — veja [docs/adr/0001-arquitetura-modular.md](docs/adr/0001-arquitetura-modular.md).
 
@@ -15,13 +15,14 @@ src/
     portas/         interfaces (IMensageria, ITela, IRelogio, ...)
   adaptadores/      hardware e rede (implementam as portas)
     entrada/        Joystick (lê os pinos; a interpretação fica em aplicacao/InterpretadorJoystick)
-    saida/          TelaTft
+    saida/          TelaLvgl (telas no visual do Base Nuvem), PainelIli9341, fontes/
     rede/           Rede (Wi-Fi + MQTT, conexão numa tarefa à parte), RelogioNtp
     armazenamento/  PersistenciaNvs (chamado e contador na flash)
 test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu, test_joystick
   fakes/            portas falsas compartilhadas (mensageria, relogio, flash...)
-tools/              verificar_arquitetura.py
-docs/               adr/ (decisões), legado/ (versão monolítica original e a versão com botões)
+tools/              verificar_arquitetura.py, gerar_fontes.swift, previa_tela/ (telas no PC)
+docs/               adr/ (decisões), plano-tela.md, telas/ (capturas), legado/ (versões antigas)
+include/lv_conf.h   configuração da LVGL
 platformio.ini  diagram.json  wokwi.toml  libraries.txt
 ```
 
@@ -53,7 +54,7 @@ buzzer: o andamento do chamado aparece só na tela.
 4. `F1` → **Wokwi: Start Simulator**. Ao ligar, o Serial mostra `[JOYSTICK] Centro x=... y=...`.
 
 > **Compile de novo sempre que trocar de branch.** A extensão do Wokwi não compila: ela carrega o
-> último `firmware.bin`. Se a tela mostrar o rodapé antigo ("CIMA/BAIXO: navegar"), é um build velho.
+> último `firmware.bin`. Se a tela não tiver acentos nem ícones coloridos, é um build velho.
 
 Há dois builds no `platformio.ini`:
 
@@ -67,6 +68,19 @@ Gravar na placa: `pio run -e esp32 -t upload`.
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.
 
 > **Roteiro de teste completo no simulador:** [docs/roteiro-teste-wokwi.md](docs/roteiro-teste-wokwi.md).
+
+## Tela
+
+A tela usa a LVGL no visual do Base Nuvem ([ADR-0004](docs/adr/0004-tela-lvgl-base-nuvem.md) e
+[plano-tela.md](docs/plano-tela.md)). Para ver as telas sem placa e sem simulador (macOS, depois de
+um `pio run -e wokwi`, que baixa a LVGL):
+
+```
+tools/previa_tela/gerar.sh            # PNGs em .pio/previa/telas
+```
+
+As fontes (Figtree e ícones) ficam versionadas em `src/adaptadores/saida/fontes/`. Para mudar
+tamanhos, pesos, caracteres ou ícones, edite e rode `swift tools/gerar_fontes.swift`.
 
 ## Navegação com o joystick
 
