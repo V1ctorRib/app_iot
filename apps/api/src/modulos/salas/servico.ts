@@ -189,18 +189,22 @@ export class ServicoBotoeiras {
    * que ela acompanhe: o chamado se perdeu no caminho (ex.: backend fora do ar). Avisa a gestao uma
    * vez por episodio, para alguem ir ate a sala.
    */
-  async avisarAguardandoSemChamado(minutos: number, agora = new Date()): Promise<number> {
+  /**
+   * Sem `agora`, compara com o relogio do proprio banco: o estado_desde vem do now() do Postgres
+   * (microssegundos), e um new Date() do Node (milissegundos) pode ficar "antes" dele.
+   */
+  async avisarAguardandoSemChamado(minutos: number, agora?: Date): Promise<number> {
     const { rows } = await this.db.query<{ id: string; codigo: string; nome: string }>(
       `UPDATE botoeiras b SET aguardando_avisado = true
          FROM salas s
         WHERE s.id = b.sala_id AND s.ativa AND b.status <> 'offline' AND b.estado = 'aguardando'
           AND NOT b.aguardando_avisado
-          AND b.estado_desde <= $2::timestamptz - make_interval(mins => $1)
+          AND b.estado_desde <= COALESCE($2::timestamptz, now()) - make_interval(mins => $1)
           AND NOT EXISTS (SELECT 1 FROM chamados c
                            WHERE c.sala_id = b.sala_id AND c.status IN ('aguardando', 'a_caminho')
                              AND c.botoeira_desvinculada_em IS NULL)
        RETURNING s.id, s.codigo, s.nome`,
-      [minutos, agora],
+      [minutos, agora ?? null],
     );
     for (const s of rows)
       await this.avisos.abrir({
