@@ -5,9 +5,14 @@
 //    Analise e os achados mostrarem dados: a Manutencao sobrecarregada as tercas e quintas a tarde,
 //    a Sala 03 pedindo limpeza demais, o pedido "cafe" sem rota e a botoeira da Sala 10 instavel;
 //  - 3 chamados abertos agora, para o Agora e o painel.
+// Com --vitrine (seed:vitrine), para apresentações e capturas de tela: mais pessoas e salas, o
+// dobro e meio de chamados, o dia de hoje movimentado até agora, uma fila cheia, observações ao
+// concluir, cadastros esperando aprovação, sessões por aparelho, tentativas de login, acessos
+// negados, envios de push e ocorrências do sistema. Sem a opção, nada muda (o e2e usa o padrão).
 // E deterministico (mesma semente) e pode rodar de novo: apaga o que ele mesmo criou antes.
 //   pnpm --filter @botoeira/api seed:demo            -> senha padrao Demo@2026
 //   pnpm --filter @botoeira/api seed:demo -- MinhaSenha
+//   pnpm --filter @botoeira/api seed:vitrine
 import { carregarConfig } from "../src/compartilhado/config.js";
 import { criarPool } from "../src/compartilhado/db.js";
 import { migrar } from "../src/compartilhado/migrar.js";
@@ -21,7 +26,8 @@ if (config.APP_ENV !== "local") {
   process.exit(1);
 }
 
-const senha = process.argv[2] ?? "Demo@2026";
+const VITRINE = process.argv.includes("--vitrine");
+const senha = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "Demo@2026";
 const usuarios = [
   {
     nome: "Sérgio Segurança",
@@ -65,13 +71,44 @@ const usuarios = [
   { nome: "Alberto Administrador", email: "admin@demo.local", perfil: "administrador", areas: [] },
   { nome: "Painel da Recepção", email: "painel@demo.local", perfil: "painel", areas: [] },
 ];
+if (VITRINE)
+  usuarios.push(
+    {
+      nome: "Renata Ronda",
+      email: "seguranca2@demo.local",
+      perfil: "agente",
+      areas: ["seguranca"],
+    },
+    { nome: "Bianca Brito", email: "limpeza3@demo.local", perfil: "agente", areas: ["limpeza"] },
+    {
+      nome: "Diego Duarte",
+      email: "manutencao3@demo.local",
+      perfil: "agente",
+      areas: ["manutencao"],
+    },
+    { nome: "Carla Campos", email: "ti2@demo.local", perfil: "agente", areas: ["ti"] },
+    { nome: "Vera Vasconcelos", email: "triagem@demo.local", perfil: "agente", areas: ["triagem"] },
+    {
+      nome: "Sandro Líder Segurança",
+      email: "lider.seguranca@demo.local",
+      perfil: "lider",
+      areas: ["seguranca"],
+    },
+  );
+/** Cadastros feitos pelo app que ainda esperam o líder da área (só na vitrine). */
+const pendentes = VITRINE
+  ? [
+      { nome: "Paulo Prado", email: "paulo.prado@demo.local", area: "limpeza" },
+      { nome: "Júlia Moraes", email: "julia.moraes@demo.local", area: "ti" },
+    ]
+  : [];
 
-const salas = Array.from({ length: 12 }, (_, i) => {
+const salas = Array.from({ length: VITRINE ? 20 : 12 }, (_, i) => {
   const n = String(i + 1).padStart(2, "0");
   return {
     codigo: `sala-${n}`,
     nome: `Sala ${n}`,
-    andar: i < 6 ? "Térreo" : "1º andar",
+    andar: i < 6 ? "Térreo" : i < 12 ? "1º andar" : "2º andar",
     bloco: i % 2 ? "B" : "A",
     capacidade: 20 + (i % 4) * 10,
   };
@@ -120,6 +157,31 @@ const PEDIDOS: Record<string, { pedido: string; descricao: string }[]> = {
     { pedido: "apoio", descricao: "Apoio da segurança" },
   ],
 };
+/** O que o agente escreve ao concluir (só na vitrine), com o atalho que escolheu. */
+const OBSERVACOES: Record<string, [string, string][]> = {
+  limpeza: [
+    ["Lixeiras trocadas e mesa limpa.", "resolvido no local"],
+    ["Café derramado no carpete, limpo.", "resolvido no local"],
+    ["Faltou saco de lixo grande, voltei depois.", "precisa de peça"],
+    ["Sala já estava limpa quando cheguei.", "sem defeito"],
+  ],
+  manutencao: [
+    ["Lâmpada queimada trocada.", "resolvido no local"],
+    ["Cabo HDMI com mau contato, troquei.", "resolvido no local"],
+    ["Projetor precisa de lâmpada nova, pedido aberto.", "precisa de peça"],
+    ["Porta só estava travada, ajustei a mola.", "resolvido no local"],
+  ],
+  ti: [
+    ["Notebook não pegava o Wi-Fi do Hub, reconfigurei.", "resolvido no local"],
+    ["Roteador da sala reiniciado.", "resolvido no local"],
+    ["Internet normal, era a VPN do visitante.", "sem defeito"],
+  ],
+  seguranca: [
+    ["Ar ajustado para 22 °C.", "resolvido no local"],
+    ["Visitante acompanhado até a recepção.", "resolvido no local"],
+    ["Ar já estava no mínimo, avisei a Manutenção.", "precisa de peça"],
+  ],
+};
 /** Chamados por hora util, por area. */
 const RITMO: Record<string, number> = { limpeza: 0.9, manutencao: 0.5, ti: 0.5, seguranca: 0.35 };
 
@@ -148,6 +210,15 @@ for (const u of usuarios) {
 }
 const agentesDa = (area: string) =>
   usuarios.filter((u) => u.perfil === "agente" && u.areas.includes(area)).map((u) => ids[u.email]!);
+for (const p of pendentes)
+  await db.query(
+    `INSERT INTO usuarios (nome, email, senha_hash, perfil, aprovacao, area_solicitada_id, criado_em)
+     VALUES ($1, $2, $3, 'agente', 'pendente', (SELECT id FROM areas WHERE codigo = $4),
+             now() - interval '40 minutes')
+     ON CONFLICT (email) DO UPDATE SET aprovacao = 'pendente', ativo = true,
+            area_solicitada_id = EXCLUDED.area_solicitada_id`,
+    [p.nome, p.email, hash, p.area],
+  );
 
 // ---- Salas e botoeiras ----
 for (const s of salas) {
@@ -180,6 +251,9 @@ const areaId = new Map(
 );
 
 // ---- Limpa o que uma rodada anterior criou ----
+await db.query(
+  "DELETE FROM push_envios WHERE chamado_id IN (SELECT id FROM chamados WHERE origem_id LIKE 'demo-%')",
+);
 await db.query("DELETE FROM chamados WHERE origem_id LIKE 'demo-%'");
 await db.query("DELETE FROM turnos WHERE usuario_id = ANY($1::uuid[])", [Object.values(ids)]);
 await db.query(
@@ -290,6 +364,14 @@ async function chamado(c: {
       "INSERT INTO chamado_eventos (chamado_id, tipo, usuario_id, criado_em) VALUES ($1, 'concluido', $2, $3)",
       [id, quem, concluido],
     );
+  if (concluido && VITRINE && aleatorio() < 0.5) {
+    const [obs, etiqueta] = escolher(OBSERVACOES[c.area] ?? OBSERVACOES.limpeza!);
+    await db.query("UPDATE chamados SET observacao = $2, etiquetas = $3 WHERE id = $1", [
+      id,
+      obs,
+      [etiqueta],
+    ]);
+  }
   if (cancelado)
     await db.query(
       "INSERT INTO chamado_eventos (chamado_id, tipo, criado_em) VALUES ($1, 'cancelado', $2)",
@@ -314,25 +396,38 @@ for (let d = 28; d >= 0; d--) {
   const dia = diaDaSemana(d);
   const util = dia <= 5;
   for (let hora = 7; hora < 22; hora++) {
-    // hoje, só o que já teve tempo de ser concluído
-    if (d === 0 && local(0, hora + 1) > new Date(HOJE.getTime() - 3_600_000)) break;
+    // hoje, só o que já teve tempo de ser concluído (na vitrine, até meia hora atrás)
+    if (d === 0 && VITRINE && local(0, hora) > new Date(HOJE.getTime() - 30 * 60_000)) break;
+    if (d === 0 && !VITRINE && local(0, hora + 1) > new Date(HOJE.getTime() - 3_600_000)) break;
     for (const area of Object.keys(RITMO)) {
-      const ritmo = (util ? RITMO[area]! : RITMO[area]! / 4) * (hora >= 8 && hora < 18 ? 1 : 0.2);
+      const ritmo =
+        (util ? RITMO[area]! : RITMO[area]! / 4) *
+        (hora >= 8 && hora < 18 ? 1 : 0.2) *
+        (VITRINE ? 2.5 : 1);
       // a Manutencao fica sobrecarregada as tercas e quintas a tarde, com uma pessoa so
       const pico = area === "manutencao" && (dia === 2 || dia === 4) && hora >= 14 && hora < 16;
-      const n = pico ? 3 : aleatorio() < ritmo ? 1 : 0;
+      const n = pico
+        ? VITRINE
+          ? 6
+          : 3
+        : Math.floor(ritmo) + (aleatorio() < ritmo - Math.floor(ritmo) ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const p = escolher(PEDIDOS[area]!);
         // a Sala 03 pede limpeza muito mais que as outras
         const sala = area === "limpeza" && aleatorio() < 0.35 ? "sala-03" : escolher(salas).codigo;
         const espera = pico ? entre(14, 26) : aleatorio() < 0.1 ? entre(10, 22) : entre(1, 8);
+        // a mesma ordem de sorteio de antes: o seed padrão continua igual
+        const recebido = local(d, hora, Math.floor(entre(0, 59)));
+        const atendimento = entre(4, 25);
+        // na vitrine, hoje só entra o que já terminou
+        if (recebido.getTime() + (espera + atendimento + 1) * 60_000 > HOJE.getTime()) continue;
         await chamado({
           sala,
           area,
           ...p,
-          recebido: local(d, hora, Math.floor(entre(0, 59))),
+          recebido,
           esperaMin: espera,
-          atendimentoMin: entre(4, 25),
+          atendimentoMin: atendimento,
           cancelar: espera > 12 && aleatorio() < 0.3,
         });
       }
@@ -413,6 +508,118 @@ await chamado({
   recebido: new Date(Date.now() - 9 * 60_000),
   esperaMin: 4,
 });
+
+if (VITRINE) await vitrine();
+
+/** O resto da vitrine: a fila cheia agora e o rastro de uso que as telas de administração mostram. */
+async function vitrine() {
+  const agora = Date.now();
+  const atras = (min: number) => new Date(agora - min * 60_000);
+  // ---- Agora: mais gente esperando (duas acima da meta) e mais equipes a caminho ----
+  const fila: [string, string, string, string, number, number | null][] = [
+    ["sala-15", "limpeza", "limpeza", "Limpeza", 2, null],
+    ["sala-09", "seguranca", "ar_mais_frio", "Ar-cond.: mais frio", 7, null],
+    ["sala-17", "ti", "ti", "Suporte de TI", 4, null],
+    ["sala-02", "manutencao", "manut_projetor", "Manut.: projetor/TV", 15, null],
+    ["sala-12", "limpeza", "limpeza", "Limpeza", 1, null],
+    ["sala-14", "limpeza", "limpeza", "Limpeza", 8, 2],
+    ["sala-18", "ti", "ti", "Suporte de TI", 11, 3],
+    ["sala-06", "seguranca", "apoio", "Apoio da segurança", 4, 1],
+    ["sala-20", "manutencao", "manut_luz", "Manut.: iluminação", 16, 6],
+  ];
+  for (const [sala, area, pedido, descricao, ha, espera] of fila)
+    await chamado({ sala, area, pedido, descricao, recebido: atras(ha), esperaMin: espera });
+
+  // ---- Sessões por aparelho e último acesso ----
+  await db.query("DELETE FROM sessoes WHERE agente_usuario = 'seed-vitrine'");
+  const APARELHOS = ["Moto G54", "Galaxy A15", "Redmi Note 13", "Galaxy A35", "Moto E14"];
+  let ip = 10;
+  for (const u of usuarios.filter((x) => x.perfil !== "painel")) {
+    const noCelular = u.perfil === "agente" || u.perfil === "lider";
+    const sessoes: [string, string][] = [
+      ...(noCelular ? [["android", escolher(APARELHOS)] as [string, string]] : []),
+      ...(u.perfil !== "agente" ? [["web", "Navegador · notebook"] as [string, string]] : []),
+    ];
+    for (const [plataforma, rotulo] of sessoes)
+      await db.query(
+        `INSERT INTO sessoes (usuario_id, token_hash, expira_em, familia_id, iniciada_em, criado_em,
+                              plataforma, rotulo, versao_app, ip, agente_usuario)
+         VALUES ($1, md5(random()::text) || md5(random()::text), now() + interval '20 days',
+                 gen_random_uuid(), $2, $3, $4, $5, '2.0.0', $6, 'seed-vitrine')`,
+        [
+          ids[u.email],
+          atras(entre(60, 60 * 24 * 6)),
+          atras(entre(1, 50)),
+          plataforma,
+          rotulo,
+          `10.20.0.${ip++}`,
+        ],
+      );
+    await db.query("UPDATE usuarios SET ultimo_acesso_em = $2 WHERE id = $1", [
+      ids[u.email],
+      atras(entre(1, noCelular ? 40 : 300)),
+    ]);
+  }
+
+  // ---- Senhas erradas e acessos negados ----
+  await db.query("DELETE FROM tentativas_login WHERE ip << '10.99.0.0/16'::inet");
+  await db.query("DELETE FROM auditoria_acessos WHERE ip << '10.99.0.0/16'::inet");
+  const tentativas: [string, string, number][] = [
+    ["limpeza2@demo.local", "senha_errada", 30],
+    ["limpeza2@demo.local", "senha_errada", 29],
+    ["ti@demo.local", "senha_errada", 60 * 5],
+    ["gestor@demo.local", "senha_errada", 60 * 26],
+    ["joao.silva@hubgoias.com.br", "email_desconhecido", 60 * 3],
+    ["recepcao@hubgoias.com.br", "email_desconhecido", 60 * 50],
+    ["manutencao3@demo.local", "senha_errada", 60 * 72],
+    ["manutencao3@demo.local", "senha_errada", 60 * 72 - 1],
+    ["manutencao3@demo.local", "bloqueado", 60 * 72 - 2],
+  ];
+  for (const [email, resultado, ha] of tentativas)
+    await db.query(
+      `INSERT INTO tentativas_login (criado_em, email, usuario_id, ip, resultado)
+       VALUES ($1, $2, (SELECT id FROM usuarios WHERE email = $2), $3, $4)`,
+      [atras(ha), email, `10.99.1.${Math.floor(entre(2, 250))}`, resultado],
+    );
+  // agentes abrindo um chamado de outra área por um link antigo: o servidor responde 404
+  const negados: [string, string, number][] = [
+    ["limpeza2@demo.local", "ti", 45],
+    ["ti@demo.local", "manutencao", 60 * 7],
+    ["manutencao@demo.local", "seguranca", 60 * 30],
+  ];
+  for (const [email, area, ha] of negados)
+    await db.query(
+      `INSERT INTO auditoria_acessos (usuario_id, acao, recurso, recurso_id, ip, criado_em)
+       SELECT $1, 'ver', 'chamado', c.id::text, $3, $4 FROM chamados c
+        WHERE c.area_principal_id = (SELECT id FROM areas WHERE codigo = $2)
+          AND c.origem_id LIKE 'demo-%' ORDER BY c.recebido_em DESC LIMIT 1`,
+      [ids[email], area, `10.99.2.${Math.floor(entre(2, 250))}`, atras(ha)],
+    );
+
+  // ---- Envios de push da última semana e ocorrências do sistema ----
+  await db.query(
+    `INSERT INTO push_envios (criado_em, motivo, chamado_id, tokens, falhas, invalidos, latencia_ms)
+     SELECT c.recebido_em + interval '1 second',
+            CASE WHEN c.pedido = 'emergencia' THEN 'emergencia' ELSE 'chamado' END, c.id,
+            1 + (abs(hashtext(c.id::text)) % 3),
+            CASE WHEN abs(hashtext(c.id::text)) % 40 = 0 THEN 1 ELSE 0 END,
+            CASE WHEN abs(hashtext(c.id::text)) % 90 = 0 THEN 1 ELSE 0 END,
+            250 + abs(hashtext(c.origem_id)) % 900
+       FROM chamados c
+      WHERE c.origem_id LIKE 'demo-%' AND c.recebido_em > now() - interval '7 days'`,
+  );
+  await db.query("DELETE FROM eventos_sistema WHERE dados->>'seed' = 'vitrine'");
+  for (const [tipo, ha] of [
+    ["backend_iniciado", 60 * 24 * 3],
+    ["broker_desconectado", 60 * 26],
+    ["broker_conectado", 60 * 26 - 2],
+  ] as const)
+    await db.query("INSERT INTO eventos_sistema (tipo, criado_em, dados) VALUES ($1, $2, $3)", [
+      tipo,
+      atras(ha),
+      { seed: "vitrine" },
+    ]);
+}
 
 // ---- Achados sobre o historico novo ----
 const achados = await new ServicoAchados(

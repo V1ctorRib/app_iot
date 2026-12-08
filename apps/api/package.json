@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "seed:demo": "tsx scripts/seed-demo.ts",
-    "simular:chamado": "tsx scripts/simular-chamado.ts"
+    "simular:chamado": "tsx scripts/simular-chamado.ts",
+    "seed:vitrine": "tsx scripts/seed-demo.ts --vitrine"
   },
   "dependencies": {
     "@botoeira/contrato": "workspace:*",

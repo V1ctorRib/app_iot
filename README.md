@@ -39,6 +39,7 @@ pnpm infra:up
 
 # 2. Backend (primeira vez: copiar apps/api/.env.example para apps/api/.env)
 pnpm --filter @botoeira/api seed:demo   # contas de teste @demo.local (agentes, líderes, gestor@, admin@), senha Demo@2026, e 4 semanas de histórico
+# ou seed:vitrine: o mesmo com mais pessoas e salas, o dia de hoje cheio e uso nas telas de administração (para apresentar)
 pnpm --filter @botoeira/api dev         # API em http://localhost:3000
 
 # 3. Console e app web (outro terminal)
