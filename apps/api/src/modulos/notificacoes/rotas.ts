@@ -16,6 +16,8 @@ export function rotasTempoReal(app: FastifyInstance, db: Db, hub: HubTempoReal) 
     socket.on("close", () => remover?.());
     try {
       const u = await usuarioDoToken(app, db, token);
+      // fechou enquanto o token era conferido: o "close" ja passou, nao registra uma conexao morta
+      if (socket.readyState !== socket.OPEN) return;
       remover = hub.registrar(
         { usuarioId: u.id, sessaoId: u.sessaoId, permissoes: u.permissoes, escopo: u.escopo },
         socket,

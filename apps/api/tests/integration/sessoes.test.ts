@@ -66,6 +66,26 @@ const renovar = (tokenRenovacao: string) =>
   a.app.http.inject({ method: "POST", url: "/auth/refresh", payload: { tokenRenovacao } });
 
 describe("T24 sessoes e acessos", () => {
+  it("o WebSocket que fecha enquanto o token e conferido nao fica registrado", async () => {
+    const antes = a.app.hub.estatisticas().conexoes;
+    const query = a.db.query.bind(a.db) as (...args: unknown[]) => unknown;
+    // conferir o token fica lento, para o socket fechar no meio
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (a.db as any).query = async (...args: unknown[]) => {
+      await new Promise((r) => setTimeout(r, 100));
+      return query(...args);
+    };
+    try {
+      const ws = await a.app.http.injectWS(`/ws?token=${agente.token}`);
+      ws.terminate();
+      await new Promise((r) => setTimeout(r, 400));
+    } finally {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (a.db as any).query = query;
+    }
+    expect(a.app.hub.estatisticas().conexoes).toBe(antes);
+  });
+
   it("se o banco falha no meio da renovacao, a sessao antiga continua valendo", async () => {
     const celular = await entrar(agente, "Moto G");
     // o INSERT da sessao nova falha depois que o UPDATE ja revogou a antiga
