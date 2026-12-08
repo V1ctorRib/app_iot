@@ -68,6 +68,9 @@ Há dois builds no `platformio.ini`:
 | `wokwi` | simulador (padrão)   | o do joystick do Wokwi        | ligado                |
 | `esp32` | placa física, piloto | o do KY-023 (confira na placa) | desligado          |
 
+Na placa, a imagem sai **girada 180°**: a caixa impressa em 3D só encaixa a tela de cabeça para
+baixo (`TELA_INVERTIDA` no `Config.h`). No Wokwi a tela fica na posição normal.
+
 Gravar na placa: `pio run -e esp32 -t upload`.
 
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.

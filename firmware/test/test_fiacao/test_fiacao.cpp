@@ -43,11 +43,17 @@ void test_saidas_e_clique_fora_dos_pinos_so_de_entrada() {
   for (uint8_t p : precisamDeSaidaOuPullup) TEST_ASSERT_TRUE(p < 34);
 }
 
+// Na placa (build sem TELA_INVERTIDA=0), a tela gira 180 graus para caber na caixa impressa.
+void test_tela_de_cabeca_para_baixo_na_placa() {
+  TEST_ASSERT_EQUAL_UINT8(2, ROTACAO_TELA);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_fiacao_igual_a_montagem_do_bruno);
   RUN_TEST(test_nenhum_pino_repetido_nem_no_spi);
   RUN_TEST(test_eixos_do_joystick_no_adc1);
   RUN_TEST(test_saidas_e_clique_fora_dos_pinos_so_de_entrada);
+  RUN_TEST(test_tela_de_cabeca_para_baixo_na_placa);
   return UNITY_END();
 }

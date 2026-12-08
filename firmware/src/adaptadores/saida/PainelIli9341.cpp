@@ -7,7 +7,7 @@ void PainelIli9341::iniciar() {
   pinMode(PIN_TOUCH_CS, OUTPUT);          // touch do modulo calado: o SPI fica so para a tela
   digitalWrite(PIN_TOUCH_CS, HIGH);
   tft_.begin(TFT_SPI_HZ);
-  tft_.setRotation(0);                   // retrato (em pe) 240x320
+  tft_.setRotation(ROTACAO_TELA);        // em pe 240x320; na caixa, de cabeca para baixo
   tft_.fillScreen(0x0000);
 }
 

@@ -38,6 +38,13 @@
 #ifndef TFT_SPI_HZ
 #define TFT_SPI_HZ        16000000
 #endif
+// A caixa impressa em 3D so encaixa a tela de cabeca para baixo: na placa, a imagem gira 180 graus
+// (em pe, rotacao 2 do ILI9341) e aparece certa para quem olha. O build do Wokwi (env:wokwi no
+// platformio.ini) desliga, porque no simulador a tela esta na posicao normal. O joystick nao muda.
+#ifndef TELA_INVERTIDA
+#define TELA_INVERTIDA    1
+#endif
+constexpr uint8_t ROTACAO_TELA = TELA_INVERTIDA ? 2 : 0;   // 0 = em pe; 2 = em pe, girada 180 graus
 
 // ======================= TEMPOS ==========================================
 constexpr uint32_t DEBOUNCE_MS         = 40;     // clique do joystick
