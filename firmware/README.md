@@ -66,6 +66,8 @@ Gravar na placa: `pio run -e esp32 -t upload`.
 
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.
 
+> **Roteiro de teste completo no simulador:** [docs/roteiro-teste-wokwi.md](docs/roteiro-teste-wokwi.md).
+
 ## Navegação com o joystick
 
 Veja o [ADR-0002](docs/adr/0002-entrada-por-joystick.md).
