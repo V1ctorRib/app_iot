@@ -80,6 +80,55 @@ describe("T39 agendador", () => {
     expect(await a.app.agendador.venceuDiaria(t, new Date("2026-03-11T06:10:00Z"))).toBe(true);
   });
 
+  it("a tarefa diaria que falhou tenta de novo no mesmo dia, depois de meia hora", async () => {
+    let falhar = true;
+    const t = {
+      nome: "teste.diaria-falha",
+      diariaAs: 3,
+      executar: async () => {
+        if (falhar) throw new Error("banco fora");
+        return null;
+      },
+    };
+    a.app.agendador.registrar(t);
+    const as3 = new Date("2026-03-10T06:10:00Z");
+    expect((await a.app.agendador.executar(t.nome, as3)).ok).toBe(false);
+    // a execucao grava terminada_em com now() do banco; o teste ancora no proprio registro
+    const { rows } = await a.db.query<{ terminada_em: Date }>(
+      "UPDATE agendador_execucoes SET terminada_em = $2 WHERE tarefa = $1 RETURNING terminada_em",
+      [t.nome, as3],
+    );
+    expect(rows).toHaveLength(1);
+    expect(await a.app.agendador.venceuDiaria(t, new Date("2026-03-10T06:20:00Z"))).toBe(false);
+    expect(await a.app.agendador.venceuDiaria(t, new Date("2026-03-10T06:41:00Z"))).toBe(true);
+    falhar = false;
+    const depois = new Date("2026-03-10T06:41:00Z");
+    expect((await a.app.agendador.executar(t.nome, depois)).ok).toBe(true);
+    expect(await a.app.agendador.venceuDiaria(t, new Date("2026-03-10T20:00:00Z"))).toBe(false);
+  });
+
+  it("se o banco falha ao pegar a conexao, a tarefa nao fica presa como rodando", async () => {
+    let execucoes = 0;
+    a.app.agendador.registrar({ nome: "teste.conexao", executar: async () => ++execucoes });
+    // so o connect() sem callback (o do agendador) falha; o pool.query usa o com callback
+    const original = a.db.connect.bind(a.db) as (...args: unknown[]) => unknown;
+    let falhar = true;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (a.db as any).connect = (...args: unknown[]) =>
+      falhar && args.length === 0
+        ? Promise.reject(new Error("conexao recusada"))
+        : original(...args);
+    try {
+      await expect(a.app.agendador.executar("teste.conexao")).rejects.toThrow("conexao recusada");
+      falhar = false;
+      expect((await a.app.agendador.executar("teste.conexao")).executou).toBe(true);
+    } finally {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (a.db as any).connect = original;
+    }
+    expect(execucoes).toBe(1);
+  });
+
   it("o monitor das botoeiras usa os minutos das Configuracoes e o relogio", async () => {
     await a.app.botoeiras.atualizarStatus("sala-03", "offline");
     await a.db.query("UPDATE botoeiras SET ultimo_sinal_em = $1", [a.relogio.agora()]);

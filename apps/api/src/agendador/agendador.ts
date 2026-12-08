@@ -16,6 +16,9 @@ export interface Tarefa {
   executar(agora: Date): Promise<unknown>;
 }
 
+/** Quanto esperar para tentar de novo, no mesmo dia, uma tarefa diaria que falhou. */
+export const REPETIR_DIARIA_MS = 30 * 60_000;
+
 export interface ResultadoExecucao {
   executou: boolean;
   ok?: boolean;
@@ -48,6 +51,16 @@ export class Agendador {
     if (!t) throw new Error(`tarefa desconhecida: ${nome}`);
     if (this.rodando.has(nome)) return { executou: false };
     this.rodando.add(nome);
+    try {
+      return await this.comTrava(t, agora);
+    } finally {
+      this.rodando.delete(nome);
+    }
+  }
+
+  /** Pega a conexao e a trava. Se o banco cair aqui, o finally de executar libera a tarefa. */
+  private async comTrava(t: Tarefa, agora: Date): Promise<ResultadoExecucao> {
+    const nome = t.nome;
     const c = await this.db.connect();
     try {
       const trava = await c.query<{ ok: boolean }>(
@@ -62,7 +75,6 @@ export class Agendador {
       }
     } finally {
       c.release();
-      this.rodando.delete(nome);
     }
   }
 
@@ -103,16 +115,24 @@ export class Agendador {
     ]);
   }
 
-  /** A tarefa diaria ainda nao rodou hoje (no fuso) e ja passou da hora? */
+  /**
+   * A tarefa diaria ainda nao rodou bem hoje (no fuso) e ja passou da hora? Se a de hoje falhou
+   * (ou o processo caiu no meio), tenta de novo depois de REPETIR_DIARIA_MS, sem esperar amanha.
+   */
   async venceuDiaria(t: Tarefa, agora: Date): Promise<boolean> {
     if (t.diariaAs === undefined) return false;
     const local = noFuso(agora, this.fuso);
     if (local.hora < t.diariaAs) return false;
-    const { rows } = await this.db.query<{ iniciada_em: Date }>(
-      "SELECT iniciada_em FROM agendador_execucoes WHERE tarefa = $1",
-      [t.nome],
-    );
-    return !rows[0] || noFuso(rows[0].iniciada_em, this.fuso).data !== local.data;
+    const { rows } = await this.db.query<{
+      iniciada_em: Date;
+      terminada_em: Date | null;
+      ok: boolean | null;
+    }>("SELECT iniciada_em, terminada_em, ok FROM agendador_execucoes WHERE tarefa = $1", [t.nome]);
+    const ultima = rows[0];
+    if (!ultima || noFuso(ultima.iniciada_em, this.fuso).data !== local.data) return true;
+    if (ultima.ok === true) return false;
+    const desde = (ultima.terminada_em ?? ultima.iniciada_em).getTime();
+    return agora.getTime() - desde >= REPETIR_DIARIA_MS;
   }
 
   iniciar(): void {
