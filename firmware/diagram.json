@@ -6,9 +6,7 @@
     { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
     { "type": "wokwi-ili9341", "id": "tft", "top": -190, "left": 190, "attrs": {} },
 
-    { "type": "wokwi-pushbutton", "id": "btnCima",  "top": 250, "left": -140, "attrs": { "color": "blue",  "label": "CIMA" } },
-    { "type": "wokwi-pushbutton", "id": "btnBaixo", "top": 250, "left": -60,  "attrs": { "color": "blue",  "label": "BAIXO" } },
-    { "type": "wokwi-pushbutton", "id": "btnOk",    "top": 250, "left": 20,   "attrs": { "color": "green", "label": "OK" } },
+    { "type": "wokwi-analog-joystick", "id": "joy", "top": 230, "left": -120, "attrs": {} },
 
     { "type": "wokwi-led", "id": "ledRede",     "top": 270, "left": 140, "attrs": { "color": "blue" } },
     { "type": "wokwi-led", "id": "ledAguardo",  "top": 270, "left": 190, "attrs": { "color": "red" } },
@@ -34,12 +32,11 @@
     [ "tft:LED",  "esp:3V3", "red",    [] ],
     [ "tft:MISO", "esp:19",  "gray",   [] ],
 
-    [ "btnCima:1.l",  "esp:13",   "blue",  [] ],
-    [ "btnCima:2.l",  "esp:GND.1", "black", [] ],
-    [ "btnBaixo:1.l", "esp:12",   "blue",  [] ],
-    [ "btnBaixo:2.l", "esp:GND.1", "black", [] ],
-    [ "btnOk:1.l",    "esp:14",   "green", [] ],
-    [ "btnOk:2.l",    "esp:GND.1", "black", [] ],
+    [ "joy:VCC",  "esp:3V3",   "red",    [] ],
+    [ "joy:GND",  "esp:GND.1", "black",  [] ],
+    [ "joy:VERT", "esp:34",    "blue",   [] ],
+    [ "joy:HORZ", "esp:35",    "cyan",   [] ],
+    [ "joy:SEL",  "esp:27",    "green",  [] ],
 
     [ "esp:33", "r1:1", "blue",  [] ],
     [ "r1:2", "ledRede:A", "blue", [] ],

@@ -10,7 +10,8 @@
      adaptadores  ->  aplicacao  ->  dominio        (config/ e transversal)
 
    Como usar (resumo):
-     [CIMA]/[BAIXO] movem a selecao (segure para rolar) | [OK] seleciona.
+     Joystick: cima/baixo movem a selecao (segure para rolar), os lados escolhem entre dois
+     botoes ou entram/saem de um submenu, e o clique seleciona.
      Depois de enviado, a tela mostra o andamento e permite Cancelar/Menu.
      LEDs: azul = rede | vermelho = aguardando seguranca | verde = a caminho/atendido.
   ==========================================================================
@@ -23,7 +24,7 @@
 #include "aplicacao/MenuController.h"
 
 #include "adaptadores/armazenamento/PersistenciaNvs.h"
-#include "adaptadores/entrada/Botao.h"
+#include "adaptadores/entrada/Joystick.h"
 #include "adaptadores/rede/Rede.h"
 #include "adaptadores/rede/RelogioNtp.h"
 #include "adaptadores/saida/Buzzer.h"
@@ -36,9 +37,7 @@ RelogioNtp relogio;
 Buzzer     buzzer;
 Leds       leds;
 TelaTft    tela(rede);
-Botao      botaoCima(PIN_BTN_CIMA, true);
-Botao      botaoBaixo(PIN_BTN_BAIXO, true);
-Botao      botaoOk(PIN_BTN_OK, false);
+Joystick   joystick;
 PersistenciaNvs memoria;
 
 // ---- aplicacao ----
@@ -53,9 +52,7 @@ void setup() {
 
   leds.iniciar();
   buzzer.iniciar();
-  botaoCima.iniciar();
-  botaoBaixo.iniciar();
-  botaoOk.iniciar();
+  joystick.iniciar();
   tela.iniciar();
 
   // liga os modulos (quem avisa quem)
@@ -71,38 +68,28 @@ void setup() {
   menu.iniciar();
 }
 
-#if REINICIO_DEPURACAO
-// Depuracao: CIMA + BAIXO seguros juntos por TEMPO_REINICIO_MS reiniciam a placa, para conferir que
-// o chamado volta da flash (no Wokwi nao ha botao de reset). Le os pinos direto (INPUT_PULLUP).
-// Devolve true enquanto os dois estao apertados: nesse tempo o menu nao navega (o gesto nao pode
-// deixar o cursor em "Cancelar" ou "Sim" se a pessoa soltar antes dos 5 s).
-static bool verificarReinicioDepuracao() {
-  static uint32_t desde = 0;
-  bool juntos = digitalRead(PIN_BTN_CIMA) == LOW && digitalRead(PIN_BTN_BAIXO) == LOW;
-  if (!juntos) { desde = 0; return false; }
-  if (!desde) desde = millis();
-  if (millis() - desde > TEMPO_REINICIO_MS) {
-    LOG("[DEPURACAO] Reiniciando a placa (CIMA + BAIXO)...");
-    Serial.flush();
-    ESP.restart();
-  }
-  return true;
-}
-#endif
-
 void loop() {
-  bool gestoReinicio = false;
-#if REINICIO_DEPURACAO
-  gestoReinicio = verificarReinicioDepuracao();
-#endif
   rede.atualizar();
   relogio.atualizar();
 
-  // Le os botoes sempre (o debounce e a repeticao dependem disso), mas ignora durante o gesto
-  bool cima = botaoCima.foiPressionado(), baixo = botaoBaixo.foiPressionado();
-  if (cima && !gestoReinicio)  menu.aoMover(-1);
-  if (baixo && !gestoReinicio) menu.aoMover(+1);
-  if (botaoOk.foiPressionado())    menu.aoSelecionar();
+  ComandoJoystick cmd = joystick.ler();
+  switch (cmd.direcao) {
+    case Direcao::CIMA:     menu.aoMover(-1); break;
+    case Direcao::BAIXO:    menu.aoMover(+1); break;
+    case Direcao::ESQUERDA: menu.aoLado(-1);  break;
+    case Direcao::DIREITA:  menu.aoLado(+1);  break;
+    case Direcao::NENHUMA:  break;
+  }
+  if (cmd.clique) menu.aoSelecionar();
+#if REINICIO_DEPURACAO
+  // Depuracao: segurar o clique por TEMPO_REINICIO_MS reinicia a placa, para conferir que o chamado
+  // volta da flash (no Wokwi nao ha botao de reset). O clique longo nao seleciona nada.
+  if (cmd.cliqueLongo) {
+    LOG("[DEPURACAO] Reiniciando a placa (clique do joystick seguro)...");
+    Serial.flush();
+    ESP.restart();
+  }
+#endif
 
   chamados.atualizar();
   menu.atualizar();
