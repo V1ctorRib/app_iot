@@ -25,11 +25,11 @@ src/
   config/                  Config.h (sala, rede, pinos, tempos), Log.h   -> transversal
   dominio/                 regras puras, sem Arduino: Estado, Menu/Catalogo, Navegacao
   aplicacao/               casos de uso: ChamadoService, MenuController
-    portas/                interfaces: IMensageria, IRelogio, ISom, IConectividade,
+    portas/                interfaces: IMensageria, IRelogio, IConectividade,
                            ITela, IChamadoEventos, IEventosRede
   adaptadores/             tudo que toca hardware/rede (implementa as portas)
-    entrada/               Botao (interrupção + debounce)
-    saida/                 TelaTft, Leds, Buzzer
+    entrada/               Joystick (ver ADR-0002; antes, Botao com interrupção + debounce)
+    saida/                 TelaTft (os LEDs e o buzzer saíram, ver ADR-0002)
     rede/                  Rede (Wi-Fi + MQTT), RelogioNtp
 test/                      testes no PC (env:native): test_navegacao, test_chamado, stubs/
 tools/                     verificar_arquitetura.py (fitness function)

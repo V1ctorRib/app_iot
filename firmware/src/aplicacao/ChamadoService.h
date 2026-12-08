@@ -9,11 +9,10 @@
 #include "aplicacao/portas/IMensageria.h"
 #include "aplicacao/portas/IPersistencia.h"
 #include "aplicacao/portas/IRelogio.h"
-#include "aplicacao/portas/ISom.h"
 
 class ChamadoService : public IEventosRede {
  public:
-  ChamadoService(IMensageria& mensageria, IRelogio& relogio, ISom& som, IPersistencia& memoria);
+  ChamadoService(IMensageria& mensageria, IRelogio& relogio, IPersistencia& memoria);
 
   // Obrigatorio antes de usar (quebra a dependencia circular com a interface).
   void definirEventos(IChamadoEventos* eventos) { eventos_ = eventos; }
@@ -52,7 +51,6 @@ class ChamadoService : public IEventosRede {
 
   IMensageria&     mensageria_;
   IRelogio&        relogio_;
-  ISom&            som_;
   IPersistencia&   memoria_;
   IChamadoEventos* eventos_ = nullptr;
 

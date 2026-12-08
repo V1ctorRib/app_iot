@@ -165,12 +165,12 @@ void TelaTft::desenharMenu(const ContextoTela& c) {
   cabecalho(MENUS[c.nav.menuAtual].titulo, c.nav.menuAtual == MENU_EMERG ? C_VERMELHO : C_TOPO);
   desenharListaMenu(c);
 
-  // rodape com a ajuda dos botoes
+  // rodape com a ajuda do joystick
   int16_t yRod = Y_MENU + LINHAS_MENU * ALT_LINHA;
   tft_.fillRect(0, yRod, LARG_TELA, ALT_TELA - yRod, C_FUNDO);
   tft_.drawFastHLine(0, yRod, LARG_TELA, C_CARTAO);
-  textoPequeno(10, yRod + 12, "CIMA/BAIXO: navegar", C_SUAVE);
-  textoPequeno(10, yRod + 28, "OK: selecionar", C_SUAVE);
+  textoPequeno(10, yRod + 12, "Joystick: navegar", C_SUAVE);
+  textoPequeno(10, yRod + 28, "Aperte o joystick: selecionar", C_SUAVE);
 }
 
 void TelaTft::desenharBotoesStatus(const ContextoTela& c) {

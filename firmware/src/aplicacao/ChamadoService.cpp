@@ -8,8 +8,8 @@
 // no id_ e na flash. Um SALA_ID longo demais cortaria o id em silencio.
 static_assert(sizeof(SALA_ID) - 1 + 1 + 10 + 1 + 10 < 40, "SALA_ID longo demais (maximo 17 caracteres)");
 
-ChamadoService::ChamadoService(IMensageria& mensageria, IRelogio& relogio, ISom& som, IPersistencia& memoria)
-    : mensageria_(mensageria), relogio_(relogio), som_(som), memoria_(memoria) {}
+ChamadoService::ChamadoService(IMensageria& mensageria, IRelogio& relogio, IPersistencia& memoria)
+    : mensageria_(mensageria), relogio_(relogio), memoria_(memoria) {}
 
 // Grava o chamado ativo na flash; sem chamado ativo, apaga o que estiver gravado.
 void ChamadoService::salvar() {
@@ -48,15 +48,12 @@ void ChamadoService::enviar() {
   if (tentativas_ < TENTATIVAS_TETO) tentativas_++;
   char hora[12];
   relogio_.hora(hora, sizeof(hora));
-  bool urgente = ehPrioridadeAlta(p);
 
   DadosChamado d = {id_, p.codigo, p.descricao, p.prioridade, hora, tentativas_};
   bool ok = mensageria_.publicarChamado(d);
   envioPendente_ = !ok;
   ultimoEnvio_ = relogio_.agoraMs();
   salvar();
-
-  if (ok) som_.bipe(urgente ? 2000 : 1500, urgente ? 400 : 120);
   eventos_->aoRedesenhar();
 }
 
@@ -111,7 +108,6 @@ void ChamadoService::iniciar(const Item& pedido) {
   // O mesmo pedido ja em andamento nao vira outro chamado: a botoeira continua reenviando sozinha.
   if (pedido_ == &pedido && ativo() && !urgente) {
     eventos_->aoMensagem("  Pedido ja enviado", "  Aguarde a equipe");
-    som_.bipe(800, 80);
     eventos_->aoMostrarStatus(true);
     return;
   }
@@ -172,7 +168,11 @@ void ChamadoService::publicarCancelamentoPendente() {
   char hora[12];
   relogio_.hora(hora, sizeof(hora));
   DadosCancelamento d = {cancelId_, cancelPedido_->descricao, hora};
-  mensageria_.publicarCancelamento(d);
+  if (!mensageria_.publicarCancelamento(d)) {
+    // Nao saiu (a conexao caiu no meio): continua na flash e sai primeiro quando o broker voltar
+    LOG("[CHAMADO] Cancelamento nao saiu - fica na fila: %s", cancelId_);
+    return;
+  }
   cancelPendente_ = false;
   cancelPedido_ = nullptr;
   memoria_.apagarCancelamento();
@@ -183,7 +183,6 @@ void ChamadoService::cancelar() {
   cancelarNoServidor();
   envioPendente_ = false;
   pedido_ = nullptr;
-  som_.bipe(600, 150);
   eventos_->aoVoltarMenuInicial();
   mudarEstado(OCIOSO);
   eventos_->aoMensagem("  Chamado cancelado", "");
@@ -219,7 +218,6 @@ void ChamadoService::aoBrokerConectado() {
     publicarCancelamentoPendente();
   }
   mensageria_.publicarEstado(nomeEstado(estado_));
-  som_.bipe(2500, 60);
   if (envioPendente_) {
     LOG("[CHAMADO] Rede voltou - enviando chamado da fila.");
     envioPendente_ = false;
@@ -235,14 +233,12 @@ void ChamadoService::aoRespostaSeguranca(const char* msg) {
   if (!strcmp(msg, "a_caminho") || !strcmp(msg, "a caminho") ||
       !strcmp(msg, "recebido") || !strcmp(msg, "ok")) {
     if (estado_ == AGUARDANDO) {
-      som_.bipe(1200, 100);
       eventos_->aoMostrarStatus(true);
       eventos_->aoLiberarMensagem();
       mudarEstado(A_CAMINHO);
     }
   } else if (!strcmp(msg, "concluido") || !strcmp(msg, "atendido") || !strcmp(msg, "finalizado")) {
     momentoAtendido_ = relogio_.agoraMs();
-    som_.bipe(1800, 250);
     eventos_->aoMostrarStatus(false);
     eventos_->aoLiberarMensagem();
     mudarEstado(ATENDIDO);

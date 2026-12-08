@@ -5,11 +5,11 @@
 #include "aplicacao/portas/IMensageria.h"
 #include "aplicacao/portas/IPersistencia.h"
 #include "aplicacao/portas/IRelogio.h"
-#include "aplicacao/portas/ISom.h"
 
 struct FakeMensageria : IMensageria {
   bool online = true;
-  bool aceita = true;
+  bool aceita = true;              // publicarChamado entrega
+  bool aceitaCancelamento = true;  // publicarCancelamento entrega
   int chamados = 0, cancelamentos = 0;
   uint8_t ultimaTentativa = 0;
   char ultimoCodigo[32] = "";
@@ -33,10 +33,12 @@ struct FakeMensageria : IMensageria {
     anotar('C');
     return true;
   }
-  void publicarCancelamento(const DadosCancelamento& d) override {
+  bool publicarCancelamento(const DadosCancelamento& d) override {
+    if (!aceitaCancelamento) return false;
     cancelamentos++;
     strncpy(ultimoCancelado, d.id, sizeof(ultimoCancelado) - 1);
     anotar('X');
+    return true;
   }
   void publicarEstado(const char* e) override {
     strncpy(ultimoEstado, e, sizeof(ultimoEstado) - 1);
@@ -48,11 +50,6 @@ struct FakeRelogio : IRelogio {
   uint32_t t = 100000;      // longe do anti-spam inicial
   uint32_t agoraMs() override { return t; }
   void hora(char* b, size_t n) override { strncpy(b, "12:00:00", n); }
-};
-
-struct FakeSom : ISom {
-  int bipes = 0;
-  void bipe(int, int) override { bipes++; }
 };
 
 // A "flash": sobrevive quando o teste cria outro ChamadoService (simula o reinicio da placa).
