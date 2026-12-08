@@ -34,6 +34,12 @@ void Rede::iniciar() {
       },
       ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.mode(WIFI_STA);
+  Serial.printf("[WIFI] Conectando a \"%s\"...\n", WIFI_SSID);
+#if WIFI_DO_SIMULADOR && !defined(REDE_WOKWI)
+  // Build da placa sem o Segredos.h: compila, mas so acha a rede do simulador. Avisa no Serial.
+  Serial.println("[WIFI] Sem config/Segredos.h: usando a rede do simulador (Wokwi-GUEST), que nao"
+                 " existe fora do Wokwi. Copie Segredos.exemplo.h para Segredos.h e grave de novo.");
+#endif
   WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CANAL);
 
   mqtt_.setServer(MQTT_BROKER, MQTT_PORT);

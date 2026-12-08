@@ -17,10 +17,13 @@
 #define WIFI_PASS    ""
 #define WIFI_CANAL   6                  // a Wokwi-GUEST fica no canal 6: conecta mais rapido
 #define MQTT_BROKER  "broker.hivemq.com"
+#define WIFI_DO_SIMULADOR 1
 #else
 #include "config/Segredos.h"
+#define WIFI_DO_SIMULADOR 0
 #ifndef WIFI_CANAL
 #define WIFI_CANAL   0                  // 0 = procura a rede em todos os canais
+#define WIFI_CANAL_PADRAO 1             // o Segredos.h nao escolheu canal
 #endif
 #ifndef MQTT_BROKER
 #define MQTT_BROKER  "broker.hivemq.com"
