@@ -71,7 +71,10 @@ Há dois builds no `platformio.ini`:
 Na placa, a imagem sai **girada 180°**: a caixa impressa em 3D só encaixa a tela de cabeça para
 baixo (`TELA_INVERTIDA` no `Config.h`). No Wokwi a tela fica na posição normal.
 
-Gravar na placa: `pio run -e esp32 -t upload`.
+Gravar na placa: `pio run -e esp32 -t upload`. Antes, copie `src/config/Segredos.exemplo.h` para
+`src/config/Segredos.h` e coloque a rede (2,4 GHz) e, se quiser, outro broker. O `Segredos.h` fica
+fora do git e só vale para o build `esp32`: o `wokwi` usa sempre a `Wokwi-GUEST`. Sem ele, a placa
+compila com a rede do simulador e não conecta.
 
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.
 

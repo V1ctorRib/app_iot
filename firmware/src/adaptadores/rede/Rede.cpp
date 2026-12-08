@@ -14,7 +14,7 @@ Rede::Rede()
 void Rede::iniciar() {
   randomSeed(esp_random());
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+  WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CANAL);
 
   mqtt_.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt_.setCallback([this](char* topico, byte* payload, unsigned int len) {
@@ -74,7 +74,7 @@ void Rede::gerenciarWifi() {
       ultimaTentativaWifi_ = millis();
       Serial.println("[WIFI] Tentando reconectar...");
       WiFi.disconnect();
-      WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+      WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CANAL);
     }
     return;
   }
