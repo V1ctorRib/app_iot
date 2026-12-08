@@ -11,17 +11,17 @@ src/
   main.cpp          raiz de composição (liga os módulos)
   config/           Config.h (sala, rede, pinos, tempos), Log.h
   dominio/          regras puras: Estado, Menu/Catalogo, Navegacao
-  aplicacao/        casos de uso: ChamadoService, MenuController
+  aplicacao/        casos de uso: ChamadoService, MenuController, InterpretadorJoystick
     portas/         interfaces (IMensageria, ITela, ISom, IRelogio, ...)
   adaptadores/      hardware e rede (implementam as portas)
-    entrada/        Botao
+    entrada/        Joystick (lê os pinos; a interpretação fica em aplicacao/InterpretadorJoystick)
     saida/          TelaTft, Leds, Buzzer
     rede/           Rede (Wi-Fi + MQTT), RelogioNtp
     armazenamento/  PersistenciaNvs (chamado e contador na flash)
-test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu
+test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu, test_joystick
   fakes/            portas falsas compartilhadas (mensageria, relogio, flash...)
 tools/              verificar_arquitetura.py
-docs/               adr/ (decisões), legado/ (versão monolítica original)
+docs/               adr/ (decisões), legado/ (versão monolítica original e a versão com botões)
 platformio.ini  diagram.json  wokwi.toml  libraries.txt
 ```
 
@@ -35,7 +35,9 @@ python tools/verificar_arquitetura.py
 
 | Peça | GPIO |
 |---|---|
-| Botão CIMA / BAIXO / OK (`INPUT_PULLUP`, outro lado no GND) | 13 / 12 / 14 |
+| Joystick VRy (VERT) / VRx (HORZ), no ADC1 | 34 / 35 |
+| Joystick SW (SEL), `INPUT_PULLUP`, fecha no GND | 27 |
+| Joystick VCC / GND | 3V3 / GND |
 | LED azul (rede) / vermelho (aguardando) / verde (atendido) | 33 / 25 / 32 |
 | Buzzer | 26 |
 | TFT: CS / DC / RST | 15 / 2 / 4 |
@@ -51,6 +53,20 @@ Se mudar um pino em `Config.h`, atualize também o `diagram.json`.
 4. `F1` → **Wokwi: Start Simulator**.
 
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.
+
+## Navegação com o joystick
+
+Veja o [ADR-0002](docs/adr/0002-entrada-por-joystick.md).
+
+| Joystick                | O que faz                                                                  |
+| ----------------------- | -------------------------------------------------------------------------- |
+| cima / baixo            | move a seleção (segure para rolar a lista)                                 |
+| esquerda / direita      | escolhe entre os dois botões da tela (Cancelar \| Menu, Não \| Sim); no menu, a esquerda volta do submenu e a direita entra nele |
+| clique                  | seleciona (vale ao soltar)                                                 |
+
+Se o joystick navegar ao contrário, inverta `JOY_CIMA_E_ALTO` ou `JOY_DIREITA_E_ALTO` no
+`Config.h`. A versão antiga, com os botões CIMA, BAIXO e OK, está em
+[docs/legado/botoes/](docs/legado/botoes/README.md).
 
 ## Testes (sem placa)
 
@@ -91,12 +107,12 @@ Regras da Fase 2 (decisões D2, D3 e D5 em `docs/propostas/decisoes-pendentes.md
 
 ### Testar o reinício no Wokwi
 
-Com `REINICIO_DEPURACAO 1` em `Config.h`, segurar **CIMA e BAIXO juntos por 5 s** reinicia a placa
-(`ESP.restart()`), já que o simulador não tem botão de reset. Enquanto os dois estão apertados, o
-menu não navega. Roteiro:
+Com `REINICIO_DEPURACAO 1` em `Config.h`, segurar **o clique do joystick por 5 s** reinicia a
+placa (`ESP.restart()`), já que o simulador não tem botão de reset. O clique longo não seleciona
+nada, e enquanto o clique está apertado a alavanca não navega. Roteiro:
 
 1. Peça "Limpeza" e não responda.
-2. Segure CIMA + BAIXO por 5 s.
+2. Segure o clique do joystick por 5 s (no Wokwi, segure o centro do joystick).
 3. A tela deve voltar em "Aguardando", e o Serial mostra `[FLASH] Chamado retomado`.
 4. No backend, o chamado continua um só, com o reenvio registrado.
 

@@ -28,7 +28,7 @@ src/
     portas/                interfaces: IMensageria, IRelogio, ISom, IConectividade,
                            ITela, IChamadoEventos, IEventosRede
   adaptadores/             tudo que toca hardware/rede (implementa as portas)
-    entrada/               Botao (interrupção + debounce)
+    entrada/               Joystick (ver ADR-0002; antes, Botao com interrupção + debounce)
     saida/                 TelaTft, Leds, Buzzer
     rede/                  Rede (Wi-Fi + MQTT), RelogioNtp
 test/                      testes no PC (env:native): test_navegacao, test_chamado, stubs/
