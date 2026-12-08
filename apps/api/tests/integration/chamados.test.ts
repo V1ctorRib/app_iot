@@ -112,6 +112,17 @@ describe("T42 chamados", () => {
     expect(g.mesmaSala.hojeTotal).toBe(3);
   });
 
+  it("um chamado de outro dia nao conta como pedido de hoje da sala", async () => {
+    const antigo = await receber("limpeza", 1);
+    await a.db.query("UPDATE chamados SET recebido_em = now() - interval '3 days' WHERE id = $1", [
+      antigo,
+    ]);
+    await receber("limpeza", 2);
+    const d = (await req(limpeza, "GET", `/chamados/${antigo}`)).json();
+    expect(d.mesmaSala).toMatchObject({ hojeTotal: 1, hojeMesmoPedido: 1 });
+    expect(d.mesmaSala.ultimos).toHaveLength(1);
+  });
+
   it("filtros novos: busca, prioridade, pedido, quem assumiu e paginacao", async () => {
     const um = await receber("limpeza", 1);
     await receber("emergencia", 2);

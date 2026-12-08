@@ -551,24 +551,28 @@ export class ServicoChamados {
       `SELECT c.id, c.pedido, c.descricao, c.status, c.recebido_em, c.observacao,
               (c.recebido_em AT TIME ZONE $3)::date = (now() AT TIME ZONE $3)::date AS hoje
          FROM chamados c
-        WHERE c.sala_id = $1 AND c.id <> $2
-          AND ($4::uuid[] IS NULL OR EXISTS (SELECT 1 FROM chamado_areas ca
+        WHERE c.sala_id = $1
+          AND (c.id = $2 OR $4::uuid[] IS NULL OR EXISTS (SELECT 1 FROM chamado_areas ca
                 WHERE ca.chamado_id = c.id AND ca.area_id = ANY($4::uuid[])))
-        ORDER BY c.recebido_em DESC LIMIT 50`,
+        ORDER BY c.recebido_em DESC LIMIT 51`,
       [dto.sala.id, dto.id, fuso, escopo],
     );
+    // o proprio chamado so conta em "hoje" se foi recebido hoje
     const hoje = rows.filter((r) => r.hoje);
     return {
-      hojeTotal: hoje.length + 1,
-      hojeMesmoPedido: hoje.filter((r) => r.pedido === dto.pedido).length + 1,
-      ultimos: rows.slice(0, 5).map((r) => ({
-        id: r.id,
-        pedido: r.pedido,
-        descricao: r.descricao,
-        status: r.status,
-        recebidoEm: r.recebido_em.toISOString(),
-        observacao: r.observacao,
-      })),
+      hojeTotal: hoje.length,
+      hojeMesmoPedido: hoje.filter((r) => r.pedido === dto.pedido).length,
+      ultimos: rows
+        .filter((r) => r.id !== dto.id)
+        .slice(0, 5)
+        .map((r) => ({
+          id: r.id,
+          pedido: r.pedido,
+          descricao: r.descricao,
+          status: r.status,
+          recebidoEm: r.recebido_em.toISOString(),
+          observacao: r.observacao,
+        })),
     };
   }
 
