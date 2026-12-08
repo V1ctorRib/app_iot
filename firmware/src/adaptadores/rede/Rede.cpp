@@ -22,11 +22,14 @@ void Rede::iniciar() {
   });
   mqtt_.setBufferSize(512);
   mqtt_.setKeepAlive(15);
-  mqtt_.setSocketTimeout(5);   // espera do CONNACK: 5 s em vez de 15 (a tarefa segura a trava menos)
+  mqtt_.setSocketTimeout(3);   // espera do CONNACK: 3 s em vez de 15 (a tarefa segura a trava menos)
 
   trava_ = xSemaphoreCreateRecursiveMutex();
-  // Nucleo 0 (o do Wi-Fi); o loop do Arduino roda no nucleo 1 e nao espera pela conexao.
-  xTaskCreatePinnedToCore(tarefaConexao, "mqtt-conexao", 6144, this, 1, nullptr, 0);
+  // Nucleo 0, com a prioridade da tarefa ociosa (IDLE). O connect do PubSubClient espera o CONNACK
+  // num laco ocupado; com prioridade maior que a do IDLE, o IDLE do nucleo 0 nao rodaria e o
+  // watchdog (5 s, com panico) reiniciaria a placa. Na mesma prioridade, os dois dividem a CPU.
+  // O loop do Arduino roda no nucleo 1 e nao espera pela conexao.
+  xTaskCreatePinnedToCore(tarefaConexao, "mqtt-conexao", 6144, this, tskIDLE_PRIORITY, nullptr, 0);
 
   Serial.println("Topicos:");
   Serial.println("  Chamados : " + topicoChamados_);
@@ -39,23 +42,29 @@ void Rede::atualizar() {
   gerenciarWifi();
   if (!trava_ || xSemaphoreTakeRecursive(trava_, 0) != pdTRUE) return;   // a tarefa esta conectando
 
-  bool avisar = false;
-  if (acabouDeConectar_) {
-    acabouDeConectar_ = false;
-    conectado_ = mqtt_.connected();
-    avisar = conectado_;
+  // Um envio falhou com o broker "conectado": derruba a conexao. A reconexao manda a fila de novo,
+  // na ordem (cancelamento, estado, chamado), em vez de o envio ficar parado ate a proxima queda.
+  if (conexao_ == CONECTADO && envioFalhou_.exchange(false)) {
+    Serial.println("[MQTT] Envio falhou com a conexao de pe - reconectando.");
+    mqtt_.disconnect();
+    conexao_ = DESCONECTADO;
   }
-  if (conectado_) {
+
+  // A tarefa conectou: avisa a aplicacao ANTES de processar qualquer mensagem recebida, para a fila
+  // sair primeiro (a trava e recursiva: os envios do aviso a pegam de novo).
+  if (conexao_ == CONECTOU) {
+    envioFalhou_ = false;             // falha de uma conexao anterior nao derruba esta
+    conexao_ = CONECTADO;
+    if (eventos_) eventos_->aoBrokerConectado();
+  }
+  if (conexao_ == CONECTADO) {
     mqtt_.loop();                     // respostas chegam aqui (aoReceber), no loop principal
     if (!mqtt_.connected()) {
-      conectado_ = false;
+      conexao_ = DESCONECTADO;
       Serial.printf("[MQTT] Conexao perdida (rc=%d).\n", mqtt_.state());
     }
   }
   xSemaphoreGiveRecursive(trava_);
-
-  // Fora da trava so por clareza: a trava e recursiva e os envios do aviso a pegam de novo.
-  if (avisar && eventos_) eventos_->aoBrokerConectado();
 }
 
 void Rede::gerenciarWifi() {
@@ -83,7 +92,7 @@ void Rede::tarefaConexao(void* arg) {
   uint32_t ultimaTentativa = 0;
   bool primeira = true;
   for (;;) {
-    bool precisa = !rede->conectado_ && !rede->acabouDeConectar_ && WiFi.status() == WL_CONNECTED;
+    bool precisa = rede->conexao_ == DESCONECTADO && WiFi.status() == WL_CONNECTED;
     if (precisa && (primeira || millis() - ultimaTentativa >= TEMPO_TENTATIVA_MQTT_MS)) {
       primeira = false;
       ultimaTentativa = millis();
@@ -95,14 +104,19 @@ void Rede::tarefaConexao(void* arg) {
 
 void Rede::tentarConectarMqtt() {
   xSemaphoreTakeRecursive(trava_, portMAX_DELAY);
-  if (!mqtt_.connected()) {
+  if (conexao_ == DESCONECTADO) {
     String clientId = String("botoeira-" SALA_ID "-") + String(random(0xffff), HEX);
     Serial.printf("[MQTT] Conectando em %s como %s...\n", MQTT_BROKER, clientId.c_str());
     if (mqtt_.connect(clientId.c_str(), topicoStatus_.c_str(), 1, true, "offline")) {
-      Serial.println("[MQTT] Conectado!");
       mqtt_.publish(topicoStatus_.c_str(), "online", true);
-      mqtt_.subscribe(topicoResposta_.c_str(), 1);
-      acabouDeConectar_ = true;       // o loop principal avisa a aplicacao
+      if (mqtt_.subscribe(topicoResposta_.c_str(), 1)) {
+        Serial.println("[MQTT] Conectado!");
+        conexao_ = CONECTOU;          // o loop principal avisa a aplicacao
+      } else {
+        // Sem a assinatura a botoeira nao receberia as respostas: melhor tentar de novo
+        Serial.println("[MQTT] Falhou ao assinar as respostas. Nova tentativa.");
+        mqtt_.disconnect();
+      }
     } else {
       Serial.printf("[MQTT] Falhou (rc=%d). Nova tentativa em %lus.\n", mqtt_.state(),
                     (unsigned long)(TEMPO_TENTATIVA_MQTT_MS / 1000));
@@ -111,13 +125,17 @@ void Rede::tentarConectarMqtt() {
   xSemaphoreGiveRecursive(trava_);
 }
 
-// Publica so com o broker conectado e sem esperar pela tarefa de conexao (se ela estiver com a
-// trava, o broker caiu e o envio fica na fila da aplicacao).
+// Publica so com o broker conectado. Nesse estado a tarefa de conexao nao pega a trava, entao a
+// espera curta nunca segura a tela. Se o publish falhar, nada mais sai ate o proximo atualizar()
+// derrubar a conexao: assim um estado nao passa na frente do cancelamento que falhou, e a
+// reconexao manda tudo de novo na ordem.
 bool Rede::publicar(const char* topico, const char* msg, bool retido) {
-  if (!conectado_ || !trava_) return false;
-  if (xSemaphoreTakeRecursive(trava_, 0) != pdTRUE) return false;
-  bool ok = mqtt_.publish(topico, msg, retido);
+  if (conexao_ != CONECTADO || envioFalhou_ || !trava_) return false;
+  if (xSemaphoreTakeRecursive(trava_, pdMS_TO_TICKS(20)) != pdTRUE) return false;
+  bool conectado = conexao_ == CONECTADO;
+  bool ok = conectado && mqtt_.publish(topico, msg, retido);
   xSemaphoreGiveRecursive(trava_);
+  if (conectado && !ok) envioFalhou_ = true;
   return ok;
 }
 

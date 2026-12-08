@@ -2,7 +2,13 @@
 #include "config/Config.h"
 #include "config/Log.h"
 
-static void IRAM_ATTR isrClique(void* arg) { ((Joystick*)arg)->apertou = true; }
+static portMUX_TYPE travaClique = portMUX_INITIALIZER_UNLOCKED;
+
+static void IRAM_ATTR isrClique(void* arg) {
+  portENTER_CRITICAL_ISR(&travaClique);
+  ((Joystick*)arg)->apertou = true;
+  portEXIT_CRITICAL_ISR(&travaClique);
+}
 
 void Joystick::iniciar() {
   pinMode(PIN_JOY_CLIQUE, INPUT_PULLUP);
@@ -28,10 +34,10 @@ void Joystick::iniciar() {
 }
 
 ComandoJoystick Joystick::ler() {
-  noInterrupts();
+  portENTER_CRITICAL(&travaClique);
   bool houveAperto = apertou;
   apertou = false;
-  interrupts();
+  portEXIT_CRITICAL(&travaClique);
   return interpretador_.ler(analogRead(PIN_JOY_X), analogRead(PIN_JOY_Y),
                             digitalRead(PIN_JOY_CLIQUE) == LOW, houveAperto, millis());
 }

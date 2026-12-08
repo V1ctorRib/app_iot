@@ -8,6 +8,11 @@
 // processa mensagens quando a tarefa nao esta conectando, e todos os eventos para a aplicacao
 // (aoBrokerConectado, aoRespostaSeguranca) saem no loop principal, nunca na tarefa.
 //
+// Estado da conexao (um so valor atomico, sem estados intermediarios entre as tarefas):
+//   DESCONECTADO -> CONECTOU     so a tarefa, com a trava, depois do CONNECT e da assinatura
+//   CONECTOU     -> CONECTADO    so o loop, junto com o aoBrokerConectado (a fila sai na ordem)
+//   CONECTADO    -> DESCONECTADO so o loop, ao perder a conexao ou quando um envio falha
+//
 // Topicos (raiz em config/Config.h):
 //   <raiz>/chamados          -> JSON de cada chamado/cancelamento (todas as salas)
 //   <raiz>/alertas           -> texto curto pronto para notificacao
@@ -17,6 +22,7 @@
 #include <Arduino.h>
 #include <PubSubClient.h>
 #include <WiFiClient.h>
+#include <atomic>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -34,10 +40,10 @@ class Rede : public IMensageria, public IConectividade {
 
   // --- IConectividade ---
   bool wifiConectado() override;
-  bool brokerConectado() override { return conectado_; }
+  bool brokerConectado() override { return conexao_ == CONECTADO; }
 
   // --- IMensageria ---
-  bool conectado() override { return conectado_; }
+  bool conectado() override { return conexao_ == CONECTADO; }
   bool publicarChamado(const DadosChamado& d) override;
   bool publicarCancelamento(const DadosCancelamento& d) override;
   void publicarEstado(const char* estado) override;
@@ -58,11 +64,10 @@ class Rede : public IMensageria, public IConectividade {
   String topicoResposta_;
   IEventosRede* eventos_ = nullptr;
 
-  SemaphoreHandle_t trava_ = nullptr;     // protege mqtt_ entre o loop e a tarefa de conexao
-  // conectado_ so muda no loop principal: vira true junto com o aoBrokerConectado, para a fila sair
-  // na ordem (cancelamento, estado, chamado) antes de qualquer outro envio.
-  volatile bool conectado_       = false;
-  volatile bool acabouDeConectar_ = false; // a tarefa conectou; o loop ainda nao avisou a aplicacao
+  enum Conexao : uint8_t { DESCONECTADO, CONECTOU, CONECTADO };
+  SemaphoreHandle_t     trava_ = nullptr;     // protege mqtt_ entre o loop e a tarefa de conexao
+  std::atomic<uint8_t>  conexao_{DESCONECTADO};
+  std::atomic<bool>     envioFalhou_{false};  // um publish falhou com o broker "conectado"
 
   uint32_t ultimaTentativaWifi_ = 0;
   bool     ipLogado_ = false;
