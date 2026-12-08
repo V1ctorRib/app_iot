@@ -12,10 +12,10 @@ src/
   config/           Config.h (sala, rede, pinos, tempos), Log.h
   dominio/          regras puras: Estado, Menu/Catalogo, Navegacao
   aplicacao/        casos de uso: ChamadoService, MenuController, InterpretadorJoystick
-    portas/         interfaces (IMensageria, ITela, ISom, IRelogio, ...)
+    portas/         interfaces (IMensageria, ITela, IRelogio, ...)
   adaptadores/      hardware e rede (implementam as portas)
     entrada/        Joystick (lê os pinos; a interpretação fica em aplicacao/InterpretadorJoystick)
-    saida/          TelaTft, Leds, Buzzer
+    saida/          TelaTft
     rede/           Rede (Wi-Fi + MQTT), RelogioNtp
     armazenamento/  PersistenciaNvs (chamado e contador na flash)
 test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu, test_joystick
@@ -38,19 +38,31 @@ python tools/verificar_arquitetura.py
 | Joystick VRy (VERT) / VRx (HORZ), no ADC1 | 34 / 35 |
 | Joystick SW (SEL), `INPUT_PULLUP`, fecha no GND | 27 |
 | Joystick VCC / GND | 3V3 / GND |
-| LED azul (rede) / vermelho (aguardando) / verde (atendido) | 33 / 25 / 32 |
-| Buzzer | 26 |
 | TFT: CS / DC / RST | 15 / 2 / 4 |
 | TFT: MOSI / SCK / MISO | 23 / 18 / 19 |
 
-Se mudar um pino em `Config.h`, atualize também o `diagram.json`.
+Se mudar um pino em `Config.h`, atualize também o `diagram.json`. A botoeira não tem mais LEDs nem
+buzzer: o andamento do chamado aparece só na tela.
 
 ## Como rodar no VS Code
 
 1. Instale as extensões **PlatformIO IDE** e **Wokwi Simulator** (a Wokwi pede uma licença gratuita: `F1` → *Wokwi: Request a Free License*).
 2. Abra esta pasta (`firmware`) como projeto no PlatformIO.
-3. Compile: `PlatformIO: Build` (gera `.pio/build/esp32/firmware.bin`).
-4. `F1` → **Wokwi: Start Simulator**.
+3. Compile: `PlatformIO: Build` (ou `pio run`). O padrão é o build do Wokwi, que gera
+   `.pio/build/wokwi/firmware.bin`, o arquivo que o `wokwi.toml` carrega.
+4. `F1` → **Wokwi: Start Simulator**. Ao ligar, o Serial mostra `[JOYSTICK] Centro x=... y=...`.
+
+> **Compile de novo sempre que trocar de branch.** A extensão do Wokwi não compila: ela carrega o
+> último `firmware.bin`. Se a tela mostrar o rodapé antigo ("CIMA/BAIXO: navegar"), é um build velho.
+
+Há dois builds no `platformio.ini`:
+
+| Build   | Para                 | Sentido dos eixos             | Reinício de depuração |
+| ------- | -------------------- | ----------------------------- | --------------------- |
+| `wokwi` | simulador (padrão)   | o do joystick do Wokwi        | ligado                |
+| `esp32` | placa física, piloto | o do KY-023 (confira na placa) | desligado          |
+
+Gravar na placa: `pio run -e esp32 -t upload`.
 
 > Wi-Fi no simulador: a rede `Wokwi-GUEST` dá acesso à internet, então o ESP32 conecta no `broker.hivemq.com` de verdade.
 
@@ -62,10 +74,13 @@ Veja o [ADR-0002](docs/adr/0002-entrada-por-joystick.md).
 | ----------------------- | -------------------------------------------------------------------------- |
 | cima / baixo            | move a seleção (segure para rolar a lista)                                 |
 | esquerda / direita      | escolhe entre os dois botões da tela (Cancelar \| Menu, Não \| Sim); no menu, a esquerda volta do submenu e a direita entra nele |
-| clique                  | seleciona (vale ao soltar)                                                 |
+| clique                  | seleciona (vale ao apertar, como o OK dos botões)                          |
 
-Se o joystick navegar ao contrário, inverta `JOY_CIMA_E_ALTO` ou `JOY_DIREITA_E_ALTO` no
-`Config.h`. A versão antiga, com os botões CIMA, BAIXO e OK, está em
+Depois de um clique, a alavanca só volta a navegar quando passa pelo centro. No Wokwi, clique no
+joystick para focar: as setas movem a alavanca e o espaço aperta o botão.
+
+Se na placa o joystick navegar ao contrário, troque `JOY_CIMA_E_ALTO` ou `JOY_DIREITA_E_ALTO` nos
+padrões do `Config.h` (os do build `esp32`). A versão antiga, com os botões CIMA, BAIXO e OK, está em
 [docs/legado/botoes/](docs/legado/botoes/README.md).
 
 ## Testes (sem placa)
@@ -107,27 +122,27 @@ Regras da Fase 2 (decisões D2, D3 e D5 em `docs/propostas/decisoes-pendentes.md
 
 ### Testar o reinício no Wokwi
 
-Com `REINICIO_DEPURACAO 1` em `Config.h`, segurar **o clique do joystick por 5 s** reinicia a
-placa (`ESP.restart()`), já que o simulador não tem botão de reset. O clique longo não seleciona
-nada, e enquanto o clique está apertado a alavanca não navega. Roteiro:
+No build do Wokwi, **apertar o clique e, sem soltar, segurar a alavanca para baixo por 5 s**
+reinicia a placa (`ESP.restart()`), já que o simulador não tem botão de reset. Só o clique seguro
+não reinicia, e enquanto o clique está apertado a alavanca não navega. Roteiro:
 
 1. Peça "Limpeza" e não responda.
-2. Segure o clique do joystick por 5 s (no Wokwi, segure o centro do joystick).
+2. Na tela do andamento (cursor no "Menu"), clique no joystick para focar, segure **espaço** e, sem
+   soltar, a **seta para baixo** por 5 s. O espaço leva ao menu, e em seguida a placa reinicia.
 3. A tela deve voltar em "Aguardando", e o Serial mostra `[FLASH] Chamado retomado`.
 4. No backend, o chamado continua um só, com o reenvio registrado.
 
 Se a tela voltar no menu, a NVS do simulador não sobreviveu ao reinício. Nesse caso, a
 persistência fica coberta só pelos testes nativos até a botoeira física.
 
-> **Piloto:** grave a botoeira com `REINICIO_DEPURACAO 0`. O padrão fica em 1 só para o teste no
-> Wokwi, que não tem outro jeito de reiniciar a placa.
+> **Piloto:** grave a botoeira com o build `esp32`, que não tem o gesto de reinício.
 
 ## Testar a resposta da segurança
 
 Publique no tópico `hubgoias7f3a/botoeira/sala-03/resposta` (ex.: MQTT Explorer / HiveMQ web client):
 
-- `a_caminho` → LED verde pisca, tela mostra "Segurança a caminho!"
-- `concluido` → LED verde fixo, tela mostra "Atendido"
+- `a_caminho` → a tela mostra "Segurança a caminho!"
+- `concluido` → a tela mostra "Atendido"
 
 Os chamados saem em `hubgoias7f3a/botoeira/chamados` (JSON) e `.../alertas` (texto).
 

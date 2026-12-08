@@ -33,7 +33,7 @@ O sistema nunca encerra um chamado sozinho: marca, avisa e deixa uma pessoa deci
 | T19  | A botoeira não soube do fim (resposta perdida)         | Automático: o reenvio de um chamado concluído, mesmo horas depois, não abre outro e a botoeira recebe `concluido`; o de um cancelado não abre outro; a botoeira em `a_caminho` com o chamado concluído recebe `concluido` | ✅ automático |
 | T20  | "A caminho" ao mesmo tempo que um chamado novo da sala | Automático: a ação espera a trava da sala, e a botoeira não recebe a resposta do chamado anterior                                                                                                                         | ✅ automático |
 | —    | Ordem das mensagens de uma sala                        | Automático: `ocioso` + `cancelamento` e `ocioso` + chamado novo são tratados na ordem publicada (os dois falham sem a fila por sala)                                                                                      | ✅ automático |
-| —    | Reinício real da botoeira                              | **Manual no Wokwi** (firmware da `dev`): pedir limpeza, reiniciar segurando o clique do joystick por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica                                              | ⏳ firmware   |
+| —    | Reinício real da botoeira                              | **Manual no Wokwi** (firmware da `dev`): pedir limpeza, reiniciar apertando o clique do joystick e segurando a alavanca para baixo por 5 s e conferir que a tela volta em "Aguardando" e o chamado não duplica            | ⏳ firmware   |
 
 ## Plataforma nova (permissões, console, avisos e análise)
 
