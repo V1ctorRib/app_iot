@@ -107,8 +107,10 @@ export class ServicoOperacao {
       dentro: number | null;
     }>(
       `WITH base AS (
+         -- recebido ou concluido desde ontem: quem chegou ha dias e foi concluido hoje tambem conta
          SELECT c.* FROM chamados c WHERE ${NO_ESCOPO(1)}
-            AND c.recebido_em >= (($3::timestamptz AT TIME ZONE $2)::date - 1) AT TIME ZONE $2)
+            AND (c.recebido_em >= (($3::timestamptz AT TIME ZONE $2)::date - 1) AT TIME ZONE $2
+                 OR c.concluido_em >= (($3::timestamptz AT TIME ZONE $2)::date - 1) AT TIME ZONE $2))
        SELECT
          count(*) FILTER (WHERE status = 'atendido'
            AND (concluido_em AT TIME ZONE $2)::date = ($3::timestamptz AT TIME ZONE $2)::date)::int AS hoje,

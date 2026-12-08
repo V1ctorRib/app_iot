@@ -1,7 +1,7 @@
 // T22 (parte: operacao e filtro de areas) e T23 (painel de parede). A operacao respeita o escopo:
 // o lider so ve a propria area, e pedir outra area responde 404 com registro em auditoria_acessos.
 // O painel nunca recebe nome de pessoa e so enxerga o /painel.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   auth,
   chamado,
@@ -109,13 +109,29 @@ describe("T22 isolamento na operacao", () => {
 
   it("o relatorio de tempos mostra ao lider so a propria area; ao gestor, todas", async () => {
     const areasDe = (u: UsuarioTeste) =>
-      get(u, "/relatorios/tempos").then((r) =>
-        (r.json() as { area: string }[]).map((l) => l.area),
-      );
+      get(u, "/relatorios/tempos").then((r) => (r.json() as { area: string }[]).map((l) => l.area));
     expect(await areasDe(lider)).toEqual(["Limpeza"]);
     expect((await areasDe(gestor)).length).toBeGreaterThan(1);
     const csv = (await get(lider, "/relatorios/tempos?formato=csv")).body;
     expect(csv.trim().split("\n")).toHaveLength(2);
+  });
+
+  it("concluidos hoje e ontem contam tambem os chamados recebidos ha dias", async () => {
+    const antes = a.relogio.agora();
+    // meio-dia em Sao Paulo: "um minuto atras" e sempre hoje, sem depender da hora do teste
+    const agora = a.relogio.definir("2026-03-10T15:00:00Z");
+    onTestFinished(() => void a.relogio.definir(antes));
+    const dia = 86_400_000;
+    await a.db.query(
+      `UPDATE chamados SET status = 'atendido', recebido_em = $1, concluido_em = $2
+        WHERE pedido = 'limpeza'`,
+      [new Date(agora.getTime() - 4 * dia), new Date(agora.getTime() - 60_000)],
+    );
+    expect((await get(lider, "/operacao/agora")).json().contadores.concluidosHoje).toBe(1);
+    await a.db.query(`UPDATE chamados SET concluido_em = $1 WHERE pedido = 'limpeza'`, [
+      new Date(agora.getTime() - dia - 60_000),
+    ]);
+    expect((await get(lider, "/operacao/agora")).json().contadores.concluidosOntem).toBe(1);
   });
 
   it("o agente nao acessa a operacao (403)", async () => {
