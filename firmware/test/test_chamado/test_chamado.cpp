@@ -321,6 +321,26 @@ void test_cancelar_sem_rede_envia_o_cancelamento_antes_do_estado_ao_reconectar()
   TEST_ASSERT_EQUAL_STRING("ocioso", msg.ultimoEstado);
 }
 
+// A conexao cai bem na hora do cancelamento: o broker parecia conectado, mas a publicacao falhou.
+// O cancelamento nao pode ser dado como entregue: fica na flash e sai primeiro na reconexao.
+void test_cancelamento_que_falha_com_a_rede_de_pe_fica_na_fila() {
+  NOVO_SERVICO();
+  s.iniciar(LIMPEZA);
+  msg.aceitaCancelamento = false;
+  s.cancelar();
+  TEST_ASSERT_EQUAL(OCIOSO, s.estado());
+  TEST_ASSERT_TRUE(s.cancelamentoPendente());
+  TEST_ASSERT_TRUE(mem.temCancelar);
+  TEST_ASSERT_EQUAL_INT(0, msg.cancelamentos);
+
+  msg.aceitaCancelamento = true;
+  msg.ordem[0] = '\0';
+  s.aoBrokerConectado();
+  TEST_ASSERT_EQUAL_STRING("XE", msg.ordem);
+  TEST_ASSERT_FALSE(s.cancelamentoPendente());
+  TEST_ASSERT_FALSE(mem.temCancelar);
+}
+
 void test_cancelamento_pendente_sobrevive_ao_reinicio() {
   NOVO_SERVICO();
   s.iniciar(LIMPEZA);
@@ -451,6 +471,7 @@ int main(int, char**) {
   RUN_TEST(test_substituir_cancela_o_atual_e_abre_o_novo);
   RUN_TEST(test_substituir_sem_rede_guarda_o_cancelamento_e_o_novo_e_envia_na_ordem);
   RUN_TEST(test_cancelar_sem_rede_envia_o_cancelamento_antes_do_estado_ao_reconectar);
+  RUN_TEST(test_cancelamento_que_falha_com_a_rede_de_pe_fica_na_fila);
   RUN_TEST(test_cancelamento_pendente_sobrevive_ao_reinicio);
   RUN_TEST(test_chamado_ja_cancelado_nao_e_retomado_da_flash);
   RUN_TEST(test_chamado_que_nunca_saiu_nao_precisa_de_cancelamento);

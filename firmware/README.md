@@ -16,7 +16,7 @@ src/
   adaptadores/      hardware e rede (implementam as portas)
     entrada/        Joystick (lê os pinos; a interpretação fica em aplicacao/InterpretadorJoystick)
     saida/          TelaTft
-    rede/           Rede (Wi-Fi + MQTT), RelogioNtp
+    rede/           Rede (Wi-Fi + MQTT, conexão numa tarefa à parte), RelogioNtp
     armazenamento/  PersistenciaNvs (chamado e contador na flash)
 test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu, test_joystick
   fakes/            portas falsas compartilhadas (mensageria, relogio, flash...)
@@ -136,6 +136,17 @@ Se a tela voltar no menu, a NVS do simulador não sobreviveu ao reinício. Nesse
 persistência fica coberta só pelos testes nativos até a botoeira física.
 
 > **Piloto:** grave a botoeira com o build `esp32`, que não tem o gesto de reinício.
+
+## Testar sem broker
+
+A conexão com o broker roda numa tarefa separada ([ADR-0003](docs/adr/0003-conexao-mqtt-fora-do-loop.md)):
+com o broker fora, a tela e o joystick continuam respondendo. Para conferir no Wokwi:
+
+1. Em `Config.h`, troque `MQTT_BROKER` por um endereço que não responde, por exemplo `"10.255.255.1"`.
+2. Compile e rode. O Serial mostra `[MQTT] Falhou (rc=-2). Nova tentativa em 5s.` a cada 5 s.
+3. Enquanto isso, navegue com o joystick: o menu responde na hora.
+4. Peça "Limpeza": a tela mostra "Sem rede: chamado na fila".
+5. Volte `MQTT_BROKER` para `"broker.hivemq.com"` antes de fazer commit.
 
 ## Testar a resposta da segurança
 

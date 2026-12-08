@@ -80,6 +80,6 @@ não muda**: só a entrada local, a navegação e os avisos locais (LEDs e som) 
   (`JOY_DIREITA_E_ALTO` no `Config.h`).
 - O gesto de reinício no Wokwi seleciona o item do cursor no clique que o começa. Na tela do
   andamento o cursor fica no "Menu", então o efeito é só voltar ao menu antes de reiniciar.
-- A reconexão do MQTT continua travando o loop (o `connect` do PubSubClient bloqueia). O clique não
-  se perde mais, mas a tela fica parada nesse tempo. Tirar a reconexão do loop principal é outro
-  trabalho.
+- A reconexão do MQTT travava o loop (o `connect` do PubSubClient bloqueia). O clique já não se
+  perdia, mas a tela ficava parada nesse tempo. A conexão saiu do loop principal no
+  [ADR-0003](0003-conexao-mqtt-fora-do-loop.md).

@@ -22,6 +22,11 @@ void Rede::iniciar() {
   });
   mqtt_.setBufferSize(512);
   mqtt_.setKeepAlive(15);
+  mqtt_.setSocketTimeout(5);   // espera do CONNACK: 5 s em vez de 15 (a tarefa segura a trava menos)
+
+  trava_ = xSemaphoreCreateRecursiveMutex();
+  // Nucleo 0 (o do Wi-Fi); o loop do Arduino roda no nucleo 1 e nao espera pela conexao.
+  xTaskCreatePinnedToCore(tarefaConexao, "mqtt-conexao", 6144, this, 1, nullptr, 0);
 
   Serial.println("Topicos:");
   Serial.println("  Chamados : " + topicoChamados_);
@@ -31,12 +36,31 @@ void Rede::iniciar() {
 bool Rede::wifiConectado() { return WiFi.status() == WL_CONNECTED; }
 
 void Rede::atualizar() {
-  gerenciarConexao();
-  mqtt_.loop();
+  gerenciarWifi();
+  if (!trava_ || xSemaphoreTakeRecursive(trava_, 0) != pdTRUE) return;   // a tarefa esta conectando
+
+  bool avisar = false;
+  if (acabouDeConectar_) {
+    acabouDeConectar_ = false;
+    conectado_ = mqtt_.connected();
+    avisar = conectado_;
+  }
+  if (conectado_) {
+    mqtt_.loop();                     // respostas chegam aqui (aoReceber), no loop principal
+    if (!mqtt_.connected()) {
+      conectado_ = false;
+      Serial.printf("[MQTT] Conexao perdida (rc=%d).\n", mqtt_.state());
+    }
+  }
+  xSemaphoreGiveRecursive(trava_);
+
+  // Fora da trava so por clareza: a trava e recursiva e os envios do aviso a pegam de novo.
+  if (avisar && eventos_) eventos_->aoBrokerConectado();
 }
 
-void Rede::gerenciarConexao() {
+void Rede::gerenciarWifi() {
   if (WiFi.status() != WL_CONNECTED) {
+    ipLogado_ = false;
     if (millis() - ultimaTentativaWifi_ > 10000) {
       ultimaTentativaWifi_ = millis();
       Serial.println("[WIFI] Tentando reconectar...");
@@ -45,26 +69,56 @@ void Rede::gerenciarConexao() {
     }
     return;
   }
-
   if (!ipLogado_) {
     ipLogado_ = true;
     Serial.print("[WIFI] Conectado! IP: ");
     Serial.println(WiFi.localIP());
   }
+}
 
-  if (!mqtt_.connected() && millis() - ultimaTentativaMqtt_ > 5000) {
-    ultimaTentativaMqtt_ = millis();
+// Tarefa de conexao: com Wi-Fi e sem broker, tenta conectar a cada TEMPO_TENTATIVA_MQTT_MS. Pode
+// ficar segundos dentro do connect: so ela espera, o loop principal segue.
+void Rede::tarefaConexao(void* arg) {
+  Rede* rede = (Rede*)arg;
+  uint32_t ultimaTentativa = 0;
+  bool primeira = true;
+  for (;;) {
+    bool precisa = !rede->conectado_ && !rede->acabouDeConectar_ && WiFi.status() == WL_CONNECTED;
+    if (precisa && (primeira || millis() - ultimaTentativa >= TEMPO_TENTATIVA_MQTT_MS)) {
+      primeira = false;
+      ultimaTentativa = millis();
+      rede->tentarConectarMqtt();
+    }
+    vTaskDelay(pdMS_TO_TICKS(200));
+  }
+}
+
+void Rede::tentarConectarMqtt() {
+  xSemaphoreTakeRecursive(trava_, portMAX_DELAY);
+  if (!mqtt_.connected()) {
     String clientId = String("botoeira-" SALA_ID "-") + String(random(0xffff), HEX);
     Serial.printf("[MQTT] Conectando em %s como %s...\n", MQTT_BROKER, clientId.c_str());
     if (mqtt_.connect(clientId.c_str(), topicoStatus_.c_str(), 1, true, "offline")) {
       Serial.println("[MQTT] Conectado!");
       mqtt_.publish(topicoStatus_.c_str(), "online", true);
       mqtt_.subscribe(topicoResposta_.c_str(), 1);
-      if (eventos_) eventos_->aoBrokerConectado();
+      acabouDeConectar_ = true;       // o loop principal avisa a aplicacao
     } else {
-      Serial.printf("[MQTT] Falhou (rc=%d). Nova tentativa em 5s.\n", mqtt_.state());
+      Serial.printf("[MQTT] Falhou (rc=%d). Nova tentativa em %lus.\n", mqtt_.state(),
+                    (unsigned long)(TEMPO_TENTATIVA_MQTT_MS / 1000));
     }
   }
+  xSemaphoreGiveRecursive(trava_);
+}
+
+// Publica so com o broker conectado e sem esperar pela tarefa de conexao (se ela estiver com a
+// trava, o broker caiu e o envio fica na fila da aplicacao).
+bool Rede::publicar(const char* topico, const char* msg, bool retido) {
+  if (!conectado_ || !trava_) return false;
+  if (xSemaphoreTakeRecursive(trava_, 0) != pdTRUE) return false;
+  bool ok = mqtt_.publish(topico, msg, retido);
+  xSemaphoreGiveRecursive(trava_);
+  return ok;
 }
 
 void Rede::aoReceber(char* topico, byte* payload, unsigned int len) {
@@ -97,25 +151,26 @@ bool Rede::publicarChamado(const DadosChamado& d) {
   alerta += " - " + String(d.hora);
   if (d.tentativa > 1) alerta += " (reenvio " + String(d.tentativa) + ")";
 
-  bool ok = mqtt_.publish(topicoChamados_.c_str(), json.c_str());
-  ok = mqtt_.publish(topicoAlertas_.c_str(), alerta.c_str()) && ok;
+  bool ok = publicar(topicoChamados_.c_str(), json.c_str(), false);
+  if (ok) publicar(topicoAlertas_.c_str(), alerta.c_str(), false);   // o alerta e so notificacao
 
   Serial.printf("[CHAMADO] %s -> %s\n", ok ? "ENVIADO" : "FALHOU", json.c_str());
   return ok;
 }
 
-void Rede::publicarCancelamento(const DadosCancelamento& d) {
+bool Rede::publicarCancelamento(const DadosCancelamento& d) {
   String json = "{\"tipo\":\"cancelamento\",\"id\":\"" + String(d.id) + "\",";
   json += "\"sala\":\"" SALA_ID "\",\"nome\":\"" SALA_NOME "\",";
   json += "\"hora\":\"" + String(d.hora) + "\"}";
-  mqtt_.publish(topicoChamados_.c_str(), json.c_str());
+  if (!publicar(topicoChamados_.c_str(), json.c_str(), false)) return false;
 
   String alerta = "[" SALA_NOME "] Chamado CANCELADO (";
   alerta += d.descricao;
   alerta += ")";
-  mqtt_.publish(topicoAlertas_.c_str(), alerta.c_str());
+  publicar(topicoAlertas_.c_str(), alerta.c_str(), false);
+  return true;
 }
 
 void Rede::publicarEstado(const char* estado) {
-  if (mqtt_.connected()) mqtt_.publish(topicoEstado_.c_str(), estado, true);
+  publicar(topicoEstado_.c_str(), estado, true);
 }

@@ -32,6 +32,7 @@ constexpr uint32_t DEBOUNCE_MS         = 40;     // clique do joystick
 constexpr uint32_t REPETE_INICIO_MS    = 500;    // segurar o joystick para cima/baixo rola a lista
 constexpr uint32_t REPETE_INTERVALO_MS = 180;
 constexpr uint32_t ANTI_SPAM_MS        = 2000;
+constexpr uint32_t TEMPO_TENTATIVA_MQTT_MS = 5000;  // sem broker, nova tentativa de conexao
 constexpr uint32_t TEMPO_REENVIO_MS    = 30000;  // reenvia se ninguem responder
 constexpr uint8_t  MAX_TENTATIVAS      = 3;      // reenvios rapidos; depois, "Sem resposta... aguarde"
 // Depois das tentativas rapidas, continua reenviando com intervalo maior, sem limite, ate alguem

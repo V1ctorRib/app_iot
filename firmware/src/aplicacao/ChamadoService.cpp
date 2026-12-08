@@ -168,7 +168,11 @@ void ChamadoService::publicarCancelamentoPendente() {
   char hora[12];
   relogio_.hora(hora, sizeof(hora));
   DadosCancelamento d = {cancelId_, cancelPedido_->descricao, hora};
-  mensageria_.publicarCancelamento(d);
+  if (!mensageria_.publicarCancelamento(d)) {
+    // Nao saiu (a conexao caiu no meio): continua na flash e sai primeiro quando o broker voltar
+    LOG("[CHAMADO] Cancelamento nao saiu - fica na fila: %s", cancelId_);
+    return;
+  }
   cancelPendente_ = false;
   cancelPedido_ = nullptr;
   memoria_.apagarCancelamento();
