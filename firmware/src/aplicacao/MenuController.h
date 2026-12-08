@@ -24,7 +24,7 @@ class MenuController : public IChamadoEventos {
   // --- IChamadoEventos ---
   void aoMudarEstado(bool estavaAtivo) override;
   void aoRedesenhar() override;
-  void aoMensagem(const char* linha1, const char* linha2) override;
+  void aoMensagem(TipoAviso tipo, const char* linha1, const char* linha2) override;
   void aoMostrarStatus(bool reiniciarCursor) override;
   void aoPrepararEnvio() override;
   void aoEnvioConcluido(bool pendente, bool urgente) override;

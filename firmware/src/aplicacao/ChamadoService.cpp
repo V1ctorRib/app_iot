@@ -102,12 +102,12 @@ void ChamadoService::iniciar(const Item& pedido) {
   bool urgente = ehPrioridadeAlta(pedido);
 
   if (!urgente && agora - ultimoAcionamento_ < ANTI_SPAM_MS) {
-    eventos_->aoMensagem("  Aguarde um pouco", "  e tente de novo");
+    eventos_->aoMensagem(TipoAviso::ATENCAO, "Aguarde um pouco", "e tente de novo");
     return;
   }
   // O mesmo pedido ja em andamento nao vira outro chamado: a botoeira continua reenviando sozinha.
   if (pedido_ == &pedido && ativo() && !urgente) {
-    eventos_->aoMensagem("  Pedido ja enviado", "  Aguarde a equipe");
+    eventos_->aoMensagem(TipoAviso::INFO, "Pedido já enviado", "Aguarde a equipe");
     eventos_->aoMostrarStatus(true);
     return;
   }
@@ -185,7 +185,7 @@ void ChamadoService::cancelar() {
   pedido_ = nullptr;
   eventos_->aoVoltarMenuInicial();
   mudarEstado(OCIOSO);
-  eventos_->aoMensagem("  Chamado cancelado", "");
+  eventos_->aoMensagem(TipoAviso::INFO, "Chamado cancelado", "");
 }
 
 void ChamadoService::atualizar() {
