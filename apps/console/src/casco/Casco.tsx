@@ -6,6 +6,8 @@ import { NavLink, Navigate, Outlet, useNavigate } from "react-router";
 import { useConsulta } from "../api";
 import { useEu, useSessao } from "../sessao";
 import { ProvedorTempoReal, useConexao } from "../tempoReal";
+import { ProvedorTutorial, useTutorial } from "../tutorial/Tutorial";
+import { alvoDoMenu } from "../tutorial/roteiro";
 import { PERFIS } from "../util/formato";
 
 interface Item {
@@ -137,8 +139,9 @@ function Menu() {
   const { pode, sair } = useSessao();
   const conexao = useConexao();
   const navegar = useNavigate();
+  const tutorial = useTutorial();
   return (
-    <nav className="nav" aria-label="Menu principal">
+    <nav className="nav" aria-label="Menu principal" data-tutorial="menu">
       <div className="linha px-2.5 pt-1 pb-3">
         <span className="tile bg-ink font-bold text-on-ink">B</span>
         <div className="flex flex-col">
@@ -157,6 +160,7 @@ function Menu() {
                 key={i.para}
                 to={i.para}
                 end={i.para === "/analise"}
+                data-tutorial={alvoDoMenu(i.para)}
                 className={({ isActive }) => `nav-item${isActive ? " ativo" : ""}`}
               >
                 <Icone nome={i.icone} />
@@ -169,10 +173,26 @@ function Menu() {
       })}
       <div className="mt-6 flex flex-col gap-2.5">
         {pode("painel.ver") && (
-          <a className="nav-item" href={`${import.meta.env.BASE_URL}painel`} target="_blank">
+          <a
+            className="nav-item"
+            href={`${import.meta.env.BASE_URL}painel`}
+            target="_blank"
+            data-tutorial="painel-tv"
+          >
             <Icone nome="tv" />
             Abrir painel de parede
           </a>
+        )}
+        {tutorial && (
+          <button
+            type="button"
+            className="nav-item cursor-pointer border-0 bg-transparent text-left"
+            data-tutorial="rever-tutorial"
+            onClick={() => tutorial.iniciar()}
+          >
+            <Icone nome="info" />
+            Rever tutorial
+          </button>
         )}
         <Card className="gap-2.5 p-3">
           <div className="linha gap-2.5">
@@ -237,14 +257,16 @@ export function Casco() {
   // o tempo real só abre com a sessão carregada (precisa do token), e reabre se a pessoa mudar
   return (
     <ProvedorTempoReal key={eu.id}>
-      <div className="raiz app">
-        <div className="menu">
-          <Menu />
+      <ProvedorTutorial key={eu.id}>
+        <div className="raiz app">
+          <div className="menu">
+            <Menu />
+          </div>
+          <main className="conteudo">
+            <Outlet />
+          </main>
         </div>
-        <main className="conteudo">
-          <Outlet />
-        </main>
-      </div>
+      </ProvedorTutorial>
     </ProvedorTempoReal>
   );
 }

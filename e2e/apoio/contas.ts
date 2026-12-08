@@ -14,8 +14,31 @@ export const CONTA = {
   painel: "painel@demo.local",
 } as const;
 
+/**
+ * Marca os dois tutoriais como vistos pela API, para o tutorial do primeiro acesso não ficar na
+ * frente dos fluxos. Só o teste do tutorial entra sem isso.
+ */
+export async function pularTutoriais(request: APIRequestContext, email: string) {
+  const t = await token(request, email);
+  for (const id of ["app", "console"])
+    expect(
+      (
+        await request.post(`/eu/tutoriais/${id}`, {
+          ...comToken(t),
+          data: { versao: 1000, pulado: true },
+        })
+      ).ok(),
+    ).toBeTruthy();
+}
+
+interface Opcoes {
+  /** Entra como no primeiro acesso, com o tutorial guiado. */
+  comTutorial?: boolean;
+}
+
 /** Entra no app do agente (build web em /app) pela tela de login. */
-export async function entrarNoApp(page: Page, email: string) {
+export async function entrarNoApp(page: Page, email: string, { comTutorial }: Opcoes = {}) {
+  if (!comTutorial) await pularTutoriais(page.request, email);
   await page.goto("/app/login");
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(SENHA);
@@ -24,7 +47,8 @@ export async function entrarNoApp(page: Page, email: string) {
 }
 
 /** Entra no console (/console) pela tela de entrada. */
-export async function entrarNoConsole(page: Page, email: string) {
+export async function entrarNoConsole(page: Page, email: string, { comTutorial }: Opcoes = {}) {
+  if (!comTutorial) await pularTutoriais(page.request, email);
   await page.goto("/console/entrar");
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha").fill(SENHA);

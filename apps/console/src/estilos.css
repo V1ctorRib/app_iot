@@ -19,3 +19,58 @@ body {
   max-height: 100vh;
   overflow-y: auto;
 }
+
+/* Tutorial guiado (ADR-0010): o véu, o recorte do alvo e o cartão */
+.tutorial {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.tutorial-veu {
+  position: absolute;
+  inset: 0;
+}
+.tutorial-sombra {
+  fill: rgb(15 8 22 / 0.55);
+}
+.tutorial-foco {
+  position: absolute;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--bn-surface);
+  pointer-events: none;
+  transition: all 0.2s ease;
+}
+.tutorial-cartao {
+  position: absolute;
+  box-shadow: var(--bn-shadow-pop);
+  transition:
+    left 0.2s ease,
+    top 0.2s ease,
+    opacity 0.15s ease;
+}
+.tutorial-dicas {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-foco,
+  .tutorial-cartao {
+    transition: none;
+  }
+}
+.tutorial-passos {
+  display: flex;
+  gap: 6px;
+}
+.tutorial-passos i {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bn-tick-off);
+}
+.tutorial-passos i.on {
+  background: var(--bn-ink);
+}

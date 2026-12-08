@@ -64,6 +64,7 @@ por um relógio falso, e o agendador roda as tarefas sob demanda.
 | T40       | Retenção                       | Apaga em lotes o que passou do prazo; a auditoria só sai se a configuração mandar                                                     | `retencao.test.ts`                                       |
 | T41       | Saúde                          | Broker, banco, tempo real, push e botoeiras, com os incidentes                                                                        | `saude.test.ts`                                          |
 | T42       | Chamados                       | Observação e etiquetas ao concluir, motivo ao transferir, meus chamados, mesma sala, histórico, exportação e filtros salvos           | `chamados.test.ts`                                       |
+| T43       | Tutorial guiado                | O servidor lembra, por pessoa, quem viu ou pulou cada tutorial e em qual versão; só aceita os tutoriais que existem                   | `tutoriais.test.ts`                                      |
 
 ## De ponta a ponta (Playwright, `e2e/`)
 
@@ -76,19 +77,21 @@ pnpm test:e2e          # build de tudo, banco botoeira_e2e_teste recriado, API n
 # Postgres em outra porta: E2E_DATABASE_URL=postgres://botoeira:botoeira@localhost:5432/botoeira_e2e_teste
 ```
 
-| Fluxo                                                                                                                                     | Spec                 |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| A botoeira chama, a Limpeza vê na hora (WebSocket), vai, conclui com etiqueta e observação, e a botoeira recebe `a_caminho` e `concluido` | `agente.spec.ts`     |
-| Outra área não vê o chamado: nem na fila, nem pelo endereço (tela "Chamado não encontrado"), nem pela API (404)                           | `agente.spec.ts`     |
-| Transferir com motivo: a Limpeza perde o acesso na hora e a Manutenção passa a ver                                                        | `agente.spec.ts`     |
-| Emergência: o alarme abre sozinho na Segurança, e "Estou indo" assume e responde à botoeira                                               | `emergencia.spec.ts` |
-| Autocadastro no app, aprovação pela líder da área no console, e a pessoa chega na fila                                                    | `cadastro.spec.ts`   |
-| O Agora do console mostra o chamado na hora                                                                                               | `console.spec.ts`    |
-| Mudar a meta da Limpeza e desfazer pela auditoria, com o motivo                                                                           | `console.spec.ts`    |
-| Painel de parede pareado por código, sem nenhum nome na tela                                                                              | `console.spec.ts`    |
-| Pedido sem rota vira aviso, resolvido pelo console                                                                                        | `console.spec.ts`    |
-| Achados do histórico na análise e exportação CSV do histórico                                                                             | `console.spec.ts`    |
-| `/`, `/app` e `/console` servidos pela API; fontes e cores dos tokens da Base Nuvem                                                       | `web.spec.ts`        |
+| Fluxo                                                                                                                                     | Spec                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| A botoeira chama, a Limpeza vê na hora (WebSocket), vai, conclui com etiqueta e observação, e a botoeira recebe `a_caminho` e `concluido` | `agente.spec.ts`           |
+| Outra área não vê o chamado: nem na fila, nem pelo endereço (tela "Chamado não encontrado"), nem pela API (404)                           | `agente.spec.ts`           |
+| Transferir com motivo: a Limpeza perde o acesso na hora e a Manutenção passa a ver                                                        | `agente.spec.ts`           |
+| Emergência: o alarme abre sozinho na Segurança, e "Estou indo" assume e responde à botoeira                                               | `emergencia.spec.ts`       |
+| Autocadastro no app, aprovação pela líder da área no console, e a pessoa chega na fila                                                    | `cadastro.spec.ts`         |
+| O Agora do console mostra o chamado na hora                                                                                               | `console.spec.ts`          |
+| Mudar a meta da Limpeza e desfazer pela auditoria, com o motivo                                                                           | `console.spec.ts`          |
+| Painel de parede pareado por código, sem nenhum nome na tela                                                                              | `console.spec.ts`          |
+| Pedido sem rota vira aviso, resolvido pelo console                                                                                        | `console.spec.ts`          |
+| Achados do histórico na análise e exportação CSV do histórico                                                                             | `console.spec.ts`          |
+| `/`, `/app` e `/console` servidos pela API; fontes e cores dos tokens da Base Nuvem                                                       | `web.spec.ts`              |
+| Tutorial do app: abre no primeiro acesso, Pular fica lembrado, Rever no Perfil; o agente não vê os passos da gestão                       | `agente-tutorial.spec.ts`  |
+| Tutorial do console: Esc pula e fica lembrado, Rever no menu, o ? explica só a tela; o líder não vê a administração                       | `console-tutorial.spec.ts` |
 
 O alarme com o celular bloqueado e o push continuam manuais (T05), porque só existem no APK.
 

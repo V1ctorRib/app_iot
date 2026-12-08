@@ -775,7 +775,10 @@ function Lista() {
       />
       <Aprovacoes />
       <div className="grid items-start gap-5 xl:grid-cols-12">
-        <div className={`flex flex-col gap-3 ${aberta ? "xl:col-span-8" : "xl:col-span-12"}`}>
+        <div
+          className={`flex flex-col gap-3 ${aberta ? "xl:col-span-8" : "xl:col-span-12"}`}
+          data-tutorial="pessoas-lista"
+        >
           <div className="grid gap-2.5 md:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
             <Campo rotulo="Buscar">
               <Entrada

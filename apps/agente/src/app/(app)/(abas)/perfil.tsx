@@ -12,13 +12,10 @@ import {
 } from "../../../api/consultas";
 import { listaHumana } from "../../../logica/chamados";
 import { hora, quando } from "../../../logica/relogio";
-import {
-  configurarNotificacoes,
-  notificarChamadoLocal,
-  registrarPush,
-} from "../../../notificacoes/push";
+import { testarAviso } from "../../../notificacoes/teste";
 import { salvarPreferencias, usePreferencias, type Aparencia } from "../../../sessao/preferencias";
 import { useSessao } from "../../../sessao/SessaoContext";
+import { useAlvo, useTutorial } from "../../../tutorial/Tutorial";
 import {
   Avatar,
   Banner,
@@ -145,42 +142,11 @@ export default function PerfilTela() {
   const [saindo, setSaindo] = useState(false);
   const [teste, setTeste] = useState<string | null>(null);
   const nativo = Platform.OS !== "web";
+  const tutorial = useTutorial();
+  const alvoAvisos = useAlvo("perfil-avisos");
 
   async function testar(emergencia: boolean) {
-    if (!(await configurarNotificacoes()))
-      return setTeste(
-        "Notificações bloqueadas. Ative em Configurações → Apps → Botoeira Hub Goiás → Notificações.",
-      );
-    await notificarChamadoLocal({
-      id: "teste",
-      origemId: "teste",
-      sala: { id: "teste", codigo: "teste", nome: "Teste", andar: null, bloco: null },
-      pedido: emergencia ? "emergencia" : "limpeza",
-      descricao: emergencia ? "Teste do alarme de emergência" : "Teste de notificação",
-      prioridade: emergencia ? "alta" : "normal",
-      status: "aguardando",
-      tentativas: 1,
-      horaBotoeira: null,
-      semRota: false,
-      areas: [],
-      recebidoEm: new Date().toISOString(),
-      assumidoPor: null,
-      assumidoEm: null,
-      concluidoEm: null,
-      canceladoEm: null,
-      botoeiraDesvinculadaEm: null,
-      metaRespostaSeg: null,
-      metaAtendimentoSeg: null,
-      escalonamentoEtapa: null,
-      observacao: null,
-      etiquetas: [],
-    });
-    const push = await registrarPush();
-    setTeste(
-      push.ok
-        ? "Notificação enviada. Com o app fechado, os avisos também chegam."
-        : `Notificação enviada. ${push.motivo ?? ""}`,
-    );
+    setTeste((await testarAviso(emergencia)).mensagem);
   }
 
   const areas = eu?.escopo.todas
@@ -209,7 +175,7 @@ export default function PerfilTela() {
 
       {pode("turnos.registrar") && <EmServico />}
 
-      <View style={{ gap: 6 }}>
+      <View ref={alvoAvisos} collapsable={false} style={{ gap: 6 }}>
         <Secao>Avisos de chamado novo</Secao>
         <Card estilo={{ paddingVertical: 4, paddingHorizontal: 14, gap: 0 }}>
           <Linha>
@@ -276,6 +242,9 @@ export default function PerfilTela() {
 
       <Sessoes />
 
+      {tutorial && (
+        <Botao titulo="Rever tutorial" icone="info" aoTocar={() => tutorial.iniciar()} />
+      )}
       {pode("operacao.ver") && (
         <Botao titulo="Abrir o console" icone="externo" aoTocar={abrirConsole} />
       )}

@@ -190,7 +190,12 @@ export function Avisos() {
         titulo="Avisos"
         subtitulo="O que precisa de uma pessoa. Nada some até alguém marcar como resolvido."
         acoes={
-          <div className="segmentos" role="radiogroup" aria-label="Avisos">
+          <div
+            className="segmentos"
+            role="radiogroup"
+            aria-label="Avisos"
+            data-tutorial="avisos-filtro"
+          >
             {ABAS.map((a) => (
               <button
                 key={a.valor}

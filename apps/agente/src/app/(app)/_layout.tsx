@@ -8,6 +8,7 @@ import { etapaBoasVindas } from "../../logica/chamados";
 import { registrarPush, useAbrirChamadoPeloPush } from "../../notificacoes/push";
 import { useSessao } from "../../sessao/SessaoContext";
 import { useTempoReal } from "../../tempo-real/useTempoReal";
+import { ProvedorTutorial } from "../../tutorial/Tutorial";
 import { Carregando, Icone, LARGURA, T } from "../../ui/componentes";
 import { useTema } from "../../ui/tema";
 
@@ -52,10 +53,12 @@ export default function AreaLogada() {
           </Pressable>
         </SafeAreaView>
       )}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.canvas } }}>
-        <Stack.Screen name="(abas)" />
-        <Stack.Screen name="chamado/[id]" />
-      </Stack>
+      <ProvedorTutorial>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.canvas } }}>
+          <Stack.Screen name="(abas)" />
+          <Stack.Screen name="chamado/[id]" />
+        </Stack>
+      </ProvedorTutorial>
       {pronto && <AlertaEmergencia />}
     </View>
   );

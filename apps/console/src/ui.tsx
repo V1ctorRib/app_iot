@@ -5,6 +5,7 @@ import { endpoints } from "@botoeira/contrato";
 import type { ReactNode } from "react";
 import { useConsulta } from "./api";
 import { useEu } from "./sessao";
+import { BotaoAjuda } from "./tutorial/Tutorial";
 
 export function Topo({
   titulo,
@@ -18,7 +19,10 @@ export function Topo({
   return (
     <div className="topo">
       <div>
-        <h1 className="t-pagina">{titulo}</h1>
+        <div className="linha gap-2">
+          <h1 className="t-pagina">{titulo}</h1>
+          <BotaoAjuda />
+        </div>
         {subtitulo && <p className="t-corpo-sm suave">{subtitulo}</p>}
       </div>
       {acoes && <div className="acoes">{acoes}</div>}

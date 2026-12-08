@@ -46,6 +46,7 @@ pnpm build                              # gera apps/console/dist e apps/agente/d
 ```
 
 Console: **http://localhost:3000/console** (`admin@demo.local`, `gestor@demo.local` ou um líder).
+No primeiro acesso, o app e o console abrem um tutorial guiado; para rever, "Rever tutorial".
 App do agente: **http://localhost:3000/app**. No celular (mesmo Wi-Fi), use **http://IP-DO-NOTEBOOK:3000/app**, ou o APK.
 
 Administrador inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `apps/api/.env`.
@@ -57,7 +58,7 @@ Administrador inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `apps/api/.env`.
 
 - [docs/operacao.md](docs/operacao.md): configurar, rodar, broker privado, backup e recuperação, problemas comuns
 - [docs/apk.md](docs/apk.md): gerar o APK para instalar no celular e ativar as notificações push
-- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T42 (automáticos e manuais) e os fluxos de ponta a ponta
+- [docs/testes-aceite.md](docs/testes-aceite.md): testes T01 a T43 (automáticos e manuais) e os fluxos de ponta a ponta
 - [docs/propostas/produto-e-ux.md](docs/propostas/produto-e-ux.md): a visão de produto da plataforma nova
 - [docs/adr/](docs/adr/README.md): decisões de arquitetura (índice)
 - [docs/adr/0001-arquitetura.md](docs/adr/0001-arquitetura.md): decisões de arquitetura e stack

@@ -1096,15 +1096,17 @@ export function Configuracoes() {
             : "Você vê as configurações. Só o administrador muda."
         }
       />
-      <Abas<Aba>
-        valor={aba}
-        aoMudar={setAba}
-        abas={[
-          { valor: "operacao", rotulo: "Operação" },
-          { valor: "achados", rotulo: "Achados" },
-          ...(pode("areas.gerir") ? [{ valor: "areas" as const, rotulo: "Áreas" }] : []),
-        ]}
-      />
+      <div data-tutorial="config-abas">
+        <Abas<Aba>
+          valor={aba}
+          aoMudar={setAba}
+          abas={[
+            { valor: "operacao", rotulo: "Operação" },
+            { valor: "achados", rotulo: "Achados" },
+            ...(pode("areas.gerir") ? [{ valor: "areas" as const, rotulo: "Áreas" }] : []),
+          ]}
+        />
+      </div>
       {aba === "areas" ? (
         <Areas />
       ) : (

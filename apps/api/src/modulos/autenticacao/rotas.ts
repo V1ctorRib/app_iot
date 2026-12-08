@@ -1,4 +1,4 @@
-import { endpoints, type EuDto } from "@botoeira/contrato";
+import { endpoints, type EuDto, type TutorialVistoDto } from "@botoeira/contrato";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { origemDe } from "../../compartilhado/contexto.js";
 import type { UsuarioAtual } from "../../compartilhado/tipos.js";
@@ -19,6 +19,27 @@ import { registrarTentativa, type ServicoAutenticacao } from "./servico.js";
 import { consumirToken } from "./tokens.js";
 
 /** /auth/eu: o usuario, o que ele pode fazer e a situacao do cadastro. */
+interface LinhaTutorial {
+  tutorial: TutorialVistoDto["id"];
+  versao: number;
+  pulado: boolean;
+  visto_em: Date;
+}
+const tutorialDto = (r: LinhaTutorial): TutorialVistoDto => ({
+  id: r.tutorial,
+  versao: r.versao,
+  pulado: r.pulado,
+  vistoEm: r.visto_em.toISOString(),
+});
+
+async function tutoriaisVistos(db: Db, usuarioId: string): Promise<TutorialVistoDto[]> {
+  const { rows } = await db.query<LinhaTutorial>(
+    "SELECT tutorial, versao, pulado, visto_em FROM tutoriais_vistos WHERE usuario_id = $1 ORDER BY tutorial",
+    [usuarioId],
+  );
+  return rows.map(tutorialDto);
+}
+
 export async function montarEu(db: Db, u: UsuarioAtual): Promise<EuDto> {
   const usuario = (await buscarUsuario(db, u.id))!;
   const { rows } = await db.query<{ area: EuDto["areaSolicitada"]; em_servico: boolean }>(
@@ -28,8 +49,10 @@ export async function montarEu(db: Db, u: UsuarioAtual): Promise<EuDto> {
        FROM usuarios x LEFT JOIN areas a ON a.id = x.area_solicitada_id WHERE x.id = $1`,
     [u.id],
   );
+  const tutoriais = await tutoriaisVistos(db, u.id);
   return {
     ...usuario,
+    tutoriais,
     permissoes: [...u.permissoes],
     escopo: u.escopo,
     aprovacao: u.aprovacao,
@@ -115,6 +138,18 @@ export function rotasAutenticacao(
   });
 
   registrarEndpoint(app, endpoints.eu, async (req) => montarEu(db, req.usuario));
+
+  // Tutorial guiado (ADR-0010): concluído ou pulado, vale para a pessoa em qualquer aparelho
+  registrarEndpoint(app, endpoints.marcarTutorial, async (req) => {
+    const { rows } = await db.query<LinhaTutorial>(
+      `INSERT INTO tutoriais_vistos (usuario_id, tutorial, versao, pulado) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (usuario_id, tutorial)
+       DO UPDATE SET versao = EXCLUDED.versao, pulado = EXCLUDED.pulado, visto_em = now()
+       RETURNING tutorial, versao, pulado, visto_em`,
+      [req.usuario.id, req.params.id, req.body.versao, req.body.pulado],
+    );
+    return tutorialDto(rows[0]!);
+  });
 
   // ---- Autocadastro (conta criada pela propria pessoa) ----
   registrarEndpoint(app, endpoints.cadastrar, async (req) => {

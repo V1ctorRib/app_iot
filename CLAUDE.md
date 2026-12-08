@@ -14,7 +14,7 @@ Monorepo com pnpm e Turborepo ([ADR-0003](docs/adr/0003-monorepo-pnpm-turborepo.
 | `apps/api/src/modulos/`               | Um módulo por assunto (`chamados`, `permissoes`, `avisos`, `analise`, `achados`, `configuracoes`…); `src/agendador/` roda as tarefas periódicas |
 | `apps/api/src/integracoes/mqtt/`      | Contrato com a botoeira (`contrato.ts`) e cliente MQTT (`cliente.ts`)                                                                           |
 | `apps/api/migrations/`                | SQL aplicado ao iniciar, em ordem. Nunca edite uma migration já publicada: crie outra                                                           |
-| `apps/api/tests/`                     | `integration/` (T01 a T42, um arquivo por assunto, ver [docs/testes-aceite.md](docs/testes-aceite.md)) e `unit/`                                |
+| `apps/api/tests/`                     | `integration/` (T01 a T43, um arquivo por assunto, ver [docs/testes-aceite.md](docs/testes-aceite.md)) e `unit/`                                |
 | `apps/agente/`                        | App do agente em Expo (APK e web em `/app`). Leia [apps/agente/AGENTS.md](apps/agente/AGENTS.md)                                                |
 | `apps/console/`                       | Console web em `/console` (Vite, React, TanStack Query, Tailwind v4): operação, análise, administração, painel                                  |
 | `packages/contrato/`                  | Schemas Zod, permissões e o registro de endpoints e eventos, usados pela API, pelo console e pelo app                                           |
