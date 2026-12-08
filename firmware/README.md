@@ -18,7 +18,7 @@ src/
     saida/          TelaLvgl (telas no visual do Base Nuvem), PainelIli9341, fontes/
     rede/           Rede (Wi-Fi + MQTT, conexão numa tarefa à parte), RelogioNtp
     armazenamento/  PersistenciaNvs (chamado e contador na flash)
-test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu, test_joystick
+test/               testes no PC (Unity): test_navegacao, test_chamado, test_menu, test_joystick, test_fiacao
   fakes/            portas falsas compartilhadas (mensageria, relogio, flash...)
 tools/              verificar_arquitetura.py, gerar_fontes.swift, previa_tela/ (telas no PC)
 docs/               adr/ (decisões), plano-tela.md, telas/ (capturas), legado/ (versões antigas)
@@ -37,12 +37,17 @@ python tools/verificar_arquitetura.py
 | Peça | GPIO |
 |---|---|
 | Joystick VRy (VERT) / VRx (HORZ), no ADC1 | 34 / 35 |
-| Joystick SW (SEL), `INPUT_PULLUP`, fecha no GND | 27 |
+| Joystick SW (SEL), `INPUT_PULLUP`, fecha no GND | 32 |
 | Joystick VCC / GND | 3V3 / GND |
-| TFT: CS / DC / RST | 15 / 2 / 4 |
+| TFT: CS / DC / RST | 13 / 14 / 22 |
+| Touch do módulo: T_CS (não usado, fica em nível alto) | 21 |
 | TFT: MOSI / SCK / MISO | 23 / 18 / 19 |
 
-Se mudar um pino em `Config.h`, atualize também o `diagram.json`. A botoeira não tem mais LEDs nem
+A fiação é a mesma da montagem do Bruno
+([brunomcalura/botoeira-iot-tft-28](https://github.com/brunomcalura/botoeira-iot-tft-28)): a placa
+dele roda este firmware sem trocar fios. Os LEDs, o buzzer e o botão de cancelar (GPIO 27) dessa
+montagem ficam sem uso. O SPI da tela vai a 16 MHz, como lá, por causa dos fios da protoboard
+(`TFT_SPI_HZ` no `Config.h`). Se mudar um pino em `Config.h`, atualize também o `diagram.json`. A botoeira não tem mais LEDs nem
 buzzer: o andamento do chamado aparece só na tela.
 
 ## Como rodar no VS Code
@@ -62,6 +67,9 @@ Há dois builds no `platformio.ini`:
 | ------- | -------------------- | ----------------------------- | --------------------- |
 | `wokwi` | simulador (padrão)   | o do joystick do Wokwi        | ligado                |
 | `esp32` | placa física, piloto | o do KY-023 (confira na placa) | desligado          |
+
+Na placa, a imagem sai **girada 180°**: a caixa impressa em 3D só encaixa a tela de cabeça para
+baixo (`TELA_INVERTIDA` no `Config.h`). No Wokwi a tela fica na posição normal.
 
 Gravar na placa: `pio run -e esp32 -t upload`.
 
