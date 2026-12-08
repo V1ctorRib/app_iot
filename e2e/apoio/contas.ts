@@ -64,3 +64,17 @@ export async function token(request: APIRequestContext, email: string): Promise<
 }
 
 export const comToken = (t: string) => ({ headers: { authorization: `Bearer ${t}` } });
+
+/**
+ * Tira a pessoa de serviço pela API. O seed abre o turno de hoje dos agentes quando roda em dia
+ * útil, das 8h às 17h de Brasília; fora disso, todo mundo começa fora. Quem depende de começar
+ * fora chama isto, para o teste não depender da hora em que roda.
+ */
+export async function deixarForaDeServico(request: APIRequestContext, email: string) {
+  const r = await request.post("/eu/turno", {
+    ...comToken(await token(request, email)),
+    data: { emServico: false },
+  });
+  expect(r.ok()).toBeTruthy();
+  expect(((await r.json()) as { emServico: boolean }).emServico).toBe(false);
+}

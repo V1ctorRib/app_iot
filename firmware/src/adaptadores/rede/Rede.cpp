@@ -11,10 +11,30 @@ Rede::Rede()
       topicoEstado_(String(TOPICO_RAIZ) + "/" SALA_ID "/estado"),
       topicoResposta_(String(TOPICO_RAIZ) + "/" SALA_ID "/resposta") {}
 
+// Motivo da queda ou da recusa do Wi-Fi, para diagnosticar a placa pelo Serial.
+static const char* motivoWifi(uint8_t r) {
+  switch (r) {
+    case WIFI_REASON_NO_AP_FOUND:            return "rede nao encontrada (nome errado ou banda 5 GHz)";
+    case WIFI_REASON_AUTH_FAIL:              return "autenticacao recusada (senha ou seguranca WPA3)";
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT: return "senha errada";
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:      return "senha errada ou seguranca incompativel";
+    case WIFI_REASON_ASSOC_FAIL:             return "associacao recusada";
+    case WIFI_REASON_ASSOC_TOOMANY:          return "limite de aparelhos do roteador";
+    case WIFI_REASON_BEACON_TIMEOUT:         return "sinal perdido";
+    default:                                 return "outro motivo";
+  }
+}
+
 void Rede::iniciar() {
   randomSeed(esp_random());
+  WiFi.onEvent(
+      [](WiFiEvent_t, WiFiEventInfo_t info) {
+        uint8_t r = info.wifi_sta_disconnected.reason;
+        Serial.printf("[WIFI] Sem conexao: motivo %u, %s\n", r, motivoWifi(r));
+      },
+      ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+  WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CANAL);
 
   mqtt_.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt_.setCallback([this](char* topico, byte* payload, unsigned int len) {
@@ -74,7 +94,7 @@ void Rede::gerenciarWifi() {
       ultimaTentativaWifi_ = millis();
       Serial.println("[WIFI] Tentando reconectar...");
       WiFi.disconnect();
-      WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+      WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CANAL);
     }
     return;
   }
