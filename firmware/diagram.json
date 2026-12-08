@@ -6,17 +6,7 @@
     { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
     { "type": "wokwi-ili9341", "id": "tft", "top": -190, "left": 190, "attrs": {} },
 
-    { "type": "wokwi-analog-joystick", "id": "joy", "top": 230, "left": -120, "attrs": {} },
-
-    { "type": "wokwi-led", "id": "ledRede",     "top": 270, "left": 140, "attrs": { "color": "blue" } },
-    { "type": "wokwi-led", "id": "ledAguardo",  "top": 270, "left": 190, "attrs": { "color": "red" } },
-    { "type": "wokwi-led", "id": "ledAtendido", "top": 270, "left": 240, "attrs": { "color": "green" } },
-
-    { "type": "wokwi-resistor", "id": "r1", "top": 320, "left": 100, "attrs": { "value": "330" } },
-    { "type": "wokwi-resistor", "id": "r2", "top": 340, "left": 150, "attrs": { "value": "330" } },
-    { "type": "wokwi-resistor", "id": "r3", "top": 360, "left": 200, "attrs": { "value": "330" } },
-
-    { "type": "wokwi-buzzer", "id": "bz", "top": 270, "left": 300, "attrs": { "volume": "0.1" } }
+    { "type": "wokwi-analog-joystick", "id": "joy", "top": 230, "left": -120, "attrs": {} }
   ],
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
@@ -36,22 +26,7 @@
     [ "joy:GND",  "esp:GND.1", "black",  [] ],
     [ "joy:VERT", "esp:34",    "blue",   [] ],
     [ "joy:HORZ", "esp:35",    "cyan",   [] ],
-    [ "joy:SEL",  "esp:27",    "green",  [] ],
-
-    [ "esp:33", "r1:1", "blue",  [] ],
-    [ "r1:2", "ledRede:A", "blue", [] ],
-    [ "ledRede:C", "esp:GND.1", "black", [] ],
-
-    [ "esp:25", "r2:1", "red",   [] ],
-    [ "r2:2", "ledAguardo:A", "red", [] ],
-    [ "ledAguardo:C", "esp:GND.1", "black", [] ],
-
-    [ "esp:32", "r3:1", "green", [] ],
-    [ "r3:2", "ledAtendido:A", "green", [] ],
-    [ "ledAtendido:C", "esp:GND.1", "black", [] ],
-
-    [ "esp:26", "bz:2", "gold", [] ],
-    [ "bz:1", "esp:GND.1", "black", [] ]
+    [ "joy:SEL",  "esp:27",    "green",  [] ]
   ],
   "dependencies": {}
 }

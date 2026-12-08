@@ -1,9 +1,9 @@
 #include "aplicacao/MenuController.h"
 #include "config/Config.h"
 
-MenuController::MenuController(ChamadoService& chamados, ITela& view, ISom& som,
-                               IRelogio& relogio, IConectividade& rede)
-    : chamados_(chamados), view_(view), som_(som), relogio_(relogio), rede_(rede) {}
+MenuController::MenuController(ChamadoService& chamados, ITela& view, IRelogio& relogio,
+                               IConectividade& rede)
+    : chamados_(chamados), view_(view), relogio_(relogio), rede_(rede) {}
 
 ContextoTela MenuController::contexto() const {
   return ContextoTela{nav_, chamados_.estado(), chamados_.pedidoAtual(),
@@ -35,11 +35,11 @@ void MenuController::iniciar() {
 }
 
 // ======================= NAVEGACAO =======================================
-void MenuController::aoMover(int8_t dir) {
+void MenuController::aoMover(int8_t dir, bool repeticao) {
   uint32_t agora = relogio_.agoraMs();
   ultimaAtividade_ = agora;
-  som_.bipe(3000, 15);
-  if (agora < msgAte_) { msgAte_ = 0; desenhar(); return; }   // qualquer botao fecha a mensagem
+  if (repeticao && tela_ != TELA_MENU) return;   // segurar so rola a lista do menu
+  if (fecharMensagem(agora)) return;
 
   if (tela_ == TELA_MENU) {
     uint8_t cursorAntes = nav_.cursor, topoAntes = nav_.topo;
@@ -78,16 +78,13 @@ void MenuController::aoLado(int8_t lado) {
     } else {
       return;
     }
-    som_.bipe(3000, 15);
     desenhar();
   } else if (tela_ == TELA_CONFIRMA) {
     if (cursorConfirma_ == alvo) return;
     cursorConfirma_ = alvo;
-    som_.bipe(3000, 15);
     if (pedidoConfirmar_) view_.desenharConfirmacao(contexto(), *pedidoConfirmar_, cursorConfirma_, true);
   } else if (chamados_.estado() != ATENDIDO && cursorStatus_ != alvo) {
     cursorStatus_ = alvo;
-    som_.bipe(3000, 15);
     view_.desenharBotoesStatus(contexto());
   }
 }
@@ -103,8 +100,7 @@ bool MenuController::fecharMensagem(uint32_t agora) {
 void MenuController::aoSelecionar() {
   uint32_t agora = relogio_.agoraMs();
   ultimaAtividade_ = agora;
-  if (agora < msgAte_) { msgAte_ = 0; desenhar(); return; }
-  som_.bipe(2200, 30);
+  if (fecharMensagem(agora)) return;
 
   if (tela_ == TELA_STATUS) {
     if (chamados_.estado() == ATENDIDO || cursorStatus_ == 1) {

@@ -2,8 +2,11 @@
 #include "config/Config.h"
 #include "config/Log.h"
 
+static void IRAM_ATTR isrClique(void* arg) { ((Joystick*)arg)->apertou = true; }
+
 void Joystick::iniciar() {
   pinMode(PIN_JOY_CLIQUE, INPUT_PULLUP);
+  attachInterruptArg(digitalPinToInterrupt(PIN_JOY_CLIQUE), isrClique, this, FALLING);
   analogReadResolution(12);                       // 0..4095
   analogSetPinAttenuation(PIN_JOY_X, ADC_11db);   // escala ate ~3,3 V
   analogSetPinAttenuation(PIN_JOY_Y, ADC_11db);
@@ -25,6 +28,10 @@ void Joystick::iniciar() {
 }
 
 ComandoJoystick Joystick::ler() {
+  noInterrupts();
+  bool houveAperto = apertou;
+  apertou = false;
+  interrupts();
   return interpretador_.ler(analogRead(PIN_JOY_X), analogRead(PIN_JOY_Y),
-                            digitalRead(PIN_JOY_CLIQUE) == LOW, millis());
+                            digitalRead(PIN_JOY_CLIQUE) == LOW, houveAperto, millis());
 }

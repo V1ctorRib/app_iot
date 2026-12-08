@@ -6,7 +6,7 @@
 #include "PortasFalsas.h"
 
 // ---------------- portas falsas ----------------
-// (mensageria, relogio, som e flash ficam em test/fakes/PortasFalsas.h)
+// (mensageria, relogio e flash ficam em test/fakes/PortasFalsas.h)
 struct FakeEventos : IChamadoEventos {
   int mudancas = 0, mensagens = 0, voltouMenu = 0;
   bool ultimoPendente = false;
@@ -23,7 +23,6 @@ struct FakeEventos : IChamadoEventos {
 
 static FakeMensageria msg;
 static FakeRelogio    rel;
-static FakeSom        som;
 static FakeEventos    ev;
 static FakePersistencia mem;
 
@@ -32,14 +31,14 @@ static const Item LIMPEZA   = {"Limpeza", PEDIDO, 0, "limpeza",  "Limpeza da sal
 static const Item EMERGENCIA = {"SIM", PEDIDO, 0, "emergencia",  "EMERGENCIA",      "alta"};
 
 #define NOVO_SERVICO() \
-  msg = FakeMensageria(); rel = FakeRelogio(); som = FakeSom(); ev = FakeEventos(); mem = FakePersistencia(); \
-  ChamadoService s(msg, rel, som, mem); s.definirEventos(&ev)
+  msg = FakeMensageria(); rel = FakeRelogio(); ev = FakeEventos(); mem = FakePersistencia(); \
+  ChamadoService s(msg, rel, mem); s.definirEventos(&ev)
 
 // Simula o reinicio da placa: um ChamadoService novo, com a mesma "flash" (mem) e a rede caida
 // ate o broker conectar de novo.
 #define REINICIAR(nome) \
   msg = FakeMensageria(); msg.online = false; ev = FakeEventos(); \
-  ChamadoService nome(msg, rel, som, mem); nome.definirEventos(&ev); nome.restaurar(); \
+  ChamadoService nome(msg, rel, mem); nome.definirEventos(&ev); nome.restaurar(); \
   msg.online = true
 
 void setUp() {}

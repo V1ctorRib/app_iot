@@ -22,10 +22,6 @@
 #define PIN_JOY_Y         34   // VRy / VERT
 #define PIN_JOY_X         35   // VRx / HORZ
 #define PIN_JOY_CLIQUE    27   // SW / SEL
-#define PIN_LED_REDE      33
-#define PIN_LED_AGUARDO   25
-#define PIN_LED_ATENDIDO  32
-#define PIN_BUZZER        26
 // TFT ILI9341 (SPI): MOSI = 23, SCK = 18, MISO = 19
 #define PIN_TFT_CS            15
 #define PIN_TFT_DC            2
@@ -54,15 +50,25 @@ constexpr uint16_t JOY_ADC_MAX         = 4095;
 constexpr uint16_t JOY_CENTRO          = 2048;
 constexpr uint16_t JOY_LIMIAR_ATIVA    = 1100;
 constexpr uint16_t JOY_LIMIAR_SOLTA    = 700;
-// Sentido dos eixos. No Wokwi, VERT vai a 4095 em cima e HORZ vai a 0 na direita. No modulo fisico
-// do teste do Bruno, CIMA era o valor baixo: se o joystick navegar ao contrario, inverta aqui.
-constexpr bool     JOY_CIMA_E_ALTO     = true;
-constexpr bool     JOY_DIREITA_E_ALTO  = false;
+// Sentido dos eixos: 1 se CIMA (ou DIREITA) e o valor alto do eixo. O padrao aqui e o da placa
+// fisica (no KY-023 do teste do Bruno, CIMA era o valor baixo; o eixo X ainda precisa ser conferido
+// na placa). O build do Wokwi (env:wokwi no platformio.ini) troca para o sentido do simulador:
+// VERT vai a 4095 em cima e HORZ vai a 0 na direita.
+#ifndef JOY_CIMA_E_ALTO
+#define JOY_CIMA_E_ALTO     0
+#endif
+#ifndef JOY_DIREITA_E_ALTO
+#define JOY_DIREITA_E_ALTO  1
+#endif
 
 // ======================= DEPURACAO =======================================
-// Segurar o clique do joystick por TEMPO_REINICIO_MS reinicia a placa (ESP.restart()), para testar
-// no Wokwi que o chamado volta da flash. Desligue (0) na botoeira do piloto.
-#define REINICIO_DEPURACAO 1
+// Apertar o clique do joystick e, com ele apertado, segurar a alavanca toda para baixo por
+// TEMPO_REINICIO_MS reinicia a placa (ESP.restart()), para testar no Wokwi que o chamado volta da
+// flash (o simulador nao tem botao de reset). So o build do Wokwi liga (env:wokwi); na placa
+// fisica fica desligado.
+#ifndef REINICIO_DEPURACAO
+#define REINICIO_DEPURACAO 0
+#endif
 constexpr uint32_t TEMPO_REINICIO_MS   = 5000;
 
 // ======================= INTERFACE =======================================

@@ -7,16 +7,16 @@
 #include "aplicacao/portas/IChamadoEventos.h"
 #include "aplicacao/portas/IConectividade.h"
 #include "aplicacao/portas/IRelogio.h"
-#include "aplicacao/portas/ISom.h"
 #include "aplicacao/portas/ITela.h"
 
 class MenuController : public IChamadoEventos {
  public:
-  MenuController(ChamadoService& chamados, ITela& view, ISom& som,
-                 IRelogio& relogio, IConectividade& rede);
+  MenuController(ChamadoService& chamados, ITela& view, IRelogio& relogio, IConectividade& rede);
 
   void iniciar();             // primeiro desenho
-  void aoMover(int8_t dir);   // -1 = CIMA, +1 = BAIXO
+  // -1 = CIMA, +1 = BAIXO. `repeticao` = veio de segurar: so rola a lista do menu (nas telas de
+  // duas opcoes, segurar alternaria Nao/Sim sem parar)
+  void aoMover(int8_t dir, bool repeticao = false);
   void aoLado(int8_t lado);   // -1 = ESQUERDA, +1 = DIREITA
   void aoSelecionar();        // clique
   void atualizar();           // chamar no loop: inatividade, fim de mensagem, icone de rede
@@ -44,7 +44,6 @@ class MenuController : public IChamadoEventos {
 
   ChamadoService& chamados_;
   ITela&          view_;
-  ISom&           som_;
   IRelogio&       relogio_;
   IConectividade& rede_;
 

@@ -5,7 +5,6 @@
 #include "aplicacao/portas/IMensageria.h"
 #include "aplicacao/portas/IPersistencia.h"
 #include "aplicacao/portas/IRelogio.h"
-#include "aplicacao/portas/ISom.h"
 
 struct FakeMensageria : IMensageria {
   bool online = true;
@@ -48,11 +47,6 @@ struct FakeRelogio : IRelogio {
   uint32_t t = 100000;      // longe do anti-spam inicial
   uint32_t agoraMs() override { return t; }
   void hora(char* b, size_t n) override { strncpy(b, "12:00:00", n); }
-};
-
-struct FakeSom : ISom {
-  int bipes = 0;
-  void bipe(int, int) override { bipes++; }
 };
 
 // A "flash": sobrevive quando o teste cria outro ChamadoService (simula o reinicio da placa).
