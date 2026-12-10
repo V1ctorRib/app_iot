@@ -1,20 +1,20 @@
-# Botoeira Inteligente — Hub Goiás
+# Terminal de Chamado por Salas — Hub Goiás
 
 **Quem pede escolhe na tela. A equipe certa recebe no celular. E a sala vê que alguém está a caminho.**
 
-A Botoeira Inteligente é um sistema de chamados para as salas do Hub Goiás. Cada sala tem uma
-botoeira: um ESP32 com tela e joystick. A pessoa escolhe o que precisa (ar-condicionado, limpeza,
+O Terminal de Chamado por Salas é um sistema de chamados para as salas do Hub Goiás. Cada sala tem
+um terminal: um ESP32 com tela e joystick. A pessoa escolhe o que precisa (ar-condicionado, limpeza,
 manutenção, internet, segurança ou emergência), e o pedido vai por MQTT até o servidor. O servidor
 descobre a equipe responsável e avisa só essa equipe, no app do agente. Quando alguém toca "A
 caminho" e depois "Concluir", a tela da sala acompanha. Líderes, gestão e administração veem a
 operação, os números e os cadastros num console web.
 
 <p align="center">
-  <img src="docs/imagens/botoeira-na-caixa.jpg" alt="A botoeira montada na caixa impressa em 3D, com o menu &quot;Como podemos ajudar?&quot; na tela e o joystick embaixo" width="360">
+  <img src="docs/imagens/terminal-na-caixa.jpg" alt="O terminal montado na caixa impressa em 3D, com o menu &quot;Como podemos ajudar?&quot; na tela e o joystick embaixo" width="360">
   &nbsp;
-  <img src="firmware/docs/telas/depois/02-menu.png" alt="Menu da botoeira: ar-condicionado, apoio da segurança, manutenção, limpeza, internet/TI e emergência" width="240">
+  <img src="firmware/docs/telas/depois/02-menu.png" alt="Menu do terminal: ar-condicionado, apoio da segurança, manutenção, limpeza, internet/TI e emergência" width="240">
   &nbsp;
-  <img src="firmware/docs/telas/depois/09-a-caminho.png" alt="Tela da botoeira depois que a equipe tocou &quot;A caminho&quot;" width="240">
+  <img src="firmware/docs/telas/depois/09-a-caminho.png" alt="Tela do terminal depois que a equipe tocou &quot;A caminho&quot;" width="240">
 </p>
 
 ## O problema
@@ -34,12 +34,23 @@ espaço, o escopo cresceu para todas as equipes de apoio, com cinco requisitos:
    celular da segurança;
 5. a validação começa como prova de conceito numa sala.
 
+### De botoeira a terminal
+
+O projeto nasceu como **Botoeira Inteligente**, o nome da proposta original: uma botoeira, um
+painel de botões que só dispara um alerta. Os requisitos pediam mais que isso. Quem pede precisa
+escolher entre várias equipes e ver o andamento, e um botão não mostra nada disso. Os botões e LEDs
+da primeira ideia deram lugar a uma tela e a um joystick, e a botoeira virou um terminal.
+
+O nome antigo continua no código: nos pacotes (`@botoeira/*`), na raiz dos tópicos MQTT, nos bancos
+(`botoeira_*`) e em algumas telas. Mudar isso quebraria o contrato com o firmware sem ganho nenhum,
+então ficou assim de propósito.
+
 ## Como funciona
 
 ```text
  Sala                        Servidor                                Equipes
 ┌──────────────┐  MQTT   ┌────────┐   ┌──────────────────────┐  REST, WebSocket  ┌──────────────────┐
-│  Botoeira    │ ──────▶ │ Broker │ ─▶│ API (Node.js)        │ ────────────────▶ │ App do agente    │
+│  Terminal    │ ──────▶ │ Broker │ ─▶│ API (Node.js)        │ ────────────────▶ │ App do agente    │
 │  ESP32, tela │         │        │   │ rota por área,       │  e push           │ (Android e web)  │
 │  e joystick  │ ◀────── │        │ ◀─│ deduplicação, avisos │ ◀──────────────── │ Console e painel │
 └──────────────┘         └────────┘   └──────────┬───────────┘  "A caminho",     └──────────────────┘
@@ -54,7 +65,7 @@ espaço, o escopo cresceu para todas as equipes de apoio, com cinco requisitos:
    Limpeza, TI, Gestão ou Triagem). As rotas mudam no console, até por sala.
 3. **A equipe certa recebe.** O chamado aparece na fila do app de quem é daquela área, com alerta e
    push. Ninguém de outra área vê.
-4. **A sala vê o andamento.** "A caminho" e "Concluir" voltam para a botoeira, que mostra a equipe
+4. **A sala vê o andamento.** "A caminho" e "Concluir" voltam para o terminal, que mostra a equipe
    a caminho e, depois, o atendimento concluído.
 5. **A gestão acompanha.** O console mostra o que está aguardando e quem está atendendo, avisa
    quando um chamado passa da meta e guarda o histórico para a análise.
@@ -63,15 +74,15 @@ espaço, o escopo cresceu para todas as equipes de apoio, com cinco requisitos:
 
 | Pergunta                           | Como o sistema responde                                                                                                                                                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| O pedido chegou? E chegou uma vez? | A confirmação é feita na aplicação, não no MQTT. A botoeira guarda um identificador estável na memória flash e reenvia o pedido até o servidor responder. O servidor deduplica esse identificador por sala, com um índice único no banco como garantia final. |
+| O pedido chegou? E chegou uma vez? | A confirmação é feita na aplicação, não no MQTT. O terminal guarda um identificador estável na memória flash e reenvia o pedido até o servidor responder. O servidor deduplica esse identificador por sala, com um índice único no banco como garantia final. |
 | Só a equipe certa vê?              | O isolamento por área é decidido **só no servidor**, em todos os caminhos: REST, WebSocket e push. Quem não é da área recebe 404, e a tentativa fica registrada na auditoria. O app e o console só escondem botões.                                           |
-| E quando algo sai do normal?       | O sistema **nunca encerra um chamado sozinho**. Se a botoeira reinicia, fica fora do ar ou a sala faz outro pedido com um aberto, o chamado é marcado, a gestão é avisada e uma pessoa decide ([ADR-0002](docs/adr/0002-ciclo-de-vida-do-chamado.md)).        |
+| E quando algo sai do normal?       | O sistema **nunca encerra um chamado sozinho**. Se o terminal reinicia, fica fora do ar ou a sala faz outro pedido com um aberto, o chamado é marcado, a gestão é avisada e uma pessoa decide ([ADR-0002](docs/adr/0002-ciclo-de-vida-do-chamado.md)).        |
 
 ## O que cada pessoa usa
 
 | Quem                 | Onde                                   | O que faz                                                                                                  |
 | -------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Quem está na sala    | Botoeira                               | Escolhe o pedido, cancela, troca de pedido e acompanha o andamento na tela                                 |
+| Quem está na sala    | Terminal                               | Escolhe o pedido, cancela, troca de pedido e acompanha o andamento na tela                                 |
 | Agente de uma equipe | App (APK Android e `/app`)             | Entra em serviço, recebe os chamados da própria área, toca "A caminho" e "Concluir"; emergência com alarme |
 | Líder de equipe      | Console (`/console`)                   | Acompanha a fila da própria área, as pessoas em serviço e os chamados acima da meta                        |
 | Gestão               | Console                                | Vê todas as áreas, os avisos e a análise (volume, horários, tempos de resposta e achados)                  |
@@ -94,7 +105,7 @@ espaço, o escopo cresceu para todas as equipes de apoio, com cinco requisitos:
 
 As telas acima são do banco de demonstração (`seed:demo`): os nomes e as salas são fictícios.
 
-## A botoeira
+## O terminal
 
 - **Hardware:** ESP32, tela TFT ILI9341 de 2,8" e joystick analógico (HW-504), numa caixa impressa
   em 3D com janela para a tela, furo para o joystick e encaixe para pendurar na parede.
@@ -115,9 +126,9 @@ acordo de quem mantém o firmware.
 
 | Tópico                   | Quem publica | Conteúdo                                                                      |
 | ------------------------ | ------------ | ----------------------------------------------------------------------------- |
-| `<raiz>/chamados`        | Botoeira     | JSON do chamado ou do cancelamento, com o identificador estável e a tentativa |
-| `<raiz>/<sala>/status`   | Botoeira     | `online` ou `offline` (retido; o `offline` é o Last Will)                     |
-| `<raiz>/<sala>/estado`   | Botoeira     | `ocioso`, `aguardando`, `a_caminho` ou `atendido` (retido)                    |
+| `<raiz>/chamados`        | Terminal     | JSON do chamado ou do cancelamento, com o identificador estável e a tentativa |
+| `<raiz>/<sala>/status`   | Terminal     | `online` ou `offline` (retido; o `offline` é o Last Will)                     |
+| `<raiz>/<sala>/estado`   | Terminal     | `ocioso`, `aguardando`, `a_caminho` ou `atendido` (retido)                    |
 | `<raiz>/<sala>/resposta` | Servidor     | `a_caminho` ou `concluido`, com QoS 1 e sem retenção                          |
 
 ## Tecnologias
@@ -145,8 +156,8 @@ Monorepo com pnpm e Turborepo ([ADR-0003](docs/adr/0003-monorepo-pnpm-turborepo.
 | [apps/console/](apps/console/)                             | Console web em `/console`: operação, análise, administração e painel de parede                      |
 | [packages/](packages/)                                     | `contrato` (schemas e endpoints), `cliente-api` (cliente tipado) e `config` (tsconfig e ESLint)     |
 | [design-system/](design-system/)                           | Base Nuvem: tokens, fontes, componentes do console e o protótipo de referência                      |
-| [e2e/](e2e/)                                               | Testes de ponta a ponta (Playwright), com o teste publicando como a botoeira                        |
-| [firmware/](firmware/)                                     | Firmware da botoeira (ESP32), para a placa e para o simulador Wokwi                                 |
+| [e2e/](e2e/)                                               | Testes de ponta a ponta (Playwright), com o teste publicando como o terminal                        |
+| [firmware/](firmware/)                                     | Firmware do terminal (ESP32) , para a placa e para o simulador Wokwi                                |
 | [infra/](infra/)                                           | Docker Compose do notebook (PostgreSQL, broker Mosquitto privado com ACL/TLS), backup e restauração |
 | `compose.yaml`, [apps/api/Dockerfile](apps/api/Dockerfile) | Piloto no servidor: banco, broker e a imagem da API com o console e o app web                       |
 | [docs/](docs/)                                             | Operação, APK, testes de aceite e decisões de arquitetura                                           |
@@ -177,8 +188,8 @@ pnpm build                              # gera apps/console/dist e apps/agente/d
 - Administrador inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `apps/api/.env`.
 - No primeiro acesso, o app e o console abrem um tutorial guiado; para rever, "Rever tutorial".
 
-**Testar sem a botoeira:** `pnpm --filter @botoeira/api simular:chamado limpeza` (ou `emergencia`,
-`ar_ligar`, `ti`...). **Com a botoeira:** rode o firmware no Wokwi ou na placa. Ela publica no mesmo
+**Testar sem o terminal:** `pnpm --filter @botoeira/api simular:chamado limpeza` (ou `emergencia`,
+`ar_ligar`, `ti`...). **Com o terminal:** rode o firmware no Wokwi ou na placa. Ele publica no mesmo
 broker e na mesma raiz de tópicos.
 
 Fora do `APP_ENV=local`, o backend recusa subir com segredos de exemplo, CORS aberto, broker público
@@ -200,7 +211,7 @@ e PR.
 
 Os cenários de aceite (T01 a T43) estão em [docs/testes-aceite.md](docs/testes-aceite.md). Entre
 eles: o mesmo pedido enviado três vezes vira um chamado só; 12 salas ao mesmo tempo, sem perda nem
-duplicação; dois agentes tocando "A caminho" juntos, e só um fica com o chamado; a botoeira que
+duplicação; dois agentes tocando "A caminho" juntos, e só um fica com o chamado; o terminal que
 reinicia com um chamado aberto; e o acesso a um chamado de outra área, que dá 404 e vai para a
 auditoria.
 
