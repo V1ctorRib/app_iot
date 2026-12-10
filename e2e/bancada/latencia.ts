@@ -50,12 +50,7 @@ const SAIDA = resolve(
 );
 
 type Fase =
-  | "sequencial"
-  | "carga"
-  | "brokerSequencial"
-  | "brokerCarga"
-  | "reenvio"
-  | "semIdEstavel";
+  "sequencial" | "carga" | "brokerSequencial" | "brokerCarga" | "reenvio" | "semIdEstavel";
 
 interface Amostra {
   fase: Fase;
@@ -212,9 +207,13 @@ async function cicloBroker(fase: Fase, rodada: number, sala: string, i: number):
   try {
     const chegou = esperar<number>((ok) => esperandoEco.set(origemId, ok), `eco de ${origemId}`);
     const t0 = performance.now();
-    await cliente.publishAsync(`bancada-eco/${sala}`, JSON.stringify(corpoChamado(origemId, sala)), {
-      qos: 1,
-    });
+    await cliente.publishAsync(
+      `bancada-eco/${sala}`,
+      JSON.stringify(corpoChamado(origemId, sala)),
+      {
+        qos: 1,
+      },
+    );
     a.idaMs = (await chegou) - t0;
   } catch (e) {
     a.erro = (e as Error).message;
@@ -311,7 +310,8 @@ const correcaoPorFase = Object.fromEntries(
       fase,
       {
         ...base,
-        mensagensPublicadas: doFase.length * (fase === "reenvio" || fase === "semIdEstavel" ? 3 : 1),
+        mensagensPublicadas:
+          doFase.length * (fase === "reenvio" || fase === "semIdEstavel" ? 3 : 1),
         chamadosNoBanco: chamados.reduce((s, n) => s + n, 0),
         pedidosComUmChamado: chamados.filter((n) => n === 1).length,
         avisosNoWebSocket: doFase.reduce((s, a) => s + doPedido(vezesNovo, a.origemId), 0),
@@ -347,7 +347,10 @@ const estatistica = Object.fromEntries(
     const pular = fase === "sequencial" || fase === "brokerSequencial" ? AQUECIMENTO : 0;
     return [
       fase,
-      { ida: resumo(valores(fase, "idaMs", pular)), volta: resumo(valores(fase, "voltaMs", pular)) },
+      {
+        ida: resumo(valores(fase, "idaMs", pular)),
+        volta: resumo(valores(fase, "voltaMs", pular)),
+      },
     ];
   }),
 );
